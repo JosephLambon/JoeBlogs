@@ -1,0 +1,312 @@
+# JoeBlogs — Personal Blog Implementation Plan
+
+## Problem Statement
+
+Build a personal blog application hosted on Azure, with a public-facing blog for readers and a private admin backend for CRUD operations on posts/tags. The admin area must be secured so only the owner can access it.
+
+## Technical Decisions
+
+| Decision              | Choice                                      |
+|-----------------------|---------------------------------------------|
+| Framework             | Blazor Web App (Interactive Server)         |
+| .NET Version          | .NET 10 (LTS)                               |
+| Database              | Azure Database for PostgreSQL Flexible Server + EF Core |
+| Authentication        | Microsoft Entra ID (Azure AD)               |
+| Content Format        | Markdown (Markdig library for rendering)    |
+| Hosting               | Azure App Service (Free F1 tier → upgrade later) |
+| Test Framework        | xUnit + bUnit (Blazor component testing)    |
+| TDD Approach          | Red/Green/Refactor                          |
+| CI/CD                 | GitHub Actions                              |
+| Features (v1)         | Posts, Tags/Categories                      |
+
+## Cost Estimate (Monthly)
+
+| Resource                                  | Estimated Cost   |
+|-------------------------------------------|------------------|
+| Azure App Service (F1 Free tier)          | **$0** (dev/test) |
+| Azure PostgreSQL Flexible Server (B1MS)   | ~$6–$12 (auto-stop reduces this) |
+| Microsoft Entra ID (Free tier)            | **$0**           |
+| **Total (development)**                   | **~$6–$12/mo**  |
+| **Total (production, B1 App Service)**    | **~$19–$25/mo** |
+
+> **Cost optimisation notes:**
+> - PostgreSQL Flexible Server supports **auto-stop** — the server pauses when idle, so you only pay for compute when it's running
+> - App Service F1 is free for dev/testing; upgrade to B1 (~$13/mo) for production with custom domain + SSL
+> - Entra ID free tier covers single-tenant admin auth at no cost
+
+## High-Level Architecture
+
+### System Architecture (Azure)
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                          AZURE CLOUD                                │
+│                                                                     │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │              Azure App Service (F1 Free → B1 Prod)          │   │
+│  │                                                              │   │
+│  │  ┌────────────────────────────────────────────────────────┐  │   │
+│  │  │              JoeBlogs.Web (Blazor Web App)             │  │   │
+│  │  │                                                        │  │   │
+│  │  │   ┌─────────────────┐    ┌──────────────────────────┐  │  │   │
+│  │  │   │  Public Pages   │    │   Admin Pages (Private)  │  │  │   │
+│  │  │   │                 │    │                          │  │  │   │
+│  │  │   │  - Home         │    │  - Dashboard             │  │  │   │
+│  │  │   │  - Blog List    │    │  - Create/Edit Post      │  │  │   │
+│  │  │   │  - Blog Post    │    │  - Manage Tags           │  │  │   │
+│  │  │   │  - About        │    │  - Delete Post           │  │  │   │
+│  │  │   │                 │    │                          │  │  │   │
+│  │  │   └─────────────────┘    └──────────┬───────────────┘  │  │   │
+│  │  │                                     │                  │  │   │
+│  │  └─────────────────────────────────────┼──────────────────┘  │   │
+│  │                                        │                     │   │
+│  └────────────────────────────────────────┼─────────────────────┘   │
+│                                           │                         │
+│                         ┌─────────────────▼──────────────────┐      │
+│                         │      Microsoft Entra ID            │      │
+│                         │      (Authentication)              │      │
+│                         │                                    │      │
+│                         │  - Single tenant (owner only)      │      │
+│                         │  - Admin role enforcement          │      │
+│                         └────────────────────────────────────┘      │
+│                                                                     │
+│  ┌──────────────────────────────────────────────────────────────┐   │
+│  │          Azure PostgreSQL Flexible Server (auto-stop)       │   │
+│  │                                                              │   │
+│  │   ┌──────────┐  ┌──────────┐  ┌──────────────────────────┐  │   │
+│  │   │  Posts    │  │   Tags   │  │      PostTags (join)     │  │   │
+│  │   └──────────┘  └──────────┘  └──────────────────────────┘  │   │
+│  │                                                              │   │
+│  └──────────────────────────────────────────────────────────────┘   │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+
+         ┌──────────────┐                ┌──────────────┐
+         │   Reader     │ ── HTTPS ──▶   │  Public Blog │
+         │  (Browser)   │                │    Pages     │
+         └──────────────┘                └──────────────┘
+
+         ┌──────────────┐                ┌──────────────┐
+         │   Admin      │ ── Entra ──▶   │  Admin       │
+         │  (Owner)     │    Auth        │    Pages     │
+         └──────────────┘                └──────────────┘
+```
+
+### Application Architecture (Clean Architecture)
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        JoeBlogs.Web                             │
+│                   (Blazor Web App - UI Layer)                   │
+│                                                                 │
+│   Pages/           Components/         Services/                │
+│   ├── Public/      ├── Layout/         ├── IBlogService         │
+│   │   ├── Home     │   ├── MainLayout  └── ITagService          │
+│   │   ├── Posts    │   └── NavMenu                              │
+│   │   └── Post     ├── Blog/                                    │
+│   └── Admin/       │   ├── PostCard                             │
+│       ├── Dashboard│   ├── PostList                             │
+│       ├── PostEdit │   └── TagBadge                             │
+│       └── TagManage└── Admin/                                   │
+│                        ├── PostEditor                           │
+│                        └── TagEditor                            │
+│                                                                 │
+│   Depends on: JoeBlogs.Core, JoeBlogs.Infrastructure            │
+└─────────────────────┬───────────────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                       JoeBlogs.Core                             │
+│                (Domain Layer - No Dependencies)                 │
+│                                                                 │
+│   Models/              Interfaces/          DTOs/               │
+│   ├── Post             ├── IPostRepository  ├── PostDto         │
+│   ├── Tag              ├── ITagRepository   ├── TagDto          │
+│   └── PostTag          └── IUnitOfWork      └── PostSummaryDto  │
+│                                                                 │
+│   Services/                                                     │
+│   ├── PostService                                               │
+│   └── TagService                                                │
+└─────────────────────────────────────────────────────────────────┘
+                      ▲
+                      │
+┌─────────────────────┴───────────────────────────────────────────┐
+│                  JoeBlogs.Infrastructure                        │
+│           (Data Layer - EF Core + PostgreSQL)                   │
+│                                                                 │
+│   Data/                  Repositories/                          │
+│   ├── BlogDbContext       ├── PostRepository                    │
+│   └── Migrations/         ├── TagRepository                    │
+│                           └── UnitOfWork                        │
+│                                                                 │
+│   Depends on: JoeBlogs.Core                                     │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Data Model
+
+```
+┌─────────────────────────┐       ┌─────────────────────┐
+│         Posts            │       │        Tags          │
+├─────────────────────────┤       ├─────────────────────┤
+│ Id          (int, PK)   │       │ Id       (int, PK)  │
+│ Title       (string)    │       │ Name     (string)   │
+│ Slug        (string)    │       │ Slug     (string)   │
+│ Content     (text/md)   │       │ CreatedAt(datetime) │
+│ Summary     (string)    │       └─────────┬───────────┘
+│ IsPublished (bool)      │                 │
+│ PublishedAt (datetime?)  │                 │
+│ CreatedAt   (datetime)  │       ┌─────────┴───────────┐
+│ UpdatedAt   (datetime)  │       │     PostTags         │
+└────────────┬────────────┘       ├─────────────────────┤
+             │                    │ PostId  (int, FK)   │
+             └────────────────────│ TagId   (int, FK)   │
+                                  └─────────────────────┘
+                                   (Composite PK)
+```
+
+### Request Flow
+
+```
+  Reader                        Admin (Owner)
+    │                               │
+    │  GET /blog/my-post            │  GET /admin/posts/edit/1
+    │                               │
+    ▼                               ▼
+┌───────────┐               ┌───────────────┐
+│  Public   │               │  [Authorize]  │
+│  Razor    │               │  Admin Razor  │
+│  Page     │               │  Page         │
+└─────┬─────┘               └───────┬───────┘
+      │                             │
+      │                             │ Entra ID validates
+      │                             │ token + Admin role
+      ▼                             ▼
+┌─────────────────────────────────────────┐
+│           PostService (Core)            │
+│  - GetPublishedPosts()                  │
+│  - GetPostBySlug(slug)                  │
+│  - CreatePost(dto)  [admin only]        │
+│  - UpdatePost(dto)  [admin only]        │
+│  - DeletePost(id)   [admin only]        │
+└────────────────┬────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────┐
+│      PostRepository (Infrastructure)    │
+│      EF Core → Azure PostgreSQL                │
+└─────────────────────────────────────────────────┘
+```
+
+## Solution Structure
+
+```
+JoeBlogs/
+├── src/
+│   ├── JoeBlogs.Web/              # Blazor Web App (UI + hosting)
+│   ├── JoeBlogs.Core/             # Domain models, interfaces, services
+│   └── JoeBlogs.Infrastructure/   # EF Core DbContext, repositories
+├── tests/
+│   ├── JoeBlogs.Core.Tests/       # Unit tests for domain services
+│   ├── JoeBlogs.Infrastructure.Tests/  # Integration tests for data layer
+│   └── JoeBlogs.Web.Tests/        # bUnit component tests
+├── .github/
+│   └── workflows/
+│       └── ci.yml                 # GitHub Actions CI pipeline
+├── JoeBlogs.sln
+├── AGENTS.md                      # AI agent instructions (updated with every change)
+├── README.md                      # Project readme (AI-generated disclaimer)
+└── .gitignore                     # (already exists)
+```
+
+## TDD Strategy (Red/Green/Refactor)
+
+Every feature follows this cycle:
+
+1. **RED** — Write a failing test first (xUnit for services, bUnit for components)
+2. **GREEN** — Write the minimum code to make the test pass
+3. **REFACTOR** — Clean up while keeping tests green
+
+Test coverage targets:
+- **Core layer**: Unit tests for all service methods (PostService, TagService)
+- **Infrastructure layer**: Integration tests with in-memory SQLite for repositories
+- **Web layer**: bUnit tests for key Blazor components
+
+Key testing libraries:
+- `xUnit` — test framework
+- `bUnit` — Blazor component testing
+- `Moq` — mocking for isolation
+- `FluentAssertions` — readable assertions
+- `Microsoft.EntityFrameworkCore.InMemory` — in-memory DB for integration tests
+
+## Implementation Phases
+
+### Phase 0: Project Scaffolding
+- Create .NET solution and project structure
+- Set up AGENTS.md and README.md
+- Configure solution references and NuGet packages
+- Initial Git commit
+
+### Phase 1: Core Domain (TDD)
+- Define domain models (Post, Tag, PostTag)
+- Define repository interfaces (IPostRepository, ITagRepository)
+- Define DTOs
+- Implement PostService with full TDD
+- Implement TagService with full TDD
+
+### Phase 2: Infrastructure / Data Layer (TDD)
+- Create BlogDbContext with EF Core
+- Implement PostRepository (TDD with in-memory DB)
+- Implement TagRepository (TDD with in-memory DB)
+- Create initial EF Core migration
+- Seed data for development
+
+### Phase 3: Public Blog UI
+- Create main layout and navigation
+- Home page with latest posts
+- Blog list page with tag filtering
+- Individual blog post page (Markdown rendering)
+- bUnit tests for components
+
+### Phase 4: Admin Backend (TDD)
+- Configure Microsoft Entra ID authentication
+- Admin dashboard page
+- Create/Edit post page with Markdown editor
+- Manage tags page
+- Delete post functionality
+- Authorization enforcement tests
+
+### Phase 5: Azure Deployment
+- Create Azure infrastructure (App Service F1 + PostgreSQL Flexible Server)
+- Configure GitHub Actions CI/CD pipeline
+- Environment configuration (appsettings for Azure)
+- Deploy and verify
+
+### Phase 6: Polish & Hardening
+- Error handling and 404 pages
+- SEO basics (meta tags, OpenGraph)
+- Responsive design review
+- Final test sweep
+
+## Key NuGet Packages
+
+| Package | Purpose |
+|---------|---------|
+| `Markdig` | Markdown → HTML rendering |
+| `Microsoft.Identity.Web` | Entra ID authentication |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | PostgreSQL EF Core provider |
+| `Microsoft.EntityFrameworkCore.Tools` | EF Core migrations |
+| `bunit` | Blazor component testing |
+| `xunit` | Test framework |
+| `Moq` | Mocking |
+| `FluentAssertions` | Readable test assertions |
+
+## Notes & Considerations
+
+- **Local development**: Use in-memory SQLite for tests; PostgreSQL in Docker or local install for dev; Azure PostgreSQL in staging/prod
+- **Markdown security**: Sanitise rendered HTML to prevent XSS
+- **Admin isolation**: The `/admin` route group is entirely behind `[Authorize(Roles = "Admin")]`
+- **AGENTS.md**: Must be updated with every significant change — describes project structure, conventions, and agent instructions
+- **README.md**: Must include disclaimer: code is AI-generated and human-reviewed, built with GitHub Copilot + Claude Opus 4.6
+- **.NET 10**: Verify SDK availability; if not yet released, fall back to .NET 9 (current)
+- **Cost control**: PostgreSQL Flexible Server auto-stop keeps DB costs low; F1 App Service is free for dev
