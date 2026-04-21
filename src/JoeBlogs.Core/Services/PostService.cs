@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using JoeBlogs.Core.DTOs;
 using JoeBlogs.Core.Interfaces;
 using JoeBlogs.Core.Models;
@@ -54,7 +53,7 @@ public class PostService
         var post = new Post
         {
             Title = dto.Title,
-            Slug = GenerateSlug(dto.Title),
+            Slug = Slug.GenerateSlug(dto.Title),
             Content = dto.Content,
             Summary = dto.Summary,
             IsPublished = dto.IsPublished,
@@ -70,6 +69,7 @@ public class PostService
                 var tag = await _tagRepository.GetByIdAsync(tagId);
                 if (tag is not null)
                 {
+                    // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
                     post.PostTags.Add(new PostTag { Post = post, Tag = tag });
                 }
             }
@@ -87,7 +87,7 @@ public class PostService
 
         var wasPublished = post.IsPublished;
         post.Title = dto.Title;
-        post.Slug = GenerateSlug(dto.Title);
+        post.Slug = Slug.GenerateSlug(dto.Title);
         post.Content = dto.Content;
         post.Summary = dto.Summary;
         post.IsPublished = dto.IsPublished;
@@ -104,6 +104,7 @@ public class PostService
             var tag = await _tagRepository.GetByIdAsync(tagId);
             if (tag is not null)
             {
+                // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
                 post.PostTags.Add(new PostTag { Post = post, Tag = tag });
             }
         }
@@ -121,16 +122,6 @@ public class PostService
         await _postRepository.DeleteAsync(post);
         await _unitOfWork.SaveChangesAsync();
         return true;
-    }
-
-    internal static string GenerateSlug(string title)
-    {
-        var slug = title.ToLowerInvariant();
-        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
-        slug = Regex.Replace(slug, @"\s+", "-");
-        slug = Regex.Replace(slug, @"-+", "-");
-        slug = slug.Trim('-');
-        return slug;
     }
 
     private static PostDto MapToDto(Post post)

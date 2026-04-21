@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using JoeBlogs.Core.DTOs;
 using JoeBlogs.Core.Interfaces;
 using JoeBlogs.Core.Models;
@@ -45,7 +44,7 @@ public class TagService
         var tag = new Tag
         {
             Name = dto.Name,
-            Slug = GenerateSlug(dto.Name),
+            Slug = Slug.GenerateSlug(dto.Name),
             CreatedAt = DateTime.UtcNow
         };
 
@@ -62,16 +61,6 @@ public class TagService
         await _tagRepository.DeleteAsync(tag);
         await _unitOfWork.SaveChangesAsync();
         return true;
-    }
-
-    internal static string GenerateSlug(string name)
-    {
-        var slug = name.ToLowerInvariant();
-        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
-        slug = Regex.Replace(slug, @"\s+", "-");
-        slug = Regex.Replace(slug, @"-+", "-");
-        slug = slug.Trim('-');
-        return slug;
     }
 
     private static TagDto MapToDto(Tag tag)
