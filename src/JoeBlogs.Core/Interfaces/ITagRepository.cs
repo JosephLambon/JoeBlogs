@@ -1,0 +1,14 @@
+using JoeBlogs.Core.Models;
+
+namespace JoeBlogs.Core.Interfaces;
+
+public interface ITagRepository
+{
+    Task<Tag?> GetByIdAsync(int id);
+    Task<Tag?> GetBySlugAsync(string slug);
+    Task<Tag?> GetByNameAsync(string name);
+    Task<IReadOnlyList<Tag>> GetAllAsync();
+    Task<Tag> AddAsync(Tag tag);
+    Task UpdateAsync(Tag tag);
+    Task DeleteAsync(Tag tag);
+}
