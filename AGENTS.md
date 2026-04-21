@@ -39,6 +39,55 @@ JoeBlogs/
 └── README.md
 ```
 
+## Security — MANDATORY RULES
+
+> **This is a public repository.** All source code is visible to the internet. Treat every file as if an attacker is reading it.
+
+### No Secrets in Code — Zero Tolerance
+
+- **NEVER** commit connection strings, API keys, passwords, tokens, client secrets, tenant IDs, or any credential to any file in this repository — including source code, config files, comments, tests, scripts, documentation, and CI/CD workflows.
+- **NEVER** hardcode real Azure resource names, database hostnames, Entra ID application/client IDs, or subscription IDs. These allow targeted attacks even without passwords.
+- **NEVER** use placeholder values that resemble real secrets (e.g. `password123`, `my-real-db.postgres.database.azure.com`). Use clearly fake descriptive placeholders like `<YOUR_CONNECTION_STRING>` or environment variable references.
+
+### Where Secrets Must Live
+
+| Environment | Mechanism |
+|-------------|-----------|
+| Local development | User Secrets (`dotnet user-secrets`) or environment variables. **Never** `appsettings.json` or `.env` files checked into git. |
+| CI/CD (GitHub Actions) | GitHub Actions Secrets (`${{ secrets.NAME }}`). Never inline values in workflow YAML. |
+| Azure production | Azure App Service Configuration / Key Vault. Referenced via environment variables at runtime. |
+
+### Configuration File Rules
+
+- `appsettings.json` — May contain **structure only** (keys with empty/placeholder values). Example:
+  ```json
+  {
+    "ConnectionStrings": {
+      "BlogDb": ""
+    }
+  }
+  ```
+- `appsettings.Development.json` — Same rule. Use empty strings or point to `user-secrets`. **No real values.**
+- `.env` files — Already in `.gitignore`. Never remove that rule. Never commit `.env` files.
+
+### Code-Level Security
+
+- **SQL injection**: Always use parameterised queries via EF Core. Never concatenate user input into raw SQL.
+- **XSS prevention**: Sanitise all Markdown-rendered HTML before display. Never render raw user HTML.
+- **CSRF**: Blazor Server handles antiforgery automatically — do not disable it.
+- **Authentication**: All `/admin` routes must be behind `[Authorize]`. Never expose admin functionality without authentication.
+- **HTTPS only**: Never configure HTTP-only endpoints in production. Enforce HTTPS redirection.
+- **Error messages**: Never expose stack traces, database errors, or internal paths to users. Use generic error pages.
+- **Logging**: Never log secrets, tokens, connection strings, or full request bodies containing sensitive data.
+
+### Before Every Commit — Security Checklist
+
+1. `git diff --staged` — scan for anything resembling a secret, connection string, or real infrastructure identifier.
+2. No file contains a real hostname, IP address, GUID that maps to a real Azure resource, or credential.
+3. All config values that vary per environment are read from environment variables or User Secrets — not from committed files.
+
+**If any secret is accidentally committed, it must be considered compromised. Rotate it immediately — git history is permanent.**
+
 ## Conventions
 
 - **TDD**: Every feature follows Red/Green/Refactor. Write failing tests first.
