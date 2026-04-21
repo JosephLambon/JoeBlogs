@@ -289,7 +289,18 @@ Key testing libraries:
 - Environment configuration (appsettings for Azure)
 - Deploy and verify
 
-### Phase 6: Polish & Hardening
+### Phase 6: End-to-End Testing (Playwright)
+- Add `JoeBlogs.E2E.Tests` project using **Playwright for .NET** (`Microsoft.Playwright`)
+- Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)
+- Write E2E tests for:
+  - **Public blog**: home page loads, post list renders, individual post renders with Markdown content
+  - **Navigation**: clicking between pages, tag filtering works
+  - **Admin**: login flow via Entra ID (mocked or test tenant), create/edit/delete post round-trip
+  - **Responsive**: basic viewport checks (mobile, tablet, desktop)
+- Add Playwright test run to GitHub Actions CI pipeline (headless Chromium)
+- Document how to run Playwright tests locally in README
+
+### Phase 7: Polish & Hardening
 - Error handling and 404 pages
 - SEO basics (meta tags, OpenGraph)
 - Responsive design review
@@ -304,6 +315,7 @@ Key testing libraries:
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | PostgreSQL EF Core provider |
 | `Microsoft.EntityFrameworkCore.Tools` | EF Core migrations |
 | `bunit` | Blazor component testing |
+| `Microsoft.Playwright` | End-to-end browser testing |
 | `xunit` | Test framework |
 | `Moq` | Mocking |
 | `FluentAssertions` | Readable test assertions |
