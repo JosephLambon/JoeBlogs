@@ -134,6 +134,17 @@ This ensures all `.md` files (README, AGENTS.md, walkthrough, etc.) stay in sync
 3. Review and commit any documentation updates it produces.
 4. Push the branch and open a PR.
 
+## Docker — Keep Up to Date
+
+The repository contains a `Dockerfile` and `docker-compose.yml` for local development (Blazor app + PostgreSQL container).
+
+### Maintenance Rules
+
+- **After any change** to NuGet packages, project references, target framework, build steps, or `Program.cs` startup configuration — check whether `Dockerfile` still builds correctly. If not, update it.
+- **After any change** to environment variables, connection string format, or new services — check whether `docker-compose.yml` and `.env.example` need updating.
+- As a quick sanity check, run `docker compose build` to verify the Dockerfile compiles. If it fails, fix it before pushing.
+- The `.env` file is gitignored and must **never** be committed. Only `.env.example` (with placeholder values) is tracked.
+
 ## Testing
 
 - **Framework**: xUnit

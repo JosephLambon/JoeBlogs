@@ -260,6 +260,13 @@ Key testing libraries:
 - Implement TagRepository (TDD with in-memory DB)
 - Create initial EF Core migration
 - Seed data for development
+- Create `Dockerfile` for the Blazor Web App
+- Create `docker-compose.yml` with:
+  - `app` service — builds and runs JoeBlogs.Web
+  - `db` service — PostgreSQL container (official `postgres` image) with health check
+  - App depends on `db`, connection string injected via environment variables (no secrets in file — use `.env` which is gitignored)
+- Provide a `.env.example` with placeholder values so developers know what to set
+- Verify the full stack runs locally: `docker compose up` → app starts, EF migration applies, seed data loads, blog is browsable at `http://localhost:5000`
 
 ### Phase 3: Public Blog UI
 - Create main layout and navigation
