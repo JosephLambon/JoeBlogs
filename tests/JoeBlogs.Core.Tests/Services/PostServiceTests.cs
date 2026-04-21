@@ -53,14 +53,14 @@ public class PostServiceTests
     [Fact]
     public async Task GetPublishedPostsAsync_MapsTagsCorrectly()
     {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp" };
+        var tag = new Tag { Id = 1, Name = "C#", Slug = "c" };
         var post = CreatePost(1, "Post With Tags", isPublished: true);
         post.PostTags.Add(new PostTag { PostId = 1, Post = post, TagId = 1, Tag = tag });
         _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
 
         var result = await _sut.GetPublishedPostsAsync();
 
-        result.First().Tags.Should().ContainSingle(t => t.Name == "C#" && t.Slug == "csharp");
+        result.First().Tags.Should().ContainSingle(t => t.Name == "C#" && t.Slug == "c");
     }
 
     #endregion
@@ -71,9 +71,9 @@ public class PostServiceTests
     public async Task GetPublishedPostsByTagAsync_ReturnsFilteredPosts()
     {
         var posts = new List<Post> { CreatePost(1, "Tagged Post", isPublished: true) };
-        _postRepoMock.Setup(r => r.GetPublishedByTagAsync("csharp")).ReturnsAsync(posts);
+        _postRepoMock.Setup(r => r.GetPublishedByTagAsync("c")).ReturnsAsync(posts);
 
-        var result = await _sut.GetPublishedPostsByTagAsync("csharp");
+        var result = await _sut.GetPublishedPostsByTagAsync("c");
 
         result.Should().ContainSingle();
     }
@@ -203,7 +203,7 @@ public class PostServiceTests
     [Fact]
     public async Task CreatePostAsync_AssociatesTags()
     {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp" };
+        var tag = new Tag { Id = 1, Name = "C#", Slug = "c" };
         var dto = new CreatePostDto
         {
             Title = "Tagged Post",
@@ -391,7 +391,7 @@ public class PostServiceTests
     [InlineData("Special---Chars", "special-chars")]
     public void GenerateSlug_ProducesExpectedSlug(string input, string expected)
     {
-        var result = PostService.GenerateSlug(input);
+        var result = Slug.GenerateSlug(input);
 
         result.Should().Be(expected);
     }
@@ -404,7 +404,7 @@ public class PostServiceTests
         {
             Id = id,
             Title = title,
-            Slug = PostService.GenerateSlug(title),
+            Slug = Slug.GenerateSlug(title),
             Content = $"Content for {title}",
             Summary = $"Summary for {title}",
             IsPublished = isPublished,
