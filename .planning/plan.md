@@ -213,7 +213,7 @@ JoeBlogs/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml                 # GitHub Actions CI pipeline
-├── JoeBlogs.sln
+├── JoeBlogs.slnx
 ├── AGENTS.md                      # AI agent instructions (updated with every change)
 ├── README.md                      # Project readme (AI-generated disclaimer)
 └── .gitignore                     # (already exists)
