@@ -2,7 +2,8 @@
 
 A personal blog application built with Blazor Web App (.NET 10), featuring a public blog for readers and a private admin backend secured with Microsoft Entra ID.
 
-> **Disclaimer**: This project's code is AI-generated and human-reviewed, built with GitHub Copilot and Claude Opus 4.6.
+> [!IMPORTANT]
+> 🤖 **AI-Generated Code** — This project was built with **GitHub Copilot** and **Claude Opus 4.6**. All code is AI-generated and human-reviewed. Please evaluate accordingly before reusing any part of it.
 
 ## Features
 
