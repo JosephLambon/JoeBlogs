@@ -187,7 +187,7 @@ public class TagServiceTests
     [InlineData("  Spaces  ", "spaces")]
     public void GenerateSlug_ProducesExpectedSlug(string input, string expected)
     {
-        var result = TagService.GenerateSlug(input);
+        var result = Slug.GenerateSlug(input);
 
         result.Should().Be(expected);
     }
