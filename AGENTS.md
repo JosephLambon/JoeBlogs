@@ -1,5 +1,24 @@
 # AGENTS.md — JoeBlogs
 
+## Branching & Merge Policy — MANDATORY
+
+> **NEVER commit directly to `main`.** The `main` branch is protected. All changes reach `main` exclusively through pull requests on GitHub.
+
+### Rules
+
+1. **Create a feature branch** before making any changes: `git checkout -b <branch-name>`
+2. **Branch naming**: use `<type>/<short-description>` — e.g. `feat/admin-dashboard`, `fix/slug-generation`, `docs/update-readme`.
+3. **Commit to the feature branch only.** Never run `git push origin main`.
+4. **Push the feature branch** to origin: `git push -u origin <branch-name>`
+5. **Open a pull request** on GitHub to merge into `main`. All changes must be reviewed via PR before merging.
+6. If you are an AI agent and cannot open a PR, push the branch and inform the user so they can create the PR.
+
+### What This Means for Agents
+
+- At the start of any task that produces code or file changes, check which branch you are on with `git branch --show-current`.
+- If you are on `main`, create and switch to a new branch **before** making any changes.
+- After completing work, push the branch. Do **not** merge into `main` locally.
+
 ## Project Overview
 
 JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog for readers and a private admin backend secured with Microsoft Entra ID.
