@@ -150,8 +150,10 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Framework**: xUnit
 - **Mocking**: Moq
 - **Assertions**: FluentAssertions
-- **Component tests**: bUnit
-- **Run all tests**: `dotnet test` from solution root
+- **Component tests**: bUnit (Blazor components in isolation, no browser)
+- **E2E tests**: Playwright for .NET (real browser tests against running app)
+- **Run unit/component tests**: `dotnet test` from solution root
+- **Run E2E tests**: `dotnet test tests/JoeBlogs.E2E.Tests` (requires app running via Docker or deployed URL)
 
 ## Key Dependencies
 
@@ -172,3 +174,4 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Microsoft.Identity.Web | Web | Entra ID auth |
 | Markdig | Web | Markdown rendering |
 | bunit | Web.Tests | Blazor component testing |
+| Microsoft.Playwright | E2E.Tests | End-to-end browser testing |
