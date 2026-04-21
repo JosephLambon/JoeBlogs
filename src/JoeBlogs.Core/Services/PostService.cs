@@ -1,0 +1,176 @@
+using System.Text.RegularExpressions;
+using JoeBlogs.Core.DTOs;
+using JoeBlogs.Core.Interfaces;
+using JoeBlogs.Core.Models;
+
+namespace JoeBlogs.Core.Services;
+
+public class PostService
+{
+    private readonly IPostRepository _postRepository;
+    private readonly ITagRepository _tagRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public PostService(IPostRepository postRepository, ITagRepository tagRepository, IUnitOfWork unitOfWork)
+    {
+        _postRepository = postRepository;
+        _tagRepository = tagRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<IReadOnlyList<PostSummaryDto>> GetPublishedPostsAsync()
+    {
+        var posts = await _postRepository.GetAllPublishedAsync();
+        return posts.Select(MapToSummaryDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<PostSummaryDto>> GetPublishedPostsByTagAsync(string tagSlug)
+    {
+        var posts = await _postRepository.GetPublishedByTagAsync(tagSlug);
+        return posts.Select(MapToSummaryDto).ToList();
+    }
+
+    public async Task<PostDto?> GetPostBySlugAsync(string slug)
+    {
+        var post = await _postRepository.GetBySlugAsync(slug);
+        return post is null ? null : MapToDto(post);
+    }
+
+    public async Task<PostDto?> GetPostByIdAsync(int id)
+    {
+        var post = await _postRepository.GetByIdAsync(id);
+        return post is null ? null : MapToDto(post);
+    }
+
+    public async Task<IReadOnlyList<PostSummaryDto>> GetAllPostsAsync()
+    {
+        var posts = await _postRepository.GetAllAsync();
+        return posts.Select(MapToSummaryDto).ToList();
+    }
+
+    public async Task<PostDto> CreatePostAsync(CreatePostDto dto)
+    {
+        var now = DateTime.UtcNow;
+        var post = new Post
+        {
+            Title = dto.Title,
+            Slug = GenerateSlug(dto.Title),
+            Content = dto.Content,
+            Summary = dto.Summary,
+            IsPublished = dto.IsPublished,
+            PublishedAt = dto.IsPublished ? now : null,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        if (dto.TagIds.Count > 0)
+        {
+            foreach (var tagId in dto.TagIds)
+            {
+                var tag = await _tagRepository.GetByIdAsync(tagId);
+                if (tag is not null)
+                {
+                    post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+                }
+            }
+        }
+
+        var created = await _postRepository.AddAsync(post);
+        await _unitOfWork.SaveChangesAsync();
+        return MapToDto(created);
+    }
+
+    public async Task<PostDto?> UpdatePostAsync(UpdatePostDto dto)
+    {
+        var post = await _postRepository.GetByIdAsync(dto.Id);
+        if (post is null) return null;
+
+        var wasPublished = post.IsPublished;
+        post.Title = dto.Title;
+        post.Slug = GenerateSlug(dto.Title);
+        post.Content = dto.Content;
+        post.Summary = dto.Summary;
+        post.IsPublished = dto.IsPublished;
+        post.UpdatedAt = DateTime.UtcNow;
+
+        if (dto.IsPublished && !wasPublished)
+        {
+            post.PublishedAt = DateTime.UtcNow;
+        }
+
+        post.PostTags.Clear();
+        foreach (var tagId in dto.TagIds)
+        {
+            var tag = await _tagRepository.GetByIdAsync(tagId);
+            if (tag is not null)
+            {
+                post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+            }
+        }
+
+        await _postRepository.UpdateAsync(post);
+        await _unitOfWork.SaveChangesAsync();
+        return MapToDto(post);
+    }
+
+    public async Task<bool> DeletePostAsync(int id)
+    {
+        var post = await _postRepository.GetByIdAsync(id);
+        if (post is null) return false;
+
+        await _postRepository.DeleteAsync(post);
+        await _unitOfWork.SaveChangesAsync();
+        return true;
+    }
+
+    internal static string GenerateSlug(string title)
+    {
+        var slug = title.ToLowerInvariant();
+        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
+        slug = Regex.Replace(slug, @"\s+", "-");
+        slug = Regex.Replace(slug, @"-+", "-");
+        slug = slug.Trim('-');
+        return slug;
+    }
+
+    private static PostDto MapToDto(Post post)
+    {
+        return new PostDto
+        {
+            Id = post.Id,
+            Title = post.Title,
+            Slug = post.Slug,
+            Content = post.Content,
+            Summary = post.Summary,
+            IsPublished = post.IsPublished,
+            PublishedAt = post.PublishedAt,
+            CreatedAt = post.CreatedAt,
+            UpdatedAt = post.UpdatedAt,
+            Tags = post.PostTags.Select(pt => new TagDto
+            {
+                Id = pt.Tag.Id,
+                Name = pt.Tag.Name,
+                Slug = pt.Tag.Slug
+            }).ToList()
+        };
+    }
+
+    private static PostSummaryDto MapToSummaryDto(Post post)
+    {
+        return new PostSummaryDto
+        {
+            Id = post.Id,
+            Title = post.Title,
+            Slug = post.Slug,
+            Summary = post.Summary,
+            IsPublished = post.IsPublished,
+            PublishedAt = post.PublishedAt,
+            Tags = post.PostTags.Select(pt => new TagDto
+            {
+                Id = pt.Tag.Id,
+                Name = pt.Tag.Name,
+                Slug = pt.Tag.Slug
+            }).ToList()
+        };
+    }
+}
