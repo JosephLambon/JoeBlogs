@@ -116,6 +116,24 @@ JoeBlogs/
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
 
+## Post-Implementation Step — MANDATORY
+
+> After completing **any** implementation task (feature, fix, refactor), you **must** run the `update-docs` agent before pushing the branch.
+
+This ensures all `.md` files (README, AGENTS.md, walkthrough, etc.) stay in sync with the codebase after every change.
+
+### How to Run
+
+- **Copilot Chat / CLI**: invoke the `update-docs` agent (located at `.github/agents/update-docs.agent.md`)
+- The agent will audit the codebase, compare it against all `.md` files, and fix any discrepancies.
+
+### Workflow
+
+1. Implement your changes and ensure tests pass.
+2. **Run the `update-docs` agent.**
+3. Review and commit any documentation updates it produces.
+4. Push the branch and open a PR.
+
 ## Testing
 
 - **Framework**: xUnit
