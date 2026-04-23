@@ -18,7 +18,7 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- PostgreSQL (local or Azure Flexible Server)
+- PostgreSQL (local or Azure Flexible Server), **or** [Docker Desktop](https://www.docker.com/products/docker-desktop/) for container-based development
 
 ### Run Locally
 
@@ -28,13 +28,29 @@ dotnet test
 dotnet run --project src/JoeBlogs.Web
 ```
 
+### Run with Docker
+
+```bash
+cp .env.example .env        # fill in your values
+docker compose up --build    # app at http://localhost:5000
+```
+
+The Docker stack runs the Blazor app and a PostgreSQL 17 container. EF Core migrations and seed data are applied automatically in development mode.
+
 ## Architecture
 
 Clean Architecture with three layers:
 
 - **JoeBlogs.Core** — Domain models, interfaces, services
-- **JoeBlogs.Infrastructure** — EF Core, repositories
+- **JoeBlogs.Infrastructure** — EF Core DbContext, repositories, PostgreSQL
 - **JoeBlogs.Web** — Blazor UI
+
+## Tests
+
+85 tests across two test projects (xUnit + Moq + FluentAssertions):
+
+- **Core.Tests** — 42 unit tests for domain services
+- **Infrastructure.Tests** — 43 integration tests for DbContext, repositories, and UnitOfWork
 
 ## License
 
