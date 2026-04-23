@@ -1,6 +1,6 @@
-# JoeBlogs — Phase 0 & Phase 1 Walkthrough
+# JoeBlogs — Phase 0, Phase 1 & Phase 2 Walkthrough
 
-A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0) and core domain implementation (Phase 1).
+A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0), core domain implementation (Phase 1), and infrastructure / data layer implementation (Phase 2).
 
 ---
 
@@ -265,12 +265,240 @@ All 42 tests follow the Arrange/Act/Assert pattern using Moq for repository mock
 
 ---
 
+## Phase 2: Infrastructure / Data Layer (TDD)
+
+### 14. BlogDbContext — `src/JoeBlogs.Infrastructure/Data/BlogDbContext.cs`
+
+The EF Core `DbContext` maps domain models to PostgreSQL. It exposes three `DbSet` properties and configures entity rules in `OnModelCreating`:
+
+```csharp
+public class BlogDbContext : DbContext
+{
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PostTag> PostTags => Set<PostTag>();
+}
+```
+
+**Entity configurations:**
+
+| Entity | Configuration |
+|--------|---------------|
+| Post | `Title` required, max 200 chars; `Slug` required, max 200 chars, unique index; `Content` required; `Summary` max 500 chars |
+| Tag | `Name` required, max 50 chars, unique index; `Slug` required, max 100 chars, unique index |
+| PostTag | Composite primary key `(PostId, TagId)`; cascade delete on both `Post` and `Tag` foreign keys |
+
+### 15. PostRepository — `src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs`
+
+Implements `IPostRepository` using `BlogDbContext`. All query methods include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`.
+
+| Method | Behaviour |
+|--------|-----------|
+| `GetByIdAsync(id)` | Returns post with tags or null |
+| `GetBySlugAsync(slug)` | Returns post with tags or null |
+| `GetAllPublishedAsync()` | Published posts, ordered by `PublishedAt` descending, with tags |
+| `GetPublishedByTagAsync(tagSlug)` | Published posts filtered by tag slug, ordered by `PublishedAt` descending |
+| `GetAllAsync()` | All posts (including drafts), ordered by `CreatedAt` descending, with tags |
+| `AddAsync(post)` | Adds post to context (not yet persisted) |
+| `UpdateAsync(post)` | Marks post as updated in context |
+| `DeleteAsync(post)` | Removes post from context |
+
+### 16. TagRepository — `src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs`
+
+Implements `ITagRepository` using `BlogDbContext`. All query methods include `PostTags` navigation property.
+
+| Method | Behaviour |
+|--------|-----------|
+| `GetByIdAsync(id)` | Returns tag with PostTags or null |
+| `GetBySlugAsync(slug)` | Returns tag with PostTags or null |
+| `GetByNameAsync(name)` | Returns tag with PostTags or null (for duplicate detection) |
+| `GetAllAsync()` | All tags ordered by `Name` ascending, with PostTags |
+| `AddAsync(tag)` | Adds tag to context |
+| `UpdateAsync(tag)` | Marks tag as updated in context |
+| `DeleteAsync(tag)` | Removes tag from context |
+
+### 17. UnitOfWork — `src/JoeBlogs.Infrastructure/UnitOfWork.cs`
+
+Implements `IUnitOfWork` — a thin wrapper around `BlogDbContext.SaveChangesAsync()`:
+
+```csharp
+public class UnitOfWork : IUnitOfWork
+{
+    private readonly BlogDbContext _context;
+
+    public UnitOfWork(BlogDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<int> SaveChangesAsync()
+    {
+        return await _context.SaveChangesAsync();
+    }
+}
+```
+
+### 18. DatabaseSeeder — `src/JoeBlogs.Infrastructure/Data/DatabaseSeeder.cs`
+
+Seeds development data when the database is empty (checks `Posts.AnyAsync()` first to avoid duplicates):
+
+- **4 Tags**: C#, Blazor, .NET, EF Core
+- **3 Posts**: 2 published (backdated), 1 draft
+- **Tag associations**: Post 1 → Blazor, C#, .NET; Post 2 → EF Core, C#, .NET; Post 3 → .NET
+
+### 19. EF Core Migrations — `src/JoeBlogs.Infrastructure/Data/Migrations/`
+
+Initial migration generated for PostgreSQL using `dotnet ef migrations add`. Applied automatically in development mode via `MigrateAsync()` in `Program.cs`.
+
+### 20. NuGet Packages — Infrastructure & Tests
+
+**`JoeBlogs.Infrastructure.csproj`:**
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| Microsoft.EntityFrameworkCore | 10.0.7 | ORM framework |
+| Microsoft.EntityFrameworkCore.Relational | 10.0.7 | Relational DB support |
+| Microsoft.EntityFrameworkCore.Design | 10.0.7 | EF Core migrations tooling |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | PostgreSQL provider |
+
+**`JoeBlogs.Web.csproj`:**
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| Microsoft.EntityFrameworkCore.Design | 10.0.7 | EF Core migrations tooling |
+
+**`JoeBlogs.Infrastructure.Tests.csproj`:**
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| FluentAssertions | 8.9.0 | Readable test assertions |
+| Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | In-memory SQLite for integration tests |
+
+### 21. DI Registration — `src/JoeBlogs.Web/Program.cs`
+
+`Program.cs` was updated to wire up all Infrastructure and Core services:
+
+```csharp
+// Database
+builder.Services.AddDbContext<BlogDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("BlogDb")));
+
+// Repositories
+builder.Services.AddScoped<IPostRepository, PostRepository>();
+builder.Services.AddScoped<ITagRepository, TagRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+// Services
+builder.Services.AddScoped<PostService>();
+builder.Services.AddScoped<TagService>();
+```
+
+In development mode, the app automatically applies pending migrations and seeds data:
+
+```csharp
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+    await db.Database.MigrateAsync();
+    await DatabaseSeeder.SeedAsync(db);
+}
+```
+
+### 22. Configuration — `appsettings.json` / `appsettings.Development.json`
+
+Both files now include the `ConnectionStrings` structure with an empty `BlogDb` value (actual connection string comes from User Secrets or environment variables — never committed):
+
+```json
+{
+  "ConnectionStrings": {
+    "BlogDb": ""
+  }
+}
+```
+
+### 23. Dockerfile
+
+Multi-stage build targeting the Blazor Web App:
+
+1. **Build stage** (`mcr.microsoft.com/dotnet/sdk:10.0`) — copies solution and project files for layer caching, restores dependencies, publishes the Web project for `linux-x64`
+2. **Runtime stage** (`mcr.microsoft.com/dotnet/aspnet:10.0`) — copies published output, exposes port 8080, runs `JoeBlogs.Web.dll`
+
+### 24. Docker Compose — `docker-compose.yml`
+
+Two services for local development:
+
+| Service | Image | Purpose |
+|---------|-------|---------|
+| `db` | `postgres:17` | PostgreSQL database with health check and persistent volume |
+| `app` | Built from `Dockerfile` | Blazor Web App, depends on `db` (waits for health check) |
+
+The `app` service injects the connection string via environment variable (`ConnectionStrings__BlogDb`). All credentials come from `.env` (gitignored) — a `.env.example` with placeholder values is tracked for developer reference.
+
+Run with:
+
+```bash
+cp .env.example .env   # fill in your values
+docker compose up --build
+```
+
+App is available at `http://localhost:5000`.
+
+### 25. Integration Tests — `tests/JoeBlogs.Infrastructure.Tests/`
+
+All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) and FluentAssertions. Each test creates a fresh database to ensure isolation.
+
+**`Data/BlogDbContextTests.cs`** — 14 tests:
+
+| Area | Tests | What's verified |
+|------|-------|-----------------|
+| DbSet properties | 3 | Posts, Tags, and PostTags DbSets exist |
+| Post constraints | 3 | Title required, Slug required, Slug unique |
+| Tag constraints | 3 | Name required, Name unique, Slug unique |
+| PostTag config | 1 | Composite primary key (PostId, TagId) |
+| Navigation | 1 | Post navigates to Tags through PostTags |
+| Cascade delete | 1 | Deleting a Post cascades to PostTags |
+| Max lengths | 2 | Post Title max 200, Tag Name max 50 |
+
+**`Data/UnitOfWorkTests.cs`** — 2 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| `SaveChangesAsync_Should_Persist_Changes` | Changes are committed to database |
+| `SaveChangesAsync_Should_Return_Zero_When_No_Changes` | Returns 0 when nothing changed |
+
+**`Repositories/PostRepositoryTests.cs`** — 15 tests:
+
+| Group | Tests | What's verified |
+|-------|-------|-----------------|
+| `GetByIdAsync` | 3 | Returns post when found, null when not, includes tags |
+| `GetBySlugAsync` | 3 | Returns post when found, null when not, includes tags |
+| `GetAllPublishedAsync` | 3 | Only published posts, ordered by PublishedAt desc, includes tags |
+| `GetPublishedByTagAsync` | 1 | Filters published posts by tag slug |
+| `GetAllAsync` | 2 | Returns all posts, ordered by CreatedAt desc |
+| `AddAsync` / `UpdateAsync` / `DeleteAsync` | 3 | CRUD operations persist correctly |
+
+**`Repositories/TagRepositoryTests.cs`** — 12 tests:
+
+| Group | Tests | What's verified |
+|-------|-------|-----------------|
+| `GetByIdAsync` | 2 | Returns tag when found, null when not |
+| `GetBySlugAsync` | 2 | Returns tag when found, null when not |
+| `GetByNameAsync` | 2 | Returns tag when found, null when not |
+| `GetAllAsync` | 3 | Returns all tags, ordered by Name, empty when none |
+| `AddAsync` / `UpdateAsync` / `DeleteAsync` | 3 | CRUD operations persist correctly |
+
+---
+
 ## Final State
 
 ```
 JoeBlogs/
 ├── AGENTS.md
 ├── README.md
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example
 ├── JoeBlogs.slnx
 ├── src/
 │   ├── JoeBlogs.Core/
@@ -280,12 +508,26 @@ JoeBlogs/
 │   │   │                    CreatePostDto.cs, UpdatePostDto.cs, CreateTagDto.cs
 │   │   └── Services/        PostService.cs, TagService.cs
 │   │       └── Helpers/     Slug.cs (shared slug generation)
-│   ├── JoeBlogs.Infrastructure/   (empty — Phase 2)
-│   └── JoeBlogs.Web/             (Blazor template — Phase 3)
+│   ├── JoeBlogs.Infrastructure/
+│   │   ├── Data/
+│   │   │   ├── BlogDbContext.cs       EF Core DbContext with entity configurations
+│   │   │   ├── DatabaseSeeder.cs      Seeds 4 tags + 3 posts for development
+│   │   │   └── Migrations/            Initial EF Core migration for PostgreSQL
+│   │   ├── Repositories/
+│   │   │   ├── PostRepository.cs      IPostRepository (eager loading, ordering, tag filtering)
+│   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)
+│   │   └── UnitOfWork.cs              IUnitOfWork (wraps DbContext.SaveChangesAsync)
+│   └── JoeBlogs.Web/
+│       ├── Components/      Blazor components (template — Phase 3)
+│       ├── Program.cs       DI registration, auto-migration, seeding
+│       ├── appsettings.json / appsettings.Development.json
+│       └── Pages/           Public + Admin pages (template — Phase 3)
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/
 │   │   └── Services/        PostServiceTests.cs (26 tests), TagServiceTests.cs (16 tests)
-│   ├── JoeBlogs.Infrastructure.Tests/  (empty — Phase 2)
+│   ├── JoeBlogs.Infrastructure.Tests/
+│   │   ├── Data/            BlogDbContextTests.cs (14 tests), UnitOfWorkTests.cs (2 tests)
+│   │   └── Repositories/    PostRepositoryTests.cs (15 tests), TagRepositoryTests.cs (12 tests)
 │   └── JoeBlogs.Web.Tests/            (empty — Phase 3)
 ├── .github/
 │   └── agents/               update-docs.agent.md
@@ -295,5 +537,4 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 warnings, 0 errors
-**Tests**: ✅ 42 passed, 0 failed
-**Commit**: `a113d7b` on `main`
+**Tests**: ✅ 85 passed (42 Core + 43 Infrastructure), 0 failed
