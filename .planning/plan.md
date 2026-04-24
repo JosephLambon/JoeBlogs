@@ -237,7 +237,7 @@ Key testing libraries:
 - `bUnit` — Blazor component testing
 - `Moq` — mocking for isolation
 - `FluentAssertions` — readable assertions
-- `Microsoft.EntityFrameworkCore.InMemory` — in-memory DB for integration tests
+- `Microsoft.EntityFrameworkCore.Sqlite` — in-memory SQLite for integration tests
 
 ## Implementation Phases
 
