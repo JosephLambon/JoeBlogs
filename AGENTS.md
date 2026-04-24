@@ -42,17 +42,31 @@ JoeBlogs/
 │   │   ├── DTOs/               # PostDto, TagDto, CreatePostDto, etc.
 │   │   └── Services/           # PostService, TagService
 │   │       └── Helpers/        # Slug (shared slug generation)
-│   ├── JoeBlogs.Infrastructure/ # Data layer (depends on Core) — no source files yet
+│   ├── JoeBlogs.Infrastructure/ # Data layer (depends on Core)
+│   │   ├── Data/
+│   │   │   ├── BlogDbContext.cs    # EF Core DbContext with entity configurations
+│   │   │   ├── DatabaseSeeder.cs   # Seeds development data (4 tags + 3 posts)
+│   │   │   └── Migrations/         # EF Core migrations for PostgreSQL
+│   │   ├── Repositories/
+│   │   │   ├── PostRepository.cs   # IPostRepository implementation
+│   │   │   └── TagRepository.cs    # ITagRepository implementation
+│   │   └── UnitOfWork.cs           # IUnitOfWork implementation
 │   └── JoeBlogs.Web/           # UI layer (depends on Core + Infrastructure)
 │       ├── Components/         # Blazor components
 │       └── Pages/              # Public + Admin pages
 ├── tests/
-│   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions)
-│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (empty — Phase 2)
+│   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
+│   │   └── Services/           # PostServiceTests, TagServiceTests
+│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 43 tests
+│   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
+│   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
 │   └── JoeBlogs.Web.Tests/     # bUnit component tests (empty — Phase 3)
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough
+├── Dockerfile                  # Multi-stage build for Blazor Web App
+├── docker-compose.yml          # App + PostgreSQL services with health check
+├── .env.example                # Placeholder environment variables for Docker
 ├── JoeBlogs.slnx
 ├── AGENTS.md                   # This file
 └── README.md
@@ -162,15 +176,19 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Package | Version | Project | Purpose |
 |---------|---------|---------|----------|
 | Moq | 4.20.72 | Core.Tests | Mocking interfaces |
-| FluentAssertions | 8.9.0 | Core.Tests | Readable assertions |
+| FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests | Readable assertions |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
+| Microsoft.EntityFrameworkCore | 10.0.7 | Infrastructure | ORM framework |
+| Microsoft.EntityFrameworkCore.Relational | 10.0.7 | Infrastructure | Relational DB support |
+| Microsoft.EntityFrameworkCore.Design | 10.0.7 | Infrastructure, Web | EF Core migrations tooling |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | Infrastructure | PostgreSQL provider |
+| Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | Infrastructure.Tests | In-memory SQLite for integration tests |
 
 ### Planned (not yet installed)
 
 | Package | Project | Purpose |
 |---------|---------|----------|
-| Npgsql.EntityFrameworkCore.PostgreSQL | Infrastructure | PostgreSQL provider |
 | Microsoft.Identity.Web | Web | Entra ID auth |
 | Markdig | Web | Markdown rendering |
 | bunit | Web.Tests | Blazor component testing |
