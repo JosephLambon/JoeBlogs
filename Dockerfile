@@ -16,7 +16,6 @@ COPY src/ src/
 # Build and publish
 RUN dotnet publish src/JoeBlogs.Web/JoeBlogs.Web.csproj \
     --configuration Release \
-    --runtime linux-x64 \
     --no-self-contained \
     --output /app/publish
 
