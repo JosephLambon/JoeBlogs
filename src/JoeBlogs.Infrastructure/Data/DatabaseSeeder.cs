@@ -5,10 +5,25 @@ namespace JoeBlogs.Infrastructure.Data;
 
 public static class DatabaseSeeder
 {
+    private const int ExpectedPostCount = 9;
+    private const int ExpectedTagCount = 8;
+
     public static async Task SeedAsync(BlogDbContext context)
     {
-        if (await context.Posts.AnyAsync())
+        var postCount = await context.Posts.CountAsync();
+        var tagCount = await context.Tags.CountAsync();
+
+        if (postCount >= ExpectedPostCount && tagCount >= ExpectedTagCount)
             return;
+
+        // Clear stale seed data so we can re-seed cleanly
+        if (postCount > 0 || tagCount > 0)
+        {
+            context.PostTags.RemoveRange(await context.PostTags.ToListAsync());
+            context.Posts.RemoveRange(await context.Posts.ToListAsync());
+            context.Tags.RemoveRange(await context.Tags.ToListAsync());
+            await context.SaveChangesAsync();
+        }
 
         // Tags
         var csharpTag = new Tag { Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow };
