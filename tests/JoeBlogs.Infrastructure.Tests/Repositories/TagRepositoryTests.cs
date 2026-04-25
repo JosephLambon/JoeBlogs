@@ -1,42 +1,36 @@
 using FluentAssertions;
 using JoeBlogs.Core.Models;
-using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Tests.Repositories;
 
 public class TagRepositoryTests : IDisposable
 {
-    private readonly SqliteConnection _connection;
-    private readonly BlogDbContext _context;
+    private readonly SqliteDbContextFactory _factory;
     private readonly TagRepository _repository;
 
     public TagRepositoryTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
-
-        var options = new DbContextOptionsBuilder<BlogDbContext>()
-            .UseSqlite(_connection)
-            .Options;
-
-        _context = new BlogDbContext(options);
-        _context.Database.EnsureCreated();
-
-        _repository = new TagRepository(_context);
+        _factory = new SqliteDbContextFactory();
+        _repository = new TagRepository(_factory);
     }
 
     public void Dispose()
     {
-        _context.Dispose();
-        _connection.Dispose();
+        _factory.Dispose();
     }
 
     private Tag CreateTag(string name, string slug)
     {
         return new Tag { Name = name, Slug = slug, CreatedAt = DateTime.UtcNow };
+    }
+
+    private async Task SeedTagsAsync(params Tag[] tags)
+    {
+        using var context = _factory.CreateDbContext();
+        context.Tags.AddRange(tags);
+        await context.SaveChangesAsync();
     }
 
     // --- GetByIdAsync ---
@@ -45,8 +39,7 @@ public class TagRepositoryTests : IDisposable
     public async Task GetByIdAsync_Should_Return_Tag_When_Found()
     {
         var tag = CreateTag("CSharp", "csharp");
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
+        await SeedTagsAsync(tag);
 
         var result = await _repository.GetByIdAsync(tag.Id);
 
@@ -68,10 +61,7 @@ public class TagRepositoryTests : IDisposable
     public async Task GetBySlugAsync_Should_Return_Tag_When_Found()
     {
         var tag = CreateTag("CSharp", "csharp");
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedTagsAsync(tag);
 
         var result = await _repository.GetBySlugAsync("csharp");
 
@@ -93,10 +83,7 @@ public class TagRepositoryTests : IDisposable
     public async Task GetByNameAsync_Should_Return_Tag_When_Found()
     {
         var tag = CreateTag("CSharp", "csharp");
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedTagsAsync(tag);
 
         var result = await _repository.GetByNameAsync("CSharp");
 
@@ -117,13 +104,10 @@ public class TagRepositoryTests : IDisposable
     [Fact]
     public async Task GetAllAsync_Should_Return_All_Tags()
     {
-        _context.Tags.AddRange(
+        await SeedTagsAsync(
             CreateTag("CSharp", "csharp"),
             CreateTag("Blazor", "blazor")
         );
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
 
         var result = await _repository.GetAllAsync();
 
@@ -133,14 +117,11 @@ public class TagRepositoryTests : IDisposable
     [Fact]
     public async Task GetAllAsync_Should_Order_By_Name()
     {
-        _context.Tags.AddRange(
+        await SeedTagsAsync(
             CreateTag("Blazor", "blazor"),
             CreateTag("ASP.NET", "aspnet"),
             CreateTag("CSharp", "csharp")
         );
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
 
         var result = await _repository.GetAllAsync();
 
@@ -156,6 +137,29 @@ public class TagRepositoryTests : IDisposable
         result.Should().BeEmpty();
     }
 
+    // --- GetAllWithPublishedPostCountAsync ---
+
+    [Fact]
+    public async Task GetAllWithPublishedPostCountAsync_Should_Return_Tags_With_Counts()
+    {
+        using var context = _factory.CreateDbContext();
+        var tag = CreateTag("CSharp", "csharp");
+        var post = new Post
+        {
+            Title = "Test", Slug = "test", Content = "c", Summary = "s",
+            IsPublished = true, PublishedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        };
+        post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+        context.Posts.Add(post);
+        await context.SaveChangesAsync();
+
+        var result = await _repository.GetAllWithPublishedPostCountAsync();
+
+        result.Should().HaveCount(1);
+        result.First().PublishedPostCount.Should().Be(1);
+    }
+
     // --- AddAsync ---
 
     [Fact]
@@ -164,10 +168,10 @@ public class TagRepositoryTests : IDisposable
         var tag = CreateTag("CSharp", "csharp");
 
         var result = await _repository.AddAsync(tag);
-        await _context.SaveChangesAsync();
 
         result.Id.Should().BeGreaterThan(0);
-        var saved = await _context.Tags.FindAsync(result.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Tags.FindAsync(result.Id);
         saved.Should().NotBeNull();
         saved!.Name.Should().Be("CSharp");
     }
@@ -178,16 +182,13 @@ public class TagRepositoryTests : IDisposable
     public async Task UpdateAsync_Should_Update_Tag_In_Database()
     {
         var tag = CreateTag("CSharp", "csharp");
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
+        await SeedTagsAsync(tag);
 
         tag.Name = "C#";
         await _repository.UpdateAsync(tag);
-        await _context.SaveChangesAsync();
 
-        _context.ChangeTracker.Clear();
-
-        var saved = await _context.Tags.FindAsync(tag.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Tags.FindAsync(tag.Id);
         saved!.Name.Should().Be("C#");
     }
 
@@ -197,13 +198,12 @@ public class TagRepositoryTests : IDisposable
     public async Task DeleteAsync_Should_Remove_Tag_From_Database()
     {
         var tag = CreateTag("CSharp", "csharp");
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
+        await SeedTagsAsync(tag);
 
         await _repository.DeleteAsync(tag);
-        await _context.SaveChangesAsync();
 
-        var saved = await _context.Tags.FindAsync(tag.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Tags.FindAsync(tag.Id);
         saved.Should().BeNull();
     }
 }

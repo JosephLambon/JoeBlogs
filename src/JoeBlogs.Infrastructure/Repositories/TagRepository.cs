@@ -7,16 +7,17 @@ namespace JoeBlogs.Infrastructure.Repositories;
 
 public class TagRepository : ITagRepository
 {
-    private readonly BlogDbContext _context;
+    private readonly IDbContextFactory<BlogDbContext> _factory;
 
-    public TagRepository(BlogDbContext context)
+    public TagRepository(IDbContextFactory<BlogDbContext> factory)
     {
-        _context = context;
+        _factory = factory;
     }
 
     public async Task<Tag?> GetByIdAsync(int id)
     {
-        return await _context.Tags
+        using var context = _factory.CreateDbContext();
+        return await context.Tags
             .AsNoTracking()
             .Include(t => t.PostTags)
             .FirstOrDefaultAsync(t => t.Id == id);
@@ -24,7 +25,8 @@ public class TagRepository : ITagRepository
 
     public async Task<Tag?> GetBySlugAsync(string slug)
     {
-        return await _context.Tags
+        using var context = _factory.CreateDbContext();
+        return await context.Tags
             .AsNoTracking()
             .Include(t => t.PostTags)
             .FirstOrDefaultAsync(t => t.Slug == slug);
@@ -32,7 +34,8 @@ public class TagRepository : ITagRepository
 
     public async Task<Tag?> GetByNameAsync(string name)
     {
-        return await _context.Tags
+        using var context = _factory.CreateDbContext();
+        return await context.Tags
             .AsNoTracking()
             .Include(t => t.PostTags)
             .FirstOrDefaultAsync(t => t.Name == name);
@@ -40,7 +43,8 @@ public class TagRepository : ITagRepository
 
     public async Task<IReadOnlyList<Tag>> GetAllAsync()
     {
-        return await _context.Tags
+        using var context = _factory.CreateDbContext();
+        return await context.Tags
             .AsNoTracking()
             .Include(t => t.PostTags)
             .OrderBy(t => t.Name)
@@ -49,7 +53,8 @@ public class TagRepository : ITagRepository
 
     public async Task<IReadOnlyList<(Tag Tag, int PublishedPostCount)>> GetAllWithPublishedPostCountAsync()
     {
-        return await _context.Tags
+        using var context = _factory.CreateDbContext();
+        return await context.Tags
             .AsNoTracking()
             .Select(t => new
             {
@@ -64,19 +69,25 @@ public class TagRepository : ITagRepository
 
     public async Task<Tag> AddAsync(Tag tag)
     {
-        await _context.Tags.AddAsync(tag);
+        using var context = _factory.CreateDbContext();
+        await context.Tags.AddAsync(tag);
+        await context.SaveChangesAsync();
         return tag;
     }
 
-    public Task UpdateAsync(Tag tag)
+    public async Task UpdateAsync(Tag tag)
     {
-        _context.Tags.Update(tag);
-        return Task.CompletedTask;
+        using var context = _factory.CreateDbContext();
+        context.Tags.Attach(tag);
+        context.Entry(tag).State = EntityState.Modified;
+        await context.SaveChangesAsync();
     }
 
-    public Task DeleteAsync(Tag tag)
+    public async Task DeleteAsync(Tag tag)
     {
-        _context.Tags.Remove(tag);
-        return Task.CompletedTask;
+        using var context = _factory.CreateDbContext();
+        context.Tags.Attach(tag);
+        context.Tags.Remove(tag);
+        await context.SaveChangesAsync();
     }
 }

@@ -70,15 +70,17 @@ public class PostService
                 var tag = await _tagRepository.GetByIdAsync(tagId);
                 if (tag is not null)
                 {
-                    // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
-                    post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+                    post.PostTags.Add(new PostTag { TagId = tag.Id });
                 }
             }
         }
 
         var created = await _postRepository.AddAsync(post);
         await _unitOfWork.SaveChangesAsync();
-        return MapToDto(created);
+
+        // Re-fetch to get fully populated entity with Tag navigation properties
+        var fetched = await _postRepository.GetByIdAsync(created.Id);
+        return MapToDto(fetched!);
     }
 
     public async Task<PostDto?> UpdatePostAsync(UpdatePostDto dto)
@@ -106,14 +108,16 @@ public class PostService
             var tag = await _tagRepository.GetByIdAsync(tagId);
             if (tag is not null)
             {
-                // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
-                post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+                post.PostTags.Add(new PostTag { PostId = post.Id, TagId = tag.Id });
             }
         }
 
         await _postRepository.UpdateAsync(post);
         await _unitOfWork.SaveChangesAsync();
-        return MapToDto(post);
+
+        // Re-fetch to get fully populated entity with Tag navigation properties
+        var fetched = await _postRepository.GetByIdAsync(post.Id);
+        return MapToDto(fetched!);
     }
 
     public async Task<bool> DeletePostAsync(int id)

@@ -166,8 +166,11 @@ public class PostServiceTests
             TagIds = new List<int>()
         };
 
+        Post? captured = null;
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; return p; });
+            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() => captured);
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
@@ -190,8 +193,11 @@ public class PostServiceTests
             TagIds = new List<int>()
         };
 
+        Post? captured = null;
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; return p; });
+            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() => captured);
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
@@ -216,6 +222,13 @@ public class PostServiceTests
         _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tag);
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
             .ReturnsAsync((Post p) => { p.Id = 1; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() =>
+            {
+                var p = CreatePost(1, "Tagged Post");
+                p.PostTags.Add(new PostTag { PostId = 1, TagId = 1, Tag = tag });
+                return p;
+            });
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
@@ -236,8 +249,11 @@ public class PostServiceTests
         };
 
         _tagRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Tag?)null);
+        Post? captured = null;
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; return p; });
+            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() => captured);
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
@@ -257,8 +273,11 @@ public class PostServiceTests
             TagIds = new List<int>()
         };
 
+        Post? captured = null;
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; return p; });
+            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() => captured);
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         await _sut.CreatePostAsync(dto);
@@ -342,7 +361,15 @@ public class PostServiceTests
             TagIds = new List<int> { 2 }
         };
 
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
+        // First call: get existing post for update; second call: re-fetch with Tag navigation
+        _postRepoMock.SetupSequence(r => r.GetByIdAsync(1))
+            .ReturnsAsync(existingPost)
+            .ReturnsAsync(() =>
+            {
+                var p = CreatePost(1, "Post");
+                p.PostTags.Add(new PostTag { PostId = 1, TagId = 2, Tag = tag });
+                return p;
+            });
         _tagRepoMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(tag);
         _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
