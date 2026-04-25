@@ -1,6 +1,6 @@
-# JoeBlogs — Phase 0, Phase 1, Phase 2 & Phase 3 Walkthrough
+# JoeBlogs — Phase 0–3 & DbContext Factory Migration Walkthrough
 
-A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), and public blog UI (Phase 3).
+A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), and the DbContext factory migration for Blazor Server concurrency safety.
 
 ---
 
@@ -290,7 +290,7 @@ public class BlogDbContext : DbContext
 
 ### 15. PostRepository — `src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs`
 
-Implements `IPostRepository` using `BlogDbContext`. All read-only query methods use `.AsNoTracking()` and include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`.
+Implements `IPostRepository` using `IDbContextFactory<BlogDbContext>`. Each method creates and disposes its own `BlogDbContext` via the factory, following Microsoft's guidance for Blazor Server concurrency safety. All read-only query methods use `.AsNoTracking()` and include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`. Write methods create a context, perform the operation, and call `SaveChangesAsync()` before disposing.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -299,13 +299,13 @@ Implements `IPostRepository` using `BlogDbContext`. All read-only query methods 
 | `GetAllPublishedAsync()` | Published posts, ordered by `PublishedAt` descending, with tags |
 | `GetPublishedByTagAsync(tagSlug)` | Published posts filtered by tag slug, ordered by `PublishedAt` descending |
 | `GetAllAsync()` | All posts (including drafts), ordered by `CreatedAt` descending, with tags |
-| `AddAsync(post)` | Adds post to context (not yet persisted) |
-| `UpdateAsync(post)` | Marks post as updated in context |
-| `DeleteAsync(post)` | Removes post from context |
+| `AddAsync(post)` | Creates context, adds and saves post |
+| `UpdateAsync(post)` | Creates context, updates and saves post |
+| `DeleteAsync(post)` | Creates context, removes and saves post |
 
 ### 16. TagRepository — `src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs`
 
-Implements `ITagRepository` using `BlogDbContext`. All read-only query methods use `.AsNoTracking()` and include `PostTags` navigation property.
+Implements `ITagRepository` using `IDbContextFactory<BlogDbContext>`. Like `PostRepository`, each method creates and disposes its own context. All read-only query methods use `.AsNoTracking()` and include `PostTags` navigation property. Write methods create a context, perform the operation, and call `SaveChangesAsync()` before disposing.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -313,27 +313,28 @@ Implements `ITagRepository` using `BlogDbContext`. All read-only query methods u
 | `GetBySlugAsync(slug)` | Returns tag with PostTags or null |
 | `GetByNameAsync(name)` | Returns tag with PostTags or null (for duplicate detection) |
 | `GetAllAsync()` | All tags ordered by `Name` ascending, with PostTags |
-| `AddAsync(tag)` | Adds tag to context |
-| `UpdateAsync(tag)` | Marks tag as updated in context |
-| `DeleteAsync(tag)` | Removes tag from context |
+| `AddAsync(tag)` | Creates context, adds and saves tag |
+| `UpdateAsync(tag)` | Creates context, updates and saves tag |
+| `DeleteAsync(tag)` | Creates context, removes and saves tag |
 
 ### 17. UnitOfWork — `src/JoeBlogs.Infrastructure/UnitOfWork.cs`
 
-Implements `IUnitOfWork` — a thin wrapper around `BlogDbContext.SaveChangesAsync()`:
+Implements `IUnitOfWork` using `IDbContextFactory<BlogDbContext>`. Repositories now handle their own context lifecycle and `SaveChangesAsync()`, so this is kept for backward compatibility with service code:
 
 ```csharp
 public class UnitOfWork : IUnitOfWork
 {
-    private readonly BlogDbContext _context;
+    private readonly IDbContextFactory<BlogDbContext> _factory;
 
-    public UnitOfWork(BlogDbContext context)
+    public UnitOfWork(IDbContextFactory<BlogDbContext> factory)
     {
-        _context = context;
+        _factory = factory;
     }
 
     public async Task<int> SaveChangesAsync()
     {
-        return await _context.SaveChangesAsync();
+        using var context = _factory.CreateDbContext();
+        return await context.SaveChangesAsync();
     }
 }
 ```
@@ -379,8 +380,8 @@ Initial migration generated for PostgreSQL using `dotnet ef migrations add`. App
 `Program.cs` was updated to wire up all Infrastructure and Core services:
 
 ```csharp
-// Database
-builder.Services.AddDbContext<BlogDbContext>(options =>
+// Database — factory pattern for Blazor Server concurrency safety
+builder.Services.AddDbContextFactory<BlogDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("BlogDb")));
 
 // Repositories
@@ -398,8 +399,8 @@ In development mode, the app automatically applies pending migrations and seeds 
 ```csharp
 if (app.Environment.IsDevelopment())
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+    var factory = app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
+    using var db = factory.CreateDbContext();
     await db.Database.MigrateAsync();
     await DatabaseSeeder.SeedAsync(db);
 }
@@ -446,7 +447,7 @@ App is available at `http://localhost:5001`.
 
 ### 25. Integration Tests — `tests/JoeBlogs.Infrastructure.Tests/`
 
-All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) and FluentAssertions. Each test creates a fresh database to ensure isolation.
+All 44 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) and FluentAssertions. A shared `SqliteDbContextFactory` helper implements `IDbContextFactory<BlogDbContext>` using an in-memory SQLite connection, enabling repository and UnitOfWork tests to use the same factory pattern as production code. Each test class creates its own factory instance for isolation.
 
 **`Data/BlogDbContextTests.cs`** — 14 tests:
 
@@ -637,6 +638,54 @@ Added bUnit and supporting packages to the Web.Tests project:
 
 ---
 
+## Post-Phase 3: DbContext Factory Migration
+
+Migrated from scoped `DbContext` injection to `IDbContextFactory<BlogDbContext>` for Blazor Server concurrency safety, per [Microsoft's guidance](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#using-a-dbcontext-factory-eg-for-blazor).
+
+### 38. SqliteDbContextFactory — `tests/JoeBlogs.Infrastructure.Tests/SqliteDbContextFactory.cs`
+
+Replaced inline `DbContextOptions` setup in each test class with a shared factory that implements `IDbContextFactory<BlogDbContext>`:
+
+```csharp
+public class SqliteDbContextFactory : IDbContextFactory<BlogDbContext>, IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly DbContextOptions<BlogDbContext> _options;
+
+    public SqliteDbContextFactory()
+    {
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection.Open();
+        _options = new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        using var context = new BlogDbContext(_options);
+        context.Database.EnsureCreated();
+    }
+
+    public BlogDbContext CreateDbContext() => new(_options);
+    public void Dispose() => _connection.Dispose();
+}
+```
+
+All infrastructure test classes (`PostRepositoryTests`, `TagRepositoryTests`, `UnitOfWorkTests`, `BlogDbContextTests`) now use this factory, mirroring the production DI pattern.
+
+### 39. Repository & UnitOfWork Refactor
+
+| Component | Before | After |
+|-----------|--------|-------|
+| `PostRepository` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates/disposes context per method |
+| `TagRepository` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates/disposes context per method |
+| `UnitOfWork` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates context in `SaveChangesAsync()` |
+| `Program.cs` | `AddDbContext<BlogDbContext>` | `AddDbContextFactory<BlogDbContext>` |
+| Auto-migration | `CreateScope()` → resolve `BlogDbContext` | Resolve `IDbContextFactory` → `CreateDbContext()` |
+
+### 40. PostService Adjustments
+
+`PostService.CreatePostAsync()` and `UpdatePostAsync()` now use FK-only `PostTag` objects (setting `TagId` only, not the full `Tag` navigation property) and re-fetch the post after writes to get fully-loaded navigation properties from a fresh context.
+
+---
+
 ## Final State
 
 ```
@@ -663,7 +712,7 @@ JoeBlogs/
 │   │   ├── Repositories/
 │   │   │   ├── PostRepository.cs      IPostRepository (eager loading, ordering, tag filtering)
 │   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)
-│   │   └── UnitOfWork.cs              IUnitOfWork (wraps DbContext.SaveChangesAsync)
+│   │   └── UnitOfWork.cs              IUnitOfWork (wraps IDbContextFactory<BlogDbContext>)
 │   └── JoeBlogs.Web/
 │       ├── Components/
 │       │   ├── Blog/               Reusable blog components
@@ -692,8 +741,9 @@ JoeBlogs/
 │   ├── JoeBlogs.Core.Tests/
 │   │   └── Services/        PostServiceTests.cs (26 tests), TagServiceTests.cs (16 tests)
 │   ├── JoeBlogs.Infrastructure.Tests/
-│   │   ├── Data/            BlogDbContextTests.cs (14 tests), UnitOfWorkTests.cs (2 tests)
-│   │   └── Repositories/    PostRepositoryTests.cs (15 tests), TagRepositoryTests.cs (12 tests)
+│   │   ├── SqliteDbContextFactory.cs   IDbContextFactory<BlogDbContext> for integration tests
+│   │   ├── Data/            BlogDbContextTests.cs, UnitOfWorkTests.cs
+│   │   └── Repositories/    PostRepositoryTests.cs, TagRepositoryTests.cs
 │   └── JoeBlogs.Web.Tests/
 │       └── Components/      PostCardTests.cs (7 tests), TagCloudTests.cs (5 tests), TagPillTests.cs (2 tests)
 ├── .github/
@@ -704,4 +754,4 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 warnings, 0 errors
-**Tests**: ✅ 99 passed (42 Core + 43 Infrastructure + 14 Web), 0 failed
+**Tests**: ✅ 100 passed (42 Core + 44 Infrastructure + 14 Web), 0 failed
