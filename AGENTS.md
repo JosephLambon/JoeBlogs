@@ -150,6 +150,7 @@ JoeBlogs/
 - **Slugs**: URL-friendly slugs are generated via the `Slug` helper class in `Services/Helpers/Slug.cs` (lowercase, hyphens, no special chars).
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
+- **Entity Framework**: Read-only repository methods use `.AsNoTracking()` to prevent DbContext concurrency issues in Blazor Server.
 
 ## Post-Implementation Step — MANDATORY
 
