@@ -1,0 +1,59 @@
+@page "/tag/{Slug}"
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Components.Blog
+@inject PostService PostService
+@inject TagService TagService
+
+<PageTitle>Posts tagged "@_tagName" — Joe Lambon's Blog</PageTitle>
+
+<div class="tag-header">
+    <div class="tag-eyebrow">posts tagged</div>
+    <div class="tag-headline">
+        <span class="tag-active-pill">#<span class="tag-active-name">@_tagName</span><a href="/" class="tag-active-clear">×</a></span>
+        <span class="tag-count">@_posts.Count posts</span>
+    </div>
+</div>
+
+@if (_posts.Count == 0)
+{
+    <div class="tag-empty">
+        <p>Nothing tagged @_tagName yet.</p>
+        <TagCloud Tags="_allTags" />
+        <p><a href="/">← back to all posts</a></p>
+    </div>
+}
+else
+{
+    @foreach (var dayGroup in _posts.Where(p => p.PublishedAt.HasValue)
+        .GroupBy(p => p.PublishedAt!.Value.Date)
+        .OrderByDescending(g => g.Key))
+    {
+        <section class="jb-day">
+            <h2 class="jb-day-heading">@dayGroup.Key.ToString("dddd d MMMM yyyy")</h2>
+            <div class="jb-day-posts">
+                @foreach (var post in dayGroup.OrderByDescending(p => p.PublishedAt))
+                {
+                    <PostCard Post="post" />
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private IReadOnlyList<PostSummaryDto> _posts = [];
+    private IReadOnlyList<TagDto> _allTags = [];
+    private string _tagName = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _posts = await PostService.GetPublishedPostsByTagAsync(Slug);
+        _allTags = await TagService.GetAllTagsWithCountsAsync();
+        var tag = _allTags.FirstOrDefault(t => t.Slug == Slug);
+        _tagName = tag?.Name ?? Slug;
+    }
+}

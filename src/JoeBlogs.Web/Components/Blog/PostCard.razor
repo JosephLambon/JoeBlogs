@@ -1,0 +1,37 @@
+@* Post card — renders a single post in the timeline *@
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Models
+@using JoeBlogs.Web.Components.Blog
+
+<article class="jb-post jb-post-@Post.PostType.ToString().ToLower()">
+    @if (Post.PostType == PostType.Long)
+    {
+        <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
+        <p class="jb-excerpt">
+            @Post.Summary
+            <a href="/blog/@Post.Slug" class="jb-readmore">Read more &rarr;</a>
+        </p>
+    }
+    else
+    {
+        <div class="jb-body">@Post.Summary</div>
+    }
+
+    <div class="jb-meta">
+        @if (Post.PostType == PostType.Long && Post.ReadTimeMinutes > 0)
+        {
+            <span class="jb-readtime">@Post.ReadTimeMinutes min read</span>
+        }
+        <span class="jb-tags">
+            @foreach (var tag in Post.Tags)
+            {
+                <TagPill Tag="tag" />
+            }
+        </span>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public PostSummaryDto Post { get; set; } = default!;
+}

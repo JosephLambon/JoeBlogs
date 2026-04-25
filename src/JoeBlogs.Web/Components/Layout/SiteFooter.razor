@@ -1,0 +1,18 @@
+@* Site footer — copyright, links, back to top *@
+@inject IJSRuntime JS
+
+<footer class="jb-footer">
+    <p>
+        &copy; 2026 Joe Lambon &middot;
+        <a href="#">rss</a> &middot;
+        <a href="#">contact</a> &middot;
+        <a href="#" @onclick="ScrollToTop" @onclick:preventDefault>back to top &uarr;</a>
+    </p>
+</footer>
+
+@code {
+    private async Task ScrollToTop()
+    {
+        await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+    }
+}

@@ -1,0 +1,89 @@
+@page "/blog/{Slug}"
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Components.Blog
+@using Markdig
+@inject PostService PostService
+@inject NavigationManager Navigation
+
+<PageTitle>@(_post?.Title ?? "Blog Post") — Joe Lambon's Blog</PageTitle>
+
+@if (_post is not null)
+{
+    <article class="post-article">
+        <p class="post-crumbs">
+            <a href="/">home</a> ›
+            @if (_post.Tags.Count > 0)
+            {
+                <a href="/tag/@_post.Tags[0].Slug">@_post.Tags[0].Name</a>
+            }
+        </p>
+        <h1 class="post-title">@_post.Title</h1>
+        <p class="post-meta">
+            <time datetime="@_post.PublishedAt?.ToString("yyyy-MM-dd")">@_post.PublishedAt?.ToString("d MMMM yyyy")</time> · @_post.ReadTimeMinutes min read
+        </p>
+        <div class="post-body">@((MarkupString)_renderedHtml)</div>
+        @if (_post.Tags.Count > 0)
+        {
+            <div class="post-tagrow">
+                <span class="post-tagrow-label">filed under</span>
+                @foreach (var tag in _post.Tags)
+                {
+                    <TagPill Tag="tag" />
+                }
+            </div>
+        }
+        <nav class="post-nav">
+            @if (_prevPost is not null)
+            {
+                <a href="/blog/@_prevPost.Slug" class="post-nav-card post-nav-prev">
+                    <span class="post-nav-eyebrow">← older</span>
+                    <span class="post-nav-title">@_prevPost.Title</span>
+                </a>
+            }
+            else
+            {
+                <span></span>
+            }
+            @if (_nextPost is not null)
+            {
+                <a href="/blog/@_nextPost.Slug" class="post-nav-card post-nav-next">
+                    <span class="post-nav-eyebrow">newer →</span>
+                    <span class="post-nav-title">@_nextPost.Title</span>
+                </a>
+            }
+        </nav>
+    </article>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private PostDto? _post;
+    private PostSummaryDto? _prevPost;
+    private PostSummaryDto? _nextPost;
+    private string _renderedHtml = string.Empty;
+
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
+        .Build();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _post = await PostService.GetPostBySlugAsync(Slug);
+        if (_post is null || !_post.IsPublished)
+        {
+            Navigation.NavigateTo("/not-found");
+            return;
+        }
+
+        _renderedHtml = Markdown.ToHtml(_post.Content, Pipeline);
+
+        var allPosts = await PostService.GetPublishedPostsAsync();
+        var ordered = allPosts.OrderByDescending(p => p.PublishedAt).ToList();
+        var currentIndex = ordered.FindIndex(p => p.Slug == Slug);
+        _prevPost = currentIndex >= 0 && currentIndex < ordered.Count - 1 ? ordered[currentIndex + 1] : null;
+        _nextPost = currentIndex > 0 ? ordered[currentIndex - 1] : null;
+    }
+}

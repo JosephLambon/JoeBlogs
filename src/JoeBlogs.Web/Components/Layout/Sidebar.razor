@@ -1,0 +1,37 @@
+@* Sidebar — about, tags, elsewhere *@
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Components.Blog
+
+@inject TagService TagService
+
+<aside class="jb-sidebar">
+    <div class="jb-side-block">
+        <h3 class="jb-side-h">about</h3>
+        <p class="jb-side-text">I&rsquo;m Joe. I write about software, books and whatever I cooked last weekend. This is a slow blog.</p>
+    </div>
+    <div class="jb-side-block">
+        <h3 class="jb-side-h">tags</h3>
+        @if (_tags is not null)
+        {
+            <TagCloud Tags="_tags" />
+        }
+    </div>
+    <div class="jb-side-block jb-side-block-last">
+        <h3 class="jb-side-h">elsewhere</h3>
+        <ul class="jb-side-links">
+            <li><a href="#">rss</a></li>
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+        </ul>
+    </div>
+</aside>
+
+@code {
+    private IReadOnlyList<TagDto>? _tags;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tags = await TagService.GetAllTagsWithCountsAsync();
+    }
+}
