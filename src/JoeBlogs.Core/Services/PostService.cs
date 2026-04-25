@@ -52,6 +52,7 @@ public class PostService
         var now = DateTime.UtcNow;
         var post = new Post
         {
+            PostType = dto.PostType,
             Title = dto.Title,
             Slug = Slug.GenerateSlug(dto.Title),
             Content = dto.Content,
@@ -86,6 +87,7 @@ public class PostService
         if (post is null) return null;
 
         var wasPublished = post.IsPublished;
+        post.PostType = dto.PostType;
         post.Title = dto.Title;
         post.Slug = Slug.GenerateSlug(dto.Title);
         post.Content = dto.Content;
@@ -129,6 +131,7 @@ public class PostService
         return new PostDto
         {
             Id = post.Id,
+            PostType = post.PostType,
             Title = post.Title,
             Slug = post.Slug,
             Content = post.Content,
@@ -137,6 +140,7 @@ public class PostService
             PublishedAt = post.PublishedAt,
             CreatedAt = post.CreatedAt,
             UpdatedAt = post.UpdatedAt,
+            ReadTimeMinutes = CalculateReadTime(post.Content),
             Tags = post.PostTags.Select(pt => new TagDto
             {
                 Id = pt.Tag.Id,
@@ -151,11 +155,13 @@ public class PostService
         return new PostSummaryDto
         {
             Id = post.Id,
+            PostType = post.PostType,
             Title = post.Title,
             Slug = post.Slug,
             Summary = post.Summary,
             IsPublished = post.IsPublished,
             PublishedAt = post.PublishedAt,
+            ReadTimeMinutes = CalculateReadTime(post.Content),
             Tags = post.PostTags.Select(pt => new TagDto
             {
                 Id = pt.Tag.Id,
@@ -163,5 +169,14 @@ public class PostService
                 Slug = pt.Tag.Slug
             }).ToList()
         };
+    }
+
+    private static int CalculateReadTime(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return 1;
+
+        var wordCount = content.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries).Length;
+        return Math.Max(1, wordCount / 200);
     }
 }

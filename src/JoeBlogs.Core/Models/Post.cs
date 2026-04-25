@@ -3,6 +3,7 @@ namespace JoeBlogs.Core.Models;
 public class Post
 {
     public int Id { get; set; }
+    public PostType PostType { get; set; } = PostType.Long;
     public string Title { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;

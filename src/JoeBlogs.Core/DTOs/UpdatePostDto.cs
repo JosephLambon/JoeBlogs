@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using JoeBlogs.Core.Models;
 
 namespace JoeBlogs.Core.DTOs;
 
@@ -6,6 +7,8 @@ public class UpdatePostDto
 {
     [Required]
     public int Id { get; set; }
+
+    public PostType PostType { get; set; } = PostType.Long;
 
     [Required]
     [StringLength(200, MinimumLength = 1)]
