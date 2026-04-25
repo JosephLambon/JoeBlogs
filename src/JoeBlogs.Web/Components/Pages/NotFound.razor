@@ -1,5 +1,36 @@
 ﻿@page "/not-found"
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+<PageTitle>404 — Not Found</PageTitle>
+
+<div class="not-found">
+    <h1 class="not-found-heading">404 — not found</h1>
+    <p class="not-found-message">The page you're looking for doesn't exist.</p>
+    <p class="not-found-back"><a href="/">← back to all posts</a></p>
+</div>
+
+<style>
+    .not-found {
+        padding: 40px 0;
+    }
+
+    .not-found-heading {
+        font-family: var(--font-meta);
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 12px;
+    }
+
+    .not-found-message {
+        font-family: var(--font-meta);
+        font-size: 14px;
+        color: var(--ink-soft);
+        margin-bottom: 20px;
+    }
+
+    .not-found-back {
+        font-family: var(--font-meta);
+        font-size: 13px;
+    }
+</style>

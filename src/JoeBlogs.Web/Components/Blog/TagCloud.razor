@@ -1,0 +1,27 @@
+@* Tag cloud — renders all tags with frequency-based sizing *@
+@using JoeBlogs.Core.DTOs
+
+<div class="jb-tagcloud">
+    @foreach (var tag in Tags)
+    {
+        var fontSize = CalculateFontSize(tag.PostCount);
+        <a href="/tag/@tag.Slug" class="jb-tag-link" style="font-size: @fontSize">
+            @tag.Name<span class="jb-tag-count">@tag.PostCount</span>
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TagDto> Tags { get; set; } = [];
+
+    private string CalculateFontSize(int count)
+    {
+        if (Tags.Count == 0) return "1em";
+        var max = Tags.Max(t => t.PostCount);
+        var min = Tags.Min(t => t.PostCount);
+        if (max == min) return "1em";
+        var size = 0.85 + ((double)(count - min) / (max - min)) * 0.4;
+        return $"{size:F2}em";
+    }
+}

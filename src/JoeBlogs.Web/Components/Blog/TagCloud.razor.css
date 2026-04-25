@@ -1,0 +1,17 @@
+.jb-tagcloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-family: var(--font-meta);
+    line-height: 1.6;
+}
+
+.jb-tag-link {
+    font-family: var(--font-meta);
+}
+
+.jb-tag-count {
+    font-size: 0.8em;
+    color: var(--ink-faint);
+    margin-left: 2px;
+}
