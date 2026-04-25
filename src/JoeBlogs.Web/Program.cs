@@ -13,7 +13,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 // Database
-builder.Services.AddDbContext<BlogDbContext>(options =>
+builder.Services.AddDbContextFactory<BlogDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("BlogDb")));
 
 // Repositories
@@ -30,8 +30,8 @@ var app = builder.Build();
 // Auto-migrate in development
 if (app.Environment.IsDevelopment())
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+    var factory = app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
+    using var db = factory.CreateDbContext();
     await db.Database.MigrateAsync();
     await DatabaseSeeder.SeedAsync(db);
 }
