@@ -21,14 +21,14 @@
 
 ## Project Overview
 
-JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog for readers and a private admin backend secured with Microsoft Entra ID.
+JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog with Markdown-rendered posts, tag filtering, and long/short-form post types. Admin backend with Microsoft Entra ID authentication is planned.
 
 ## Architecture
 
 **Clean Architecture** with three layers:
 
 - **JoeBlogs.Core** — Domain models, interfaces, DTOs, and services. No external dependencies.
-- **JoeBlogs.Infrastructure** — EF Core DbContext, repository implementations, PostgreSQL.
+- **JoeBlogs.Infrastructure** — EF Core `IDbContextFactory`, repository implementations, PostgreSQL.
 - **JoeBlogs.Web** — Blazor Web App UI layer, pages, components, and DI configuration.
 
 ## Solution Structure
@@ -77,7 +77,8 @@ JoeBlogs/
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
 │   │   └── Services/           # PostServiceTests, TagServiceTests
-│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 43 tests
+│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 44 tests
+│   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
 │   └── JoeBlogs.Web.Tests/     # bUnit component tests — 14 tests
@@ -150,7 +151,7 @@ JoeBlogs/
 - **Slugs**: URL-friendly slugs are generated via the `Slug` helper class in `Services/Helpers/Slug.cs` (lowercase, hyphens, no special chars).
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
-- **Entity Framework**: Read-only repository methods use `.AsNoTracking()` to prevent DbContext concurrency issues in Blazor Server.
+- **Entity Framework**: Repositories and UnitOfWork accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods also use `.AsNoTracking()`.
 
 ## Post-Implementation Step — MANDATORY
 

@@ -1,37 +1,24 @@
 using FluentAssertions;
 using JoeBlogs.Core.Models;
-using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Tests.Repositories;
 
 public class PostRepositoryTests : IDisposable
 {
-    private readonly SqliteConnection _connection;
-    private readonly BlogDbContext _context;
+    private readonly SqliteDbContextFactory _factory;
     private readonly PostRepository _repository;
 
     public PostRepositoryTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
-
-        var options = new DbContextOptionsBuilder<BlogDbContext>()
-            .UseSqlite(_connection)
-            .Options;
-
-        _context = new BlogDbContext(options);
-        _context.Database.EnsureCreated();
-
-        _repository = new PostRepository(_context);
+        _factory = new SqliteDbContextFactory();
+        _repository = new PostRepository(_factory);
     }
 
     public void Dispose()
     {
-        _context.Dispose();
-        _connection.Dispose();
+        _factory.Dispose();
     }
 
     private Post CreatePost(string title, string slug, bool isPublished = false, DateTime? publishedAt = null)
@@ -54,14 +41,20 @@ public class PostRepositoryTests : IDisposable
         return new Tag { Name = name, Slug = slug, CreatedAt = DateTime.UtcNow };
     }
 
+    private async Task SeedAsync(params Post[] posts)
+    {
+        using var context = _factory.CreateDbContext();
+        context.Posts.AddRange(posts);
+        await context.SaveChangesAsync();
+    }
+
     // --- GetByIdAsync ---
 
     [Fact]
     public async Task GetByIdAsync_Should_Return_Post_When_Found()
     {
         var post = CreatePost("Test Post", "test-post");
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
+        await SeedAsync(post);
 
         var result = await _repository.GetByIdAsync(post.Id);
 
@@ -83,10 +76,7 @@ public class PostRepositoryTests : IDisposable
         var post = CreatePost("Test Post", "test-post");
         var tag = CreateTag("CSharp", "csharp");
         post.PostTags.Add(new PostTag { Post = post, Tag = tag });
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(post);
 
         var result = await _repository.GetByIdAsync(post.Id);
 
@@ -101,10 +91,7 @@ public class PostRepositoryTests : IDisposable
     public async Task GetBySlugAsync_Should_Return_Post_When_Found()
     {
         var post = CreatePost("Test Post", "test-post");
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(post);
 
         var result = await _repository.GetBySlugAsync("test-post");
 
@@ -126,10 +113,7 @@ public class PostRepositoryTests : IDisposable
         var post = CreatePost("Test Post", "test-post");
         var tag = CreateTag("CSharp", "csharp");
         post.PostTags.Add(new PostTag { Post = post, Tag = tag });
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(post);
 
         var result = await _repository.GetBySlugAsync("test-post");
 
@@ -144,11 +128,7 @@ public class PostRepositoryTests : IDisposable
     {
         var published = CreatePost("Published", "published", true, DateTime.UtcNow);
         var draft = CreatePost("Draft", "draft", false);
-
-        _context.Posts.AddRange(published, draft);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(published, draft);
 
         var result = await _repository.GetAllPublishedAsync();
 
@@ -161,11 +141,7 @@ public class PostRepositoryTests : IDisposable
     {
         var older = CreatePost("Older", "older", true, DateTime.UtcNow.AddDays(-2));
         var newer = CreatePost("Newer", "newer", true, DateTime.UtcNow.AddDays(-1));
-
-        _context.Posts.AddRange(older, newer);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(older, newer);
 
         var result = await _repository.GetAllPublishedAsync();
 
@@ -179,10 +155,7 @@ public class PostRepositoryTests : IDisposable
         var post = CreatePost("Published", "published", true, DateTime.UtcNow);
         var tag = CreateTag("CSharp", "csharp");
         post.PostTags.Add(new PostTag { Post = post, Tag = tag });
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(post);
 
         var result = await _repository.GetAllPublishedAsync();
 
@@ -206,10 +179,7 @@ public class PostRepositoryTests : IDisposable
         var draftWithTag = CreatePost("Draft", "draft", false);
         draftWithTag.PostTags.Add(new PostTag { Post = draftWithTag, Tag = tag });
 
-        _context.Posts.AddRange(postWithTag, postWithoutTag, draftWithTag);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(postWithTag, postWithoutTag, draftWithTag);
 
         var result = await _repository.GetPublishedByTagAsync("csharp");
 
@@ -224,11 +194,7 @@ public class PostRepositoryTests : IDisposable
     {
         var published = CreatePost("Published", "published", true, DateTime.UtcNow);
         var draft = CreatePost("Draft", "draft", false);
-
-        _context.Posts.AddRange(published, draft);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(published, draft);
 
         var result = await _repository.GetAllAsync();
 
@@ -242,11 +208,7 @@ public class PostRepositoryTests : IDisposable
         older.CreatedAt = DateTime.UtcNow.AddDays(-2);
         var newer = CreatePost("Newer", "newer");
         newer.CreatedAt = DateTime.UtcNow.AddDays(-1);
-
-        _context.Posts.AddRange(older, newer);
-        await _context.SaveChangesAsync();
-
-        _context.ChangeTracker.Clear();
+        await SeedAsync(older, newer);
 
         var result = await _repository.GetAllAsync();
 
@@ -261,10 +223,10 @@ public class PostRepositoryTests : IDisposable
         var post = CreatePost("New Post", "new-post");
 
         var result = await _repository.AddAsync(post);
-        await _context.SaveChangesAsync();
 
         result.Id.Should().BeGreaterThan(0);
-        var saved = await _context.Posts.FindAsync(result.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Posts.FindAsync(result.Id);
         saved.Should().NotBeNull();
         saved!.Title.Should().Be("New Post");
     }
@@ -275,16 +237,13 @@ public class PostRepositoryTests : IDisposable
     public async Task UpdateAsync_Should_Update_Post_In_Database()
     {
         var post = CreatePost("Original", "original");
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
+        await SeedAsync(post);
 
         post.Title = "Updated";
         await _repository.UpdateAsync(post);
-        await _context.SaveChangesAsync();
 
-        _context.ChangeTracker.Clear();
-
-        var saved = await _context.Posts.FindAsync(post.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Posts.FindAsync(post.Id);
         saved!.Title.Should().Be("Updated");
     }
 
@@ -294,13 +253,12 @@ public class PostRepositoryTests : IDisposable
     public async Task DeleteAsync_Should_Remove_Post_From_Database()
     {
         var post = CreatePost("To Delete", "to-delete");
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync();
+        await SeedAsync(post);
 
         await _repository.DeleteAsync(post);
-        await _context.SaveChangesAsync();
 
-        var saved = await _context.Posts.FindAsync(post.Id);
+        using var context = _factory.CreateDbContext();
+        var saved = await context.Posts.FindAsync(post.Id);
         saved.Should().BeNull();
     }
 }
