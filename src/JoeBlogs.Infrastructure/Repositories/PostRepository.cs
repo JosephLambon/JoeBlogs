@@ -17,6 +17,7 @@ public class PostRepository : IPostRepository
     public async Task<Post?> GetByIdAsync(int id)
     {
         return await _context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -25,6 +26,7 @@ public class PostRepository : IPostRepository
     public async Task<Post?> GetBySlugAsync(string slug)
     {
         return await _context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .FirstOrDefaultAsync(p => p.Slug == slug);
@@ -33,6 +35,7 @@ public class PostRepository : IPostRepository
     public async Task<IReadOnlyList<Post>> GetAllPublishedAsync()
     {
         return await _context.Posts
+            .AsNoTracking()
             .Where(p => p.IsPublished)
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
@@ -43,6 +46,7 @@ public class PostRepository : IPostRepository
     public async Task<IReadOnlyList<Post>> GetPublishedByTagAsync(string tagSlug)
     {
         return await _context.Posts
+            .AsNoTracking()
             .Where(p => p.IsPublished && p.PostTags.Any(pt => pt.Tag.Slug == tagSlug))
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
@@ -53,6 +57,7 @@ public class PostRepository : IPostRepository
     public async Task<IReadOnlyList<Post>> GetAllAsync()
     {
         return await _context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .OrderByDescending(p => p.CreatedAt)

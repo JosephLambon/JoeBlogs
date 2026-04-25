@@ -290,7 +290,7 @@ public class BlogDbContext : DbContext
 
 ### 15. PostRepository — `src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs`
 
-Implements `IPostRepository` using `BlogDbContext`. All query methods include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`.
+Implements `IPostRepository` using `BlogDbContext`. All read-only query methods use `.AsNoTracking()` and include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -305,7 +305,7 @@ Implements `IPostRepository` using `BlogDbContext`. All query methods include ea
 
 ### 16. TagRepository — `src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs`
 
-Implements `ITagRepository` using `BlogDbContext`. All query methods include `PostTags` navigation property.
+Implements `ITagRepository` using `BlogDbContext`. All read-only query methods use `.AsNoTracking()` and include `PostTags` navigation property.
 
 | Method | Behaviour |
 |--------|-----------|
