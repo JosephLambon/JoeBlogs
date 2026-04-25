@@ -21,6 +21,7 @@
         var max = Tags.Max(t => t.PostCount);
         var min = Tags.Min(t => t.PostCount);
         if (max == min) return "1em";
+        // max of 0.85em vs. max of 0.85 + (1 * 0.4em)
         var size = 0.85 + ((double)(count - min) / (max - min)) * 0.4;
         return $"{size:F2}em";
     }

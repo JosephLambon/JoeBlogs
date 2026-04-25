@@ -49,6 +49,9 @@ else
     private IReadOnlyList<TagDto> _allTags = [];
     private string _tagName = string.Empty;
 
+    // OnParametersSetAsync() runs whenever the Slug param is updated
+    // Rather than deleting & re-creating the entire HTML (e.g OnInitialisedAsync())
+    // fresh data is fetched from DB then re-renders UI with fresh data
     protected override async Task OnParametersSetAsync()
     {
         _posts = await PostService.GetPublishedPostsByTagAsync(Slug);
