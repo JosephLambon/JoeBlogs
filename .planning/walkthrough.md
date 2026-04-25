@@ -1,6 +1,6 @@
-# JoeBlogs — Phase 0, Phase 1 & Phase 2 Walkthrough
+# JoeBlogs — Phase 0, Phase 1, Phase 2 & Phase 3 Walkthrough
 
-A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0), core domain implementation (Phase 1), and infrastructure / data layer implementation (Phase 2).
+A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), and public blog UI (Phase 3).
 
 ---
 
@@ -490,6 +490,102 @@ All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) a
 
 ---
 
+## Phase 3: Public Blog UI
+
+### 26. Markdig — `src/JoeBlogs.Web/JoeBlogs.Web.csproj`
+
+Added the Markdig NuGet package for Markdown-to-HTML rendering:
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| Markdig | 1.1.3 | Markdown rendering with advanced extensions |
+
+### 27. Blog Components — `src/JoeBlogs.Web/Components/Blog/`
+
+Three reusable components for displaying blog content:
+
+**`TagPill.razor`** — Renders a single tag as a clickable pill-shaped link navigating to `/tag/{slug}`.
+
+**`TagCloud.razor`** — Displays all tags with frequency-based font sizing (fewer posts = smaller, more posts = larger) and post count badges.
+
+**`PostCard.razor`** — Renders a blog post in timeline format with title, excerpt (for long posts), read time, publication date, and tag pills.
+
+Each component has an accompanying `.razor.css` file for scoped styling.
+
+### 28. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
+
+**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI.
+
+**`SiteHeader.razor`** — ASCII masthead logo and site subheading with links.
+
+**`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll).
+
+**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and social/external links. Injects `TagService` to load tags with post counts.
+
+**`ReconnectModal.razor`** — Custom Blazor reconnection dialog for handling server connection loss with retry logic and session state feedback.
+
+All layout components have accompanying `.razor.css` files for scoped styling.
+
+### 29. Pages — `src/JoeBlogs.Web/Components/Pages/`
+
+**`Home.razor`** (`/`) — Rewritten from template. Displays all published posts grouped by date in reverse chronological order, each rendered via PostCard. Injects `PostService`.
+
+**`BlogPost.razor`** (`/blog/{Slug}`) — Individual blog post page. Renders Markdown content to HTML using Markdig with advanced extensions. Shows publication metadata, tag pills, and bidirectional navigation links (older/newer posts). Redirects to `/not-found` for missing or unpublished posts. Injects `PostService` and `NavigationManager`.
+
+**`TagPage.razor`** (`/tag/{Slug}`) — Tag archive page showing all posts with a specific tag, grouped by date. Displays tag name and post count. Shows empty state with TagCloud fallback when no posts match. Injects `PostService` and `TagService`.
+
+**`NotFound.razor`** (`/not-found`) — Restyled custom 404 error page with heading and back-to-home link.
+
+**`Error.razor`** (`/Error`) — Restyled application error page with generic error message and optional request ID for diagnostics.
+
+### 30. Global Imports — `src/JoeBlogs.Web/Components/_Imports.razor`
+
+Updated to include the `JoeBlogs.Web.Components.Blog` namespace so Blog components are available throughout the component tree without per-file `@using` directives.
+
+### 31. Static Assets — `src/JoeBlogs.Web/wwwroot/app.css`
+
+Global design system stylesheet with:
+- Warm beige/cream/brown colour palette using OKLCH colour space
+- CSS custom properties for paper colours, ink shades, link colours, tag pill styling
+- Typography system using IBM Plex Serif (body) and IBM Plex Mono (meta/code/masthead)
+- Spacing and sizing system
+- CSS reset and base styles
+- Blazor error boundary and form validation styles
+
+### 32. App Shell — `src/JoeBlogs.Web/Components/App.razor`
+
+HTML5 document shell with preconnected Google Fonts (IBM Plex Mono + Serif), asset-based stylesheet loading, ResourcePreloader, ImportMap, Routes component, ReconnectModal, and Blazor framework script.
+
+### 33. bUnit Component Tests — `tests/JoeBlogs.Web.Tests/`
+
+Added bUnit and supporting packages to the Web.Tests project:
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| bunit | 2.0.33-preview | Blazor component testing |
+| FluentAssertions | 8.3.0 | Readable test assertions |
+| Moq | 4.20.72 | Mocking interfaces |
+
+**`Components/PostCardTests.cs`** — 7 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 7 | Long post title/excerpt/read-more/read-time rendering, short post body-only rendering, tag rendering, post type CSS classes |
+
+**`Components/TagCloudTests.cs`** — 5 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 5 | Tag count rendering, tag links to `/tag/{slug}`, post count badges, frequency-based font sizing (0.85em–1.25em scale), uniform sizing for equal counts |
+
+**`Components/TagPillTests.cs`** — 2 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 2 | Tag link href and text content, CSS class application |
+
+---
+
 ## Final State
 
 ```
@@ -518,17 +614,37 @@ JoeBlogs/
 │   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)
 │   │   └── UnitOfWork.cs              IUnitOfWork (wraps DbContext.SaveChangesAsync)
 │   └── JoeBlogs.Web/
-│       ├── Components/      Blazor components (template — Phase 3)
-│       ├── Program.cs       DI registration, auto-migration, seeding
-│       ├── appsettings.json / appsettings.Development.json
-│       └── Pages/           Public + Admin pages (template — Phase 3)
+│       ├── Components/
+│       │   ├── Blog/               Reusable blog components
+│       │   │   ├── PostCard.razor       Post card with excerpt, read time, tags
+│       │   │   ├── TagCloud.razor       Tag cloud with frequency-based sizing
+│       │   │   └── TagPill.razor        Clickable tag pill link
+│       │   ├── Layout/             Layout components
+│       │   │   ├── MainLayout.razor     Master layout (header, content + sidebar, footer)
+│       │   │   ├── Sidebar.razor        Sidebar with about section and tag cloud
+│       │   │   ├── SiteHeader.razor     ASCII masthead logo and subheading
+│       │   │   ├── SiteFooter.razor     Footer with copyright and back-to-top
+│       │   │   └── ReconnectModal.razor Blazor reconnection dialog
+│       │   ├── Pages/              Routable pages
+│       │   │   ├── Home.razor           / — Published posts grouped by date
+│       │   │   ├── BlogPost.razor       /blog/{Slug} — Markdown-rendered post
+│       │   │   ├── TagPage.razor        /tag/{Slug} — Posts filtered by tag
+│       │   │   ├── NotFound.razor       /not-found — Custom 404 page
+│       │   │   └── Error.razor          /Error — Application error page
+│       │   ├── App.razor           HTML document shell
+│       │   ├── Routes.razor        Blazor routing
+│       │   └── _Imports.razor      Global using directives (includes Blog namespace)
+│       ├── wwwroot/               Static assets (app.css design system)
+│       ├── Program.cs             DI registration, auto-migration, seeding
+│       └── appsettings.json / appsettings.Development.json
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/
 │   │   └── Services/        PostServiceTests.cs (26 tests), TagServiceTests.cs (16 tests)
 │   ├── JoeBlogs.Infrastructure.Tests/
 │   │   ├── Data/            BlogDbContextTests.cs (14 tests), UnitOfWorkTests.cs (2 tests)
 │   │   └── Repositories/    PostRepositoryTests.cs (15 tests), TagRepositoryTests.cs (12 tests)
-│   └── JoeBlogs.Web.Tests/            (empty — Phase 3)
+│   └── JoeBlogs.Web.Tests/
+│       └── Components/      PostCardTests.cs (7 tests), TagCloudTests.cs (5 tests), TagPillTests.cs (2 tests)
 ├── .github/
 │   └── agents/               update-docs.agent.md
 └── .planning/
@@ -537,4 +653,4 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 warnings, 0 errors
-**Tests**: ✅ 85 passed (42 Core + 43 Infrastructure), 0 failed
+**Tests**: ✅ 99 passed (42 Core + 43 Infrastructure + 14 Web), 0 failed

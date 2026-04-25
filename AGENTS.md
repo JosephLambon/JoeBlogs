@@ -196,8 +196,8 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 
 | Package | Version | Project | Purpose |
 |---------|---------|---------|----------|
-| Moq | 4.20.72 | Core.Tests | Mocking interfaces |
-| FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests | Readable assertions |
+| Moq | 4.20.72 | Core.Tests, Web.Tests | Mocking interfaces |
+| FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests, Web.Tests | Readable assertions |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
 | Microsoft.EntityFrameworkCore | 10.0.7 | Infrastructure | ORM framework |
@@ -205,12 +205,12 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Microsoft.EntityFrameworkCore.Design | 10.0.7 | Infrastructure, Web | EF Core migrations tooling |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | Infrastructure | PostgreSQL provider |
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | Infrastructure.Tests | In-memory SQLite for integration tests |
+| Markdig | 1.1.3 | Web | Markdown rendering |
+| bunit | 2.0.33-preview | Web.Tests | Blazor component testing |
 
 ### Planned (not yet installed)
 
 | Package | Project | Purpose |
 |---------|---------|----------|
 | Microsoft.Identity.Web | Web | Entra ID auth |
-| Markdig | Web | Markdown rendering |
-| bunit | Web.Tests | Blazor component testing |
 | Microsoft.Playwright | E2E.Tests | End-to-end browser testing |
