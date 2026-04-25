@@ -442,7 +442,7 @@ cp .env.example .env   # fill in your values
 docker compose up --build
 ```
 
-App is available at `http://localhost:5000`.
+App is available at `http://localhost:5001`.
 
 ### 25. Integration Tests — `tests/JoeBlogs.Infrastructure.Tests/`
 
@@ -492,7 +492,58 @@ All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) a
 
 ## Phase 3: Public Blog UI
 
-### 26. Markdig — `src/JoeBlogs.Web/JoeBlogs.Web.csproj`
+### 26. Domain Model — PostType
+
+Added `PostType` enum to `src/JoeBlogs.Core/Models/PostType.cs`:
+
+```csharp
+public enum PostType
+{
+    Long,
+    Short
+}
+```
+
+Updated `Post.cs` with a `PostType` property defaulting to `Long`:
+
+```csharp
+public PostType PostType { get; set; } = PostType.Long;
+```
+
+PostType distinguishes between long-form articles (title, excerpt, read-more link) and short-form notes (body only, no title in timeline view).
+
+### 27. DTO Updates
+
+Updated DTOs to support PostType, computed read time, and tag post counts:
+
+| DTO | Changes |
+|-----|---------|
+| `PostDto` | Added `PostType` and `ReadTimeMinutes` properties |
+| `PostSummaryDto` | Added `PostType` and `ReadTimeMinutes` properties |
+| `CreatePostDto` | Added `PostType` property (defaults to `Long`) |
+| `UpdatePostDto` | Added `PostType` property (defaults to `Long`) |
+| `TagDto` | Added `PostCount` property |
+
+`ReadTimeMinutes` is computed by `PostService.CalculateReadTime()` at 200 words per minute.
+
+### 28. Repository & Service Updates
+
+**`ITagRepository`** — Added `GetAllWithPublishedPostCountAsync()` returning `IReadOnlyList<(Tag Tag, int PublishedPostCount)>` for the tag cloud component.
+
+**`TagRepository`** — Implemented the new method: counts published posts per tag, ordered by count descending then name ascending.
+
+**`TagService`** — Added `GetAllTagsWithCountsAsync()` which calls the new repository method and maps results to `TagDto` with `PostCount` populated.
+
+### 29. Database & Seeder Updates
+
+**AddPostType migration** — Added `PostType` string column to the `Posts` table with a default value of `"Long"`.
+
+**DatabaseSeeder** — Expanded seed data from 4 tags + 3 posts to **8 tags + 9 posts**:
+- **8 Tags**: C#, Blazor, .NET, EF Core, Writing, Tools, Notes, Side Project
+- **9 Posts**: 4 long-form articles + 4 short-form notes (8 published) + 1 long-form draft
+- Meaningful tag associations across all posts
+
+### 30. Markdig — `src/JoeBlogs.Web/JoeBlogs.Web.csproj`
 
 Added the Markdig NuGet package for Markdown-to-HTML rendering:
 
@@ -500,7 +551,7 @@ Added the Markdig NuGet package for Markdown-to-HTML rendering:
 |---------|---------|---------|
 | Markdig | 1.1.3 | Markdown rendering with advanced extensions |
 
-### 27. Blog Components — `src/JoeBlogs.Web/Components/Blog/`
+### 31. Blog Components — `src/JoeBlogs.Web/Components/Blog/`
 
 Three reusable components for displaying blog content:
 
@@ -512,7 +563,7 @@ Three reusable components for displaying blog content:
 
 Each component has an accompanying `.razor.css` file for scoped styling.
 
-### 28. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
+### 32. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
 
 **`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI.
 
@@ -526,7 +577,7 @@ Each component has an accompanying `.razor.css` file for scoped styling.
 
 All layout components have accompanying `.razor.css` files for scoped styling.
 
-### 29. Pages — `src/JoeBlogs.Web/Components/Pages/`
+### 33. Pages — `src/JoeBlogs.Web/Components/Pages/`
 
 **`Home.razor`** (`/`) — Rewritten from template. Displays all published posts grouped by date in reverse chronological order, each rendered via PostCard. Injects `PostService`.
 
@@ -538,11 +589,11 @@ All layout components have accompanying `.razor.css` files for scoped styling.
 
 **`Error.razor`** (`/Error`) — Restyled application error page with generic error message and optional request ID for diagnostics.
 
-### 30. Global Imports — `src/JoeBlogs.Web/Components/_Imports.razor`
+### 34. Global Imports — `src/JoeBlogs.Web/Components/_Imports.razor`
 
 Updated to include the `JoeBlogs.Web.Components.Blog` namespace so Blog components are available throughout the component tree without per-file `@using` directives.
 
-### 31. Static Assets — `src/JoeBlogs.Web/wwwroot/app.css`
+### 35. Static Assets — `src/JoeBlogs.Web/wwwroot/app.css`
 
 Global design system stylesheet with:
 - Warm beige/cream/brown colour palette using OKLCH colour space
@@ -552,11 +603,11 @@ Global design system stylesheet with:
 - CSS reset and base styles
 - Blazor error boundary and form validation styles
 
-### 32. App Shell — `src/JoeBlogs.Web/Components/App.razor`
+### 36. App Shell — `src/JoeBlogs.Web/Components/App.razor`
 
 HTML5 document shell with preconnected Google Fonts (IBM Plex Mono + Serif), asset-based stylesheet loading, ResourcePreloader, ImportMap, Routes component, ReconnectModal, and Blazor framework script.
 
-### 33. bUnit Component Tests — `tests/JoeBlogs.Web.Tests/`
+### 37. bUnit Component Tests — `tests/JoeBlogs.Web.Tests/`
 
 Added bUnit and supporting packages to the Web.Tests project:
 
@@ -598,7 +649,7 @@ JoeBlogs/
 ├── JoeBlogs.slnx
 ├── src/
 │   ├── JoeBlogs.Core/
-│   │   ├── Models/          Post.cs, Tag.cs, PostTag.cs
+│   │   ├── Models/          Post.cs, Tag.cs, PostType.cs, PostTag.cs
 │   │   ├── Interfaces/      IPostRepository.cs, ITagRepository.cs, IUnitOfWork.cs
 │   │   ├── DTOs/            PostDto.cs, PostSummaryDto.cs, TagDto.cs,
 │   │   │                    CreatePostDto.cs, UpdatePostDto.cs, CreateTagDto.cs
@@ -607,8 +658,8 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure/
 │   │   ├── Data/
 │   │   │   ├── BlogDbContext.cs       EF Core DbContext with entity configurations
-│   │   │   ├── DatabaseSeeder.cs      Seeds 4 tags + 3 posts for development
-│   │   │   └── Migrations/            Initial EF Core migration for PostgreSQL
+│   │   │   ├── DatabaseSeeder.cs      Seeds 8 tags + 9 posts for development
+│   │   │   └── Migrations/            EF Core migrations (InitialCreate + AddPostType)
 │   │   ├── Repositories/
 │   │   │   ├── PostRepository.cs      IPostRepository (eager loading, ordering, tag filtering)
 │   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)

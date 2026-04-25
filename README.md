@@ -32,7 +32,7 @@ dotnet run --project src/JoeBlogs.Web
 
 ```bash
 cp .env.example .env        # fill in your values
-docker compose up --build    # app at http://localhost:5000
+docker compose up --build    # app at http://localhost:5001
 ```
 
 The Docker stack runs the Blazor app and a PostgreSQL 17 container. EF Core migrations and seed data are applied automatically in development mode.

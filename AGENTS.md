@@ -37,7 +37,7 @@ JoeBlogs is a personal blog application built with Blazor Web App (Interactive S
 JoeBlogs/
 ├── src/
 │   ├── JoeBlogs.Core/          # Domain layer (no dependencies)
-│   │   ├── Models/             # Post, Tag, PostTag
+│   │   ├── Models/             # Post, Tag, PostType, PostTag
 │   │   ├── Interfaces/         # IPostRepository, ITagRepository, IUnitOfWork
 │   │   ├── DTOs/               # PostDto, TagDto, CreatePostDto, etc.
 │   │   └── Services/           # PostService, TagService
@@ -45,7 +45,7 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure/ # Data layer (depends on Core)
 │   │   ├── Data/
 │   │   │   ├── BlogDbContext.cs    # EF Core DbContext with entity configurations
-│   │   │   ├── DatabaseSeeder.cs   # Seeds development data (4 tags + 3 posts)
+│   │   │   ├── DatabaseSeeder.cs   # Seeds development data (8 tags + 9 posts)
 │   │   │   └── Migrations/         # EF Core migrations for PostgreSQL
 │   │   ├── Repositories/
 │   │   │   ├── PostRepository.cs   # IPostRepository implementation
@@ -186,9 +186,8 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Mocking**: Moq
 - **Assertions**: FluentAssertions
 - **Component tests**: bUnit (Blazor components in isolation, no browser)
-- **E2E tests**: Playwright for .NET (real browser tests against running app)
+- **E2E tests (planned)**: Playwright for .NET (Phase 6 — not yet implemented)
 - **Run unit/component tests**: `dotnet test` from solution root
-- **Run E2E tests**: `dotnet test tests/JoeBlogs.E2E.Tests` (requires app running via Docker or deployed URL)
 
 ## Key Dependencies
 
@@ -197,7 +196,8 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Package | Version | Project | Purpose |
 |---------|---------|---------|----------|
 | Moq | 4.20.72 | Core.Tests, Web.Tests | Mocking interfaces |
-| FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests, Web.Tests | Readable assertions |
+| FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests | Readable assertions |
+| FluentAssertions | 8.3.0 | Web.Tests | Readable assertions |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
 | Microsoft.EntityFrameworkCore | 10.0.7 | Infrastructure | ORM framework |
