@@ -47,10 +47,11 @@ Clean Architecture with three layers:
 
 ## Tests
 
-85 tests across two test projects (xUnit + Moq + FluentAssertions):
+99 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
 - **Core.Tests** — 42 unit tests for domain services
 - **Infrastructure.Tests** — 43 integration tests for DbContext, repositories, and UnitOfWork
+- **Web.Tests** — 14 bUnit component tests for PostCard, TagCloud, and TagPill
 
 ## License
 
