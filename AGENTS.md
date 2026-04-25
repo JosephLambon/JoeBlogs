@@ -52,15 +52,36 @@ JoeBlogs/
 │   │   │   └── TagRepository.cs    # ITagRepository implementation
 │   │   └── UnitOfWork.cs           # IUnitOfWork implementation
 │   └── JoeBlogs.Web/           # UI layer (depends on Core + Infrastructure)
-│       ├── Components/         # Blazor components
-│       └── Pages/              # Public + Admin pages
+│       ├── Components/
+│       │   ├── Blog/               # Reusable blog components
+│       │   │   ├── PostCard.razor       # Post card with excerpt, read time, tags
+│       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
+│       │   │   └── TagPill.razor        # Clickable tag pill link
+│       │   ├── Layout/             # Layout components
+│       │   │   ├── MainLayout.razor     # Master layout (header, content + sidebar, footer)
+│       │   │   ├── Sidebar.razor        # Sidebar with about section and tag cloud
+│       │   │   ├── SiteHeader.razor     # ASCII masthead logo and subheading
+│       │   │   ├── SiteFooter.razor     # Footer with copyright and back-to-top
+│       │   │   └── ReconnectModal.razor # Blazor reconnection dialog
+│       │   ├── Pages/              # Routable pages
+│       │   │   ├── Home.razor           # / — Published posts grouped by date
+│       │   │   ├── BlogPost.razor       # /blog/{Slug} — Markdown-rendered post
+│       │   │   ├── TagPage.razor        # /tag/{Slug} — Posts filtered by tag
+│       │   │   ├── NotFound.razor       # /not-found — Custom 404 page
+│       │   │   └── Error.razor          # /Error — Application error page
+│       │   ├── App.razor           # HTML document shell
+│       │   ├── Routes.razor        # Blazor routing
+│       │   └── _Imports.razor      # Global using directives (includes Blog namespace)
+│       ├── wwwroot/               # Static assets (app.css design system)
+│       └── Program.cs             # DI registration, auto-migration, seeding
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
 │   │   └── Services/           # PostServiceTests, TagServiceTests
 │   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 43 tests
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests (empty — Phase 3)
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 14 tests
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough

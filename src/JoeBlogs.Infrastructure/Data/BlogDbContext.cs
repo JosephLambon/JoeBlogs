@@ -22,6 +22,12 @@ public class BlogDbContext : DbContext
         {
             entity.HasKey(p => p.Id);
 
+            entity.Property(p => p.PostType)
+                .IsRequired()
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(PostType.Long);
+
             entity.Property(p => p.Title)
                 .IsRequired()
                 .HasMaxLength(200);

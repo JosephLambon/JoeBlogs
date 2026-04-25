@@ -43,6 +43,20 @@ public class TagRepository : ITagRepository
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<(Tag Tag, int PublishedPostCount)>> GetAllWithPublishedPostCountAsync()
+    {
+        return await _context.Tags
+            .Select(t => new
+            {
+                Tag = t,
+                Count = t.PostTags.Count(pt => pt.Post.IsPublished)
+            })
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.Tag.Name)
+            .Select(x => ValueTuple.Create(x.Tag, x.Count))
+            .ToListAsync();
+    }
+
     public async Task<Tag> AddAsync(Tag tag)
     {
         await _context.Tags.AddAsync(tag);
