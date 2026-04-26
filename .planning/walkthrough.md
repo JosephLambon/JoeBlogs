@@ -566,13 +566,13 @@ Each component has an accompanying `.razor.css` file for scoped styling.
 
 ### 32. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
 
-**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI. On mobile (≤768px), the grid collapses to a single column with reduced gap, and the sidebar reorders above content via `order: -1`.
+**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI. On mobile (≤768px), the grid collapses to a single column with reduced gap, and the sidebar is fully hidden via `display: none`.
 
-**`SiteHeader.razor`** — ASCII masthead logo with two variants: a full-width desktop version (`.jb-mast-desktop`) and a compact "Joe's blog" mobile version (`.jb-mast-mobile`). The subheading includes a mobile-only GitHub link (`.jb-mobile-only`) since the sidebar's "elsewhere" section is hidden on mobile. On mobile (≤768px), the desktop masthead hides and the compact variant displays.
+**`SiteHeader.razor`** — ASCII masthead logo with two variants: a full-width desktop version (`.jb-mast-desktop`) and a compact "Joe's blog" mobile version (`.jb-mast-mobile`). The subheading includes navigation links (about, contact, tags, and a mobile-only GitHub link via `.jb-mobile-only`) and on mobile (≤768px) the subhead links wrap to a separate line via `.jb-subhead-links`. The desktop masthead hides and the compact variant displays on mobile.
 
 **`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll). On mobile (≤768px), padding reduces from `20px 0 32px` to `16px 0 24px`.
 
-**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and social/external links (`.jb-side-elsewhere`). Injects `TagService` to load tags with post counts. On mobile (≤768px), the sidebar loses sticky positioning (`position: static`), reorders above content, and the "elsewhere" section (`.jb-side-elsewhere`) is hidden (`display: none`) since those links are available via the mobile header.
+**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and external links (github, email) in the "elsewhere" section. Injects `TagService` to load tags with post counts. On mobile (≤768px), the entire sidebar is hidden (`display: none`) since key navigation links (about, contact, tags, github) are available via the header subhead.
 
 **`ReconnectModal.razor`** — Custom Blazor reconnection dialog for handling server connection loss with retry logic and session state feedback.
 
@@ -585,6 +585,8 @@ All layout components have accompanying `.razor.css` files for scoped styling.
 **`BlogPost.razor`** (`/blog/{Slug}`) — Individual blog post page. Renders Markdown content to HTML using Markdig with advanced extensions. Shows publication metadata, tag pills, and bidirectional navigation links (older/newer posts). Redirects to `/not-found` for missing or unpublished posts. Injects `PostService` and `NavigationManager`. On mobile (≤768px), the post title shrinks from 34px to 26px, and the prev/next navigation collapses from a two-column grid to a single column.
 
 **`TagPage.razor`** (`/tag/{Slug}`) — Tag archive page showing all posts with a specific tag, grouped by date. Displays tag name and post count. Shows empty state with TagCloud fallback when no posts match. Injects `PostService` and `TagService`.
+
+**`Tags.razor`** (`/tags`) — Full-page tag cloud displaying all tags with frequency-based sizing. Uses the existing `TagCloud` component in a larger format with increased gap and font size. Injects `TagService`.
 
 **`NotFound.razor`** (`/not-found`) — Restyled custom 404 error page with heading and back-to-home link.
 
@@ -730,6 +732,7 @@ JoeBlogs/
 │       │   │   ├── Home.razor           / — Published posts grouped by date
 │       │   │   ├── BlogPost.razor       /blog/{Slug} — Markdown-rendered post
 │       │   │   ├── TagPage.razor        /tag/{Slug} — Posts filtered by tag
+│       │   │   ├── Tags.razor           /tags — Full-page tag cloud
 │       │   │   ├── NotFound.razor       /not-found — Custom 404 page
 │       │   │   └── Error.razor          /Error — Application error page
 │       │   ├── App.razor           HTML document shell
