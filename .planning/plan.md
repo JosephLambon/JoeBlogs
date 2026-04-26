@@ -280,6 +280,7 @@ Key testing libraries:
 - Home page with latest posts
 - Blog list page with tag filtering
 - Individual blog post page (Markdown rendering)
+- Mobile-responsive layout (768px breakpoint) across all UI components
 - bUnit tests for components
 
 ### Phase 4: Admin Backend (TDD)
@@ -310,7 +311,7 @@ Key testing libraries:
 ### Phase 7: Polish & Hardening
 - Error handling and 404 pages
 - SEO basics (meta tags, OpenGraph)
-- Responsive design review
+- ~~Responsive design review~~ (completed in Phase 3)
 - Final test sweep
 
 ## Key NuGet Packages

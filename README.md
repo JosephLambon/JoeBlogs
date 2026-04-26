@@ -11,6 +11,7 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 - **Post types** — Long-form articles with excerpts and read time, short-form notes
 - **PostgreSQL** — EF Core with `IDbContextFactory` for Blazor Server concurrency safety
 - **Docker** — Multi-stage Dockerfile and Docker Compose with PostgreSQL 17
+- **Mobile-responsive** — Responsive layout at 768px breakpoint across all UI components
 - **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
 
 ### Planned

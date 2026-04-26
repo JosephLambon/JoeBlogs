@@ -58,9 +58,9 @@ JoeBlogs/
 │       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
 │       │   │   └── TagPill.razor        # Clickable tag pill link
 │       │   ├── Layout/             # Layout components
-│       │   │   ├── MainLayout.razor     # Master layout (header, content + sidebar, footer)
-│       │   │   ├── Sidebar.razor        # Sidebar with about section and tag cloud
-│       │   │   ├── SiteHeader.razor     # ASCII masthead logo and subheading
+│       │   │   ├── MainLayout.razor     # Master layout (header, 2-col grid → 1-col on mobile, footer)
+│       │   │   ├── Sidebar.razor        # Sidebar with about, tag cloud, elsewhere (hidden on mobile)
+│       │   │   ├── SiteHeader.razor     # ASCII masthead (desktop full-width + mobile compact variant)
 │       │   │   ├── SiteFooter.razor     # Footer with copyright and back-to-top
 │       │   │   └── ReconnectModal.razor # Blazor reconnection dialog
 │       │   ├── Pages/              # Routable pages
@@ -152,6 +152,7 @@ JoeBlogs/
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
 - **Entity Framework**: Repositories and UnitOfWork accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods also use `.AsNoTracking()`.
+- **Responsive CSS**: Mobile-first responsive design using `@media (max-width: 768px)` breakpoint across 8 CSS files. Layout collapses from two-column grid to single-column on mobile, sidebar reorders above content, and component spacing/sizing adapts.
 
 ## Post-Implementation Step — MANDATORY
 
