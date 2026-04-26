@@ -7,3 +7,9 @@
     color: var(--ink-faint);
     text-align: left;
 }
+
+@media (max-width: 768px) {
+    .jb-footer {
+        padding: 16px 0 24px;
+    }
+}
