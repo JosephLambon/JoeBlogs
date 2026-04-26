@@ -566,13 +566,13 @@ Each component has an accompanying `.razor.css` file for scoped styling.
 
 ### 32. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
 
-**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI.
+**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI. On mobile (≤768px), the grid collapses to a single column with reduced gap, and the sidebar reorders above content via `order: -1`.
 
-**`SiteHeader.razor`** — ASCII masthead logo and site subheading with links.
+**`SiteHeader.razor`** — ASCII masthead logo with two variants: a full-width desktop version (`.jb-mast-desktop`) and a compact "Joe's blog" mobile version (`.jb-mast-mobile`). The subheading includes a mobile-only GitHub link (`.jb-mobile-only`) since the sidebar's "elsewhere" section is hidden on mobile. On mobile (≤768px), the desktop masthead hides and the compact variant displays.
 
-**`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll).
+**`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll). On mobile (≤768px), padding reduces from `20px 0 32px` to `16px 0 24px`.
 
-**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and social/external links. Injects `TagService` to load tags with post counts.
+**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and social/external links (`.jb-side-elsewhere`). Injects `TagService` to load tags with post counts. On mobile (≤768px), the sidebar loses sticky positioning (`position: static`), reorders above content, and the "elsewhere" section (`.jb-side-elsewhere`) is hidden (`display: none`) since those links are available via the mobile header.
 
 **`ReconnectModal.razor`** — Custom Blazor reconnection dialog for handling server connection loss with retry logic and session state feedback.
 
@@ -582,7 +582,7 @@ All layout components have accompanying `.razor.css` files for scoped styling.
 
 **`Home.razor`** (`/`) — Rewritten from template. Displays all published posts grouped by date in reverse chronological order, each rendered via PostCard. Injects `PostService`.
 
-**`BlogPost.razor`** (`/blog/{Slug}`) — Individual blog post page. Renders Markdown content to HTML using Markdig with advanced extensions. Shows publication metadata, tag pills, and bidirectional navigation links (older/newer posts). Redirects to `/not-found` for missing or unpublished posts. Injects `PostService` and `NavigationManager`.
+**`BlogPost.razor`** (`/blog/{Slug}`) — Individual blog post page. Renders Markdown content to HTML using Markdig with advanced extensions. Shows publication metadata, tag pills, and bidirectional navigation links (older/newer posts). Redirects to `/not-found` for missing or unpublished posts. Injects `PostService` and `NavigationManager`. On mobile (≤768px), the post title shrinks from 34px to 26px, and the prev/next navigation collapses from a two-column grid to a single column.
 
 **`TagPage.razor`** (`/tag/{Slug}`) — Tag archive page showing all posts with a specific tag, grouped by date. Displays tag name and post count. Shows empty state with TagCloud fallback when no posts match. Injects `PostService` and `TagService`.
 
@@ -603,6 +603,7 @@ Global design system stylesheet with:
 - Spacing and sizing system
 - CSS reset and base styles
 - Blazor error boundary and form validation styles
+- Mobile-responsive overrides at 768px breakpoint: `--pad-page` reduces from 56px to 20px, `--gap-day` reduces from 48px to 32px
 
 ### 36. App Shell — `src/JoeBlogs.Web/Components/App.razor`
 
@@ -720,9 +721,9 @@ JoeBlogs/
 │       │   │   ├── TagCloud.razor       Tag cloud with frequency-based sizing
 │       │   │   └── TagPill.razor        Clickable tag pill link
 │       │   ├── Layout/             Layout components
-│       │   │   ├── MainLayout.razor     Master layout (header, content + sidebar, footer)
-│       │   │   ├── Sidebar.razor        Sidebar with about section and tag cloud
-│       │   │   ├── SiteHeader.razor     ASCII masthead logo and subheading
+│       │   │   ├── MainLayout.razor     Master layout (2-col grid → 1-col on mobile)
+│       │   │   ├── Sidebar.razor        Sidebar with about, tag cloud, elsewhere (hidden on mobile)
+│       │   │   ├── SiteHeader.razor     ASCII masthead (desktop + mobile variants)
 │       │   │   ├── SiteFooter.razor     Footer with copyright and back-to-top
 │       │   │   └── ReconnectModal.razor Blazor reconnection dialog
 │       │   ├── Pages/              Routable pages
