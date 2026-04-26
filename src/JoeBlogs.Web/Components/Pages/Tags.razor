@@ -1,0 +1,29 @@
+@page "/tags"
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Components.Blog
+
+@inject TagService TagService
+
+<PageTitle>Tags — Joe Lambon's Blog</PageTitle>
+
+<div class="tags-header">
+    <h1 class="tags-title">tags</h1>
+</div>
+
+@if (_tags is not null)
+{
+    <div class="tags-cloud">
+        <TagCloud Tags="_tags" />
+    </div>
+}
+
+@code {
+    private IReadOnlyList<TagDto>? _tags;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tags = await TagService.GetAllTagsWithCountsAsync();
+    }
+}

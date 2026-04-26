@@ -44,19 +44,6 @@
 
 @media (max-width: 768px) {
     .jb-sidebar {
-        position: static;
-        order: -1;
-        border-bottom: 1px solid var(--rule);
-        padding-bottom: 16px;
-        margin-bottom: 0;
-    }
-
-    .jb-side-block {
-        margin-bottom: 16px;
-        padding-bottom: 12px;
-    }
-
-    .jb-side-elsewhere {
         display: none;
     }
 }
