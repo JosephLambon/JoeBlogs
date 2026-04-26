@@ -1,3 +1,33 @@
+.jb-page {
+    max-width: 960px;
+    margin: 0 auto;
+    min-height: 100vh;
+}
+
+.jb-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 56px;
+    padding: 40px var(--pad-page);
+}
+
+.jb-main {
+    max-width: 640px;
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .jb-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 24px var(--pad-page);
+    }
+
+    .jb-main {
+        max-width: 100%;
+    }
+}
+
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;
@@ -12,9 +42,9 @@
     z-index: 1000;
 }
 
-    #blazor-error-ui .dismiss {
-        cursor: pointer;
-        position: absolute;
-        right: 0.75rem;
-        top: 0.5rem;
-    }
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}

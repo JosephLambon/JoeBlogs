@@ -21,14 +21,14 @@
 
 ## Project Overview
 
-JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog for readers and a private admin backend secured with Microsoft Entra ID.
+JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog with Markdown-rendered posts, tag filtering, and long/short-form post types. Admin backend with Microsoft Entra ID authentication is planned.
 
 ## Architecture
 
 **Clean Architecture** with three layers:
 
 - **JoeBlogs.Core** — Domain models, interfaces, DTOs, and services. No external dependencies.
-- **JoeBlogs.Infrastructure** — EF Core DbContext, repository implementations, PostgreSQL.
+- **JoeBlogs.Infrastructure** — EF Core `IDbContextFactory`, repository implementations, PostgreSQL.
 - **JoeBlogs.Web** — Blazor Web App UI layer, pages, components, and DI configuration.
 
 ## Solution Structure
@@ -37,7 +37,7 @@ JoeBlogs is a personal blog application built with Blazor Web App (Interactive S
 JoeBlogs/
 ├── src/
 │   ├── JoeBlogs.Core/          # Domain layer (no dependencies)
-│   │   ├── Models/             # Post, Tag, PostTag
+│   │   ├── Models/             # Post, Tag, PostType, PostTag
 │   │   ├── Interfaces/         # IPostRepository, ITagRepository, IUnitOfWork
 │   │   ├── DTOs/               # PostDto, TagDto, CreatePostDto, etc.
 │   │   └── Services/           # PostService, TagService
@@ -45,22 +45,45 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure/ # Data layer (depends on Core)
 │   │   ├── Data/
 │   │   │   ├── BlogDbContext.cs    # EF Core DbContext with entity configurations
-│   │   │   ├── DatabaseSeeder.cs   # Seeds development data (4 tags + 3 posts)
+│   │   │   ├── DatabaseSeeder.cs   # Seeds development data (8 tags + 9 posts)
 │   │   │   └── Migrations/         # EF Core migrations for PostgreSQL
 │   │   ├── Repositories/
 │   │   │   ├── PostRepository.cs   # IPostRepository implementation
 │   │   │   └── TagRepository.cs    # ITagRepository implementation
 │   │   └── UnitOfWork.cs           # IUnitOfWork implementation
 │   └── JoeBlogs.Web/           # UI layer (depends on Core + Infrastructure)
-│       ├── Components/         # Blazor components
-│       └── Pages/              # Public + Admin pages
+│       ├── Components/
+│       │   ├── Blog/               # Reusable blog components
+│       │   │   ├── PostCard.razor       # Post card with excerpt, read time, tags
+│       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
+│       │   │   └── TagPill.razor        # Clickable tag pill link
+│       │   ├── Layout/             # Layout components
+│       │   │   ├── MainLayout.razor     # Master layout (header, 2-col grid → 1-col on mobile, footer)
+│       │   │   ├── Sidebar.razor        # Sidebar with about, tag cloud, elsewhere (hidden on mobile)
+│       │   │   ├── SiteHeader.razor     # ASCII masthead (desktop full-width + mobile compact variant)
+│       │   │   ├── SiteFooter.razor     # Footer with copyright and back-to-top
+│       │   │   └── ReconnectModal.razor # Blazor reconnection dialog
+│       │   ├── Pages/              # Routable pages
+│       │   │   ├── Home.razor           # / — Published posts grouped by date
+│       │   │   ├── BlogPost.razor       # /blog/{Slug} — Markdown-rendered post
+│       │   │   ├── TagPage.razor        # /tag/{Slug} — Posts filtered by tag
+│       │   │   ├── Tags.razor           # /tags — Full-page tag cloud
+│       │   │   ├── NotFound.razor       # /not-found — Custom 404 page
+│       │   │   └── Error.razor          # /Error — Application error page
+│       │   ├── App.razor           # HTML document shell
+│       │   ├── Routes.razor        # Blazor routing
+│       │   └── _Imports.razor      # Global using directives (includes Blog namespace)
+│       ├── wwwroot/               # Static assets (app.css design system)
+│       └── Program.cs             # DI registration, auto-migration, seeding
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
 │   │   └── Services/           # PostServiceTests, TagServiceTests
-│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 43 tests
+│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 44 tests
+│   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests (empty — Phase 3)
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 14 tests
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough
@@ -129,6 +152,8 @@ JoeBlogs/
 - **Slugs**: URL-friendly slugs are generated via the `Slug` helper class in `Services/Helpers/Slug.cs` (lowercase, hyphens, no special chars).
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
+- **Entity Framework**: Repositories and UnitOfWork accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods also use `.AsNoTracking()`.
+- **Responsive CSS**: Mobile-first responsive design using `@media (max-width: 768px)` breakpoint across layout and component CSS files. Layout collapses from two-column grid to single-column on mobile, sidebar is fully hidden (`display: none`), header subhead links wrap to a separate line, and component spacing/sizing adapts.
 
 ## Post-Implementation Step — MANDATORY
 
@@ -165,9 +190,8 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Mocking**: Moq
 - **Assertions**: FluentAssertions
 - **Component tests**: bUnit (Blazor components in isolation, no browser)
-- **E2E tests**: Playwright for .NET (real browser tests against running app)
+- **E2E tests (planned)**: Playwright for .NET (Phase 6 — not yet implemented)
 - **Run unit/component tests**: `dotnet test` from solution root
-- **Run E2E tests**: `dotnet test tests/JoeBlogs.E2E.Tests` (requires app running via Docker or deployed URL)
 
 ## Key Dependencies
 
@@ -175,8 +199,9 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 
 | Package | Version | Project | Purpose |
 |---------|---------|---------|----------|
-| Moq | 4.20.72 | Core.Tests | Mocking interfaces |
+| Moq | 4.20.72 | Core.Tests, Web.Tests | Mocking interfaces |
 | FluentAssertions | 8.9.0 | Core.Tests, Infrastructure.Tests | Readable assertions |
+| FluentAssertions | 8.3.0 | Web.Tests | Readable assertions |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
 | Microsoft.EntityFrameworkCore | 10.0.7 | Infrastructure | ORM framework |
@@ -184,12 +209,12 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Microsoft.EntityFrameworkCore.Design | 10.0.7 | Infrastructure, Web | EF Core migrations tooling |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | Infrastructure | PostgreSQL provider |
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | Infrastructure.Tests | In-memory SQLite for integration tests |
+| Markdig | 1.1.3 | Web | Markdown rendering |
+| bunit | 2.0.33-preview | Web.Tests | Blazor component testing |
 
 ### Planned (not yet installed)
 
 | Package | Project | Purpose |
 |---------|---------|----------|
 | Microsoft.Identity.Web | Web | Entra ID auth |
-| Markdig | Web | Markdown rendering |
-| bunit | Web.Tests | Blazor component testing |
 | Microsoft.Playwright | E2E.Tests | End-to-end browser testing |

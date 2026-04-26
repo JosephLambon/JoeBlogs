@@ -21,6 +21,18 @@ public class TagService
         return tags.Select(MapToDto).ToList();
     }
 
+    public async Task<IReadOnlyList<TagDto>> GetAllTagsWithCountsAsync()
+    {
+        var tagsWithCounts = await _tagRepository.GetAllWithPublishedPostCountAsync();
+        return tagsWithCounts.Select(x => new TagDto
+        {
+            Id = x.Tag.Id,
+            Name = x.Tag.Name,
+            Slug = x.Tag.Slug,
+            PostCount = x.PublishedPostCount
+        }).ToList();
+    }
+
     public async Task<TagDto?> GetTagByIdAsync(int id)
     {
         var tag = await _tagRepository.GetByIdAsync(id);

@@ -1,6 +1,15 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="jb-page">
+    <SiteHeader />
+    <div class="jb-grid">
+        <main class="jb-main">
+            @Body
+        </main>
+        <Sidebar @rendermode="InteractiveServer" />
+    </div>
+    <SiteFooter @rendermode="InteractiveServer" />
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

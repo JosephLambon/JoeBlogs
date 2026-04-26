@@ -7,16 +7,18 @@ namespace JoeBlogs.Infrastructure.Repositories;
 
 public class PostRepository : IPostRepository
 {
-    private readonly BlogDbContext _context;
+    private readonly IDbContextFactory<BlogDbContext> _factory;
 
-    public PostRepository(BlogDbContext context)
+    public PostRepository(IDbContextFactory<BlogDbContext> factory)
     {
-        _context = context;
+        _factory = factory;
     }
 
     public async Task<Post?> GetByIdAsync(int id)
     {
-        return await _context.Posts
+        using var context = _factory.CreateDbContext();
+        return await context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .FirstOrDefaultAsync(p => p.Id == id);
@@ -24,7 +26,9 @@ public class PostRepository : IPostRepository
 
     public async Task<Post?> GetBySlugAsync(string slug)
     {
-        return await _context.Posts
+        using var context = _factory.CreateDbContext();
+        return await context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .FirstOrDefaultAsync(p => p.Slug == slug);
@@ -32,7 +36,9 @@ public class PostRepository : IPostRepository
 
     public async Task<IReadOnlyList<Post>> GetAllPublishedAsync()
     {
-        return await _context.Posts
+        using var context = _factory.CreateDbContext();
+        return await context.Posts
+            .AsNoTracking()
             .Where(p => p.IsPublished)
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
@@ -42,7 +48,9 @@ public class PostRepository : IPostRepository
 
     public async Task<IReadOnlyList<Post>> GetPublishedByTagAsync(string tagSlug)
     {
-        return await _context.Posts
+        using var context = _factory.CreateDbContext();
+        return await context.Posts
+            .AsNoTracking()
             .Where(p => p.IsPublished && p.PostTags.Any(pt => pt.Tag.Slug == tagSlug))
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
@@ -52,7 +60,9 @@ public class PostRepository : IPostRepository
 
     public async Task<IReadOnlyList<Post>> GetAllAsync()
     {
-        return await _context.Posts
+        using var context = _factory.CreateDbContext();
+        return await context.Posts
+            .AsNoTracking()
             .Include(p => p.PostTags)
             .ThenInclude(pt => pt.Tag)
             .OrderByDescending(p => p.CreatedAt)
@@ -61,19 +71,40 @@ public class PostRepository : IPostRepository
 
     public async Task<Post> AddAsync(Post post)
     {
-        await _context.Posts.AddAsync(post);
+        using var context = _factory.CreateDbContext();
+        await context.Posts.AddAsync(post);
+        await context.SaveChangesAsync();
         return post;
     }
 
-    public Task UpdateAsync(Post post)
+    public async Task UpdateAsync(Post post)
     {
-        _context.Posts.Update(post);
-        return Task.CompletedTask;
+        using var context = _factory.CreateDbContext();
+
+        // Remove existing PostTags for this post
+        var existingPostTags = await context.PostTags
+            .Where(pt => pt.PostId == post.Id)
+            .ToListAsync();
+        context.PostTags.RemoveRange(existingPostTags);
+
+        // Attach post as modified
+        context.Posts.Attach(post);
+        context.Entry(post).State = EntityState.Modified;
+
+        // Add new PostTags
+        foreach (var pt in post.PostTags)
+        {
+            context.Entry(pt).State = EntityState.Added;
+        }
+
+        await context.SaveChangesAsync();
     }
 
-    public Task DeleteAsync(Post post)
+    public async Task DeleteAsync(Post post)
     {
-        _context.Posts.Remove(post);
-        return Task.CompletedTask;
+        using var context = _factory.CreateDbContext();
+        context.Posts.Attach(post);
+        context.Posts.Remove(post);
+        await context.SaveChangesAsync();
     }
 }
