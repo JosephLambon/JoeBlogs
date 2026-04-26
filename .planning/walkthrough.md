@@ -1,6 +1,6 @@
-# JoeBlogs — Phase 0, Phase 1 & Phase 2 Walkthrough
+# JoeBlogs — Phase 0–3 & DbContext Factory Migration Walkthrough
 
-A linear, step-by-step walkthrough of every change made during the project scaffolding (Phase 0), core domain implementation (Phase 1), and infrastructure / data layer implementation (Phase 2).
+A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), and the DbContext factory migration for Blazor Server concurrency safety.
 
 ---
 
@@ -290,7 +290,7 @@ public class BlogDbContext : DbContext
 
 ### 15. PostRepository — `src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs`
 
-Implements `IPostRepository` using `BlogDbContext`. All query methods include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`.
+Implements `IPostRepository` using `IDbContextFactory<BlogDbContext>`. Each method creates and disposes its own `BlogDbContext` via the factory, following Microsoft's guidance for Blazor Server concurrency safety. All read-only query methods use `.AsNoTracking()` and include eager loading of `PostTags` → `Tag` via `Include`/`ThenInclude`. Write methods create a context, perform the operation, and call `SaveChangesAsync()` before disposing.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -299,13 +299,13 @@ Implements `IPostRepository` using `BlogDbContext`. All query methods include ea
 | `GetAllPublishedAsync()` | Published posts, ordered by `PublishedAt` descending, with tags |
 | `GetPublishedByTagAsync(tagSlug)` | Published posts filtered by tag slug, ordered by `PublishedAt` descending |
 | `GetAllAsync()` | All posts (including drafts), ordered by `CreatedAt` descending, with tags |
-| `AddAsync(post)` | Adds post to context (not yet persisted) |
-| `UpdateAsync(post)` | Marks post as updated in context |
-| `DeleteAsync(post)` | Removes post from context |
+| `AddAsync(post)` | Creates context, adds and saves post |
+| `UpdateAsync(post)` | Creates context, updates and saves post |
+| `DeleteAsync(post)` | Creates context, removes and saves post |
 
 ### 16. TagRepository — `src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs`
 
-Implements `ITagRepository` using `BlogDbContext`. All query methods include `PostTags` navigation property.
+Implements `ITagRepository` using `IDbContextFactory<BlogDbContext>`. Like `PostRepository`, each method creates and disposes its own context. All read-only query methods use `.AsNoTracking()` and include `PostTags` navigation property. Write methods create a context, perform the operation, and call `SaveChangesAsync()` before disposing.
 
 | Method | Behaviour |
 |--------|-----------|
@@ -313,27 +313,28 @@ Implements `ITagRepository` using `BlogDbContext`. All query methods include `Po
 | `GetBySlugAsync(slug)` | Returns tag with PostTags or null |
 | `GetByNameAsync(name)` | Returns tag with PostTags or null (for duplicate detection) |
 | `GetAllAsync()` | All tags ordered by `Name` ascending, with PostTags |
-| `AddAsync(tag)` | Adds tag to context |
-| `UpdateAsync(tag)` | Marks tag as updated in context |
-| `DeleteAsync(tag)` | Removes tag from context |
+| `AddAsync(tag)` | Creates context, adds and saves tag |
+| `UpdateAsync(tag)` | Creates context, updates and saves tag |
+| `DeleteAsync(tag)` | Creates context, removes and saves tag |
 
 ### 17. UnitOfWork — `src/JoeBlogs.Infrastructure/UnitOfWork.cs`
 
-Implements `IUnitOfWork` — a thin wrapper around `BlogDbContext.SaveChangesAsync()`:
+Implements `IUnitOfWork` using `IDbContextFactory<BlogDbContext>`. Repositories now handle their own context lifecycle and `SaveChangesAsync()`, so this is kept for backward compatibility with service code:
 
 ```csharp
 public class UnitOfWork : IUnitOfWork
 {
-    private readonly BlogDbContext _context;
+    private readonly IDbContextFactory<BlogDbContext> _factory;
 
-    public UnitOfWork(BlogDbContext context)
+    public UnitOfWork(IDbContextFactory<BlogDbContext> factory)
     {
-        _context = context;
+        _factory = factory;
     }
 
     public async Task<int> SaveChangesAsync()
     {
-        return await _context.SaveChangesAsync();
+        using var context = _factory.CreateDbContext();
+        return await context.SaveChangesAsync();
     }
 }
 ```
@@ -379,8 +380,8 @@ Initial migration generated for PostgreSQL using `dotnet ef migrations add`. App
 `Program.cs` was updated to wire up all Infrastructure and Core services:
 
 ```csharp
-// Database
-builder.Services.AddDbContext<BlogDbContext>(options =>
+// Database — factory pattern for Blazor Server concurrency safety
+builder.Services.AddDbContextFactory<BlogDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("BlogDb")));
 
 // Repositories
@@ -398,8 +399,8 @@ In development mode, the app automatically applies pending migrations and seeds 
 ```csharp
 if (app.Environment.IsDevelopment())
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
+    var factory = app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
+    using var db = factory.CreateDbContext();
     await db.Database.MigrateAsync();
     await DatabaseSeeder.SeedAsync(db);
 }
@@ -442,11 +443,11 @@ cp .env.example .env   # fill in your values
 docker compose up --build
 ```
 
-App is available at `http://localhost:5000`.
+App is available at `http://localhost:5001`.
 
 ### 25. Integration Tests — `tests/JoeBlogs.Infrastructure.Tests/`
 
-All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) and FluentAssertions. Each test creates a fresh database to ensure isolation.
+All 44 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) and FluentAssertions. A shared `SqliteDbContextFactory` helper implements `IDbContextFactory<BlogDbContext>` using an in-memory SQLite connection, enabling repository and UnitOfWork tests to use the same factory pattern as production code. Each test class creates its own factory instance for isolation.
 
 **`Data/BlogDbContextTests.cs`** — 14 tests:
 
@@ -490,6 +491,204 @@ All 43 tests use in-memory SQLite (via `Microsoft.EntityFrameworkCore.Sqlite`) a
 
 ---
 
+## Phase 3: Public Blog UI
+
+### 26. Domain Model — PostType
+
+Added `PostType` enum to `src/JoeBlogs.Core/Models/PostType.cs`:
+
+```csharp
+public enum PostType
+{
+    Long,
+    Short
+}
+```
+
+Updated `Post.cs` with a `PostType` property defaulting to `Long`:
+
+```csharp
+public PostType PostType { get; set; } = PostType.Long;
+```
+
+PostType distinguishes between long-form articles (title, excerpt, read-more link) and short-form notes (body only, no title in timeline view).
+
+### 27. DTO Updates
+
+Updated DTOs to support PostType, computed read time, and tag post counts:
+
+| DTO | Changes |
+|-----|---------|
+| `PostDto` | Added `PostType` and `ReadTimeMinutes` properties |
+| `PostSummaryDto` | Added `PostType` and `ReadTimeMinutes` properties |
+| `CreatePostDto` | Added `PostType` property (defaults to `Long`) |
+| `UpdatePostDto` | Added `PostType` property (defaults to `Long`) |
+| `TagDto` | Added `PostCount` property |
+
+`ReadTimeMinutes` is computed by `PostService.CalculateReadTime()` at 200 words per minute.
+
+### 28. Repository & Service Updates
+
+**`ITagRepository`** — Added `GetAllWithPublishedPostCountAsync()` returning `IReadOnlyList<(Tag Tag, int PublishedPostCount)>` for the tag cloud component.
+
+**`TagRepository`** — Implemented the new method: counts published posts per tag, ordered by count descending then name ascending.
+
+**`TagService`** — Added `GetAllTagsWithCountsAsync()` which calls the new repository method and maps results to `TagDto` with `PostCount` populated.
+
+### 29. Database & Seeder Updates
+
+**AddPostType migration** — Added `PostType` string column to the `Posts` table with a default value of `"Long"`.
+
+**DatabaseSeeder** — Expanded seed data from 4 tags + 3 posts to **8 tags + 9 posts**:
+- **8 Tags**: C#, Blazor, .NET, EF Core, Writing, Tools, Notes, Side Project
+- **9 Posts**: 4 long-form articles + 4 short-form notes (8 published) + 1 long-form draft
+- Meaningful tag associations across all posts
+
+### 30. Markdig — `src/JoeBlogs.Web/JoeBlogs.Web.csproj`
+
+Added the Markdig NuGet package for Markdown-to-HTML rendering:
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| Markdig | 1.1.3 | Markdown rendering with advanced extensions |
+
+### 31. Blog Components — `src/JoeBlogs.Web/Components/Blog/`
+
+Three reusable components for displaying blog content:
+
+**`TagPill.razor`** — Renders a single tag as a clickable pill-shaped link navigating to `/tag/{slug}`.
+
+**`TagCloud.razor`** — Displays all tags with frequency-based font sizing (fewer posts = smaller, more posts = larger) and post count badges.
+
+**`PostCard.razor`** — Renders a blog post in timeline format with title, excerpt (for long posts), read time, publication date, and tag pills.
+
+Each component has an accompanying `.razor.css` file for scoped styling.
+
+### 32. Layout Components — `src/JoeBlogs.Web/Components/Layout/`
+
+**`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI. On mobile (≤768px), the grid collapses to a single column with reduced gap, and the sidebar is fully hidden via `display: none`.
+
+**`SiteHeader.razor`** — ASCII masthead logo with two variants: a full-width desktop version (`.jb-mast-desktop`) and a compact "Joe's blog" mobile version (`.jb-mast-mobile`). The subheading includes navigation links (about, contact, tags, and a mobile-only GitHub link via `.jb-mobile-only`) and on mobile (≤768px) the subhead links wrap to a separate line via `.jb-subhead-links`. The desktop masthead hides and the compact variant displays on mobile.
+
+**`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll). On mobile (≤768px), padding reduces from `20px 0 32px` to `16px 0 24px`.
+
+**`Sidebar.razor`** — Interactive sidebar with about section, TagCloud component, and external links (github, email) in the "elsewhere" section. Injects `TagService` to load tags with post counts. On mobile (≤768px), the entire sidebar is hidden (`display: none`) since key navigation links (about, contact, tags, github) are available via the header subhead.
+
+**`ReconnectModal.razor`** — Custom Blazor reconnection dialog for handling server connection loss with retry logic and session state feedback.
+
+All layout components have accompanying `.razor.css` files for scoped styling.
+
+### 33. Pages — `src/JoeBlogs.Web/Components/Pages/`
+
+**`Home.razor`** (`/`) — Rewritten from template. Displays all published posts grouped by date in reverse chronological order, each rendered via PostCard. Injects `PostService`.
+
+**`BlogPost.razor`** (`/blog/{Slug}`) — Individual blog post page. Renders Markdown content to HTML using Markdig with advanced extensions. Shows publication metadata, tag pills, and bidirectional navigation links (older/newer posts). Redirects to `/not-found` for missing or unpublished posts. Injects `PostService` and `NavigationManager`. On mobile (≤768px), the post title shrinks from 34px to 26px, and the prev/next navigation collapses from a two-column grid to a single column.
+
+**`TagPage.razor`** (`/tag/{Slug}`) — Tag archive page showing all posts with a specific tag, grouped by date. Displays tag name and post count. Shows empty state with TagCloud fallback when no posts match. Injects `PostService` and `TagService`.
+
+**`Tags.razor`** (`/tags`) — Full-page tag cloud displaying all tags with frequency-based sizing. Uses the existing `TagCloud` component in a larger format with increased gap and font size. Injects `TagService`.
+
+**`NotFound.razor`** (`/not-found`) — Restyled custom 404 error page with heading and back-to-home link.
+
+**`Error.razor`** (`/Error`) — Restyled application error page with generic error message and optional request ID for diagnostics.
+
+### 34. Global Imports — `src/JoeBlogs.Web/Components/_Imports.razor`
+
+Updated to include the `JoeBlogs.Web.Components.Blog` namespace so Blog components are available throughout the component tree without per-file `@using` directives.
+
+### 35. Static Assets — `src/JoeBlogs.Web/wwwroot/app.css`
+
+Global design system stylesheet with:
+- Warm beige/cream/brown colour palette using OKLCH colour space
+- CSS custom properties for paper colours, ink shades, link colours, tag pill styling
+- Typography system using IBM Plex Serif (body) and IBM Plex Mono (meta/code/masthead)
+- Spacing and sizing system
+- CSS reset and base styles
+- Blazor error boundary and form validation styles
+- Mobile-responsive overrides at 768px breakpoint: `--pad-page` reduces from 56px to 20px, `--gap-day` reduces from 48px to 32px
+
+### 36. App Shell — `src/JoeBlogs.Web/Components/App.razor`
+
+HTML5 document shell with preconnected Google Fonts (IBM Plex Mono + Serif), asset-based stylesheet loading, ResourcePreloader, ImportMap, Routes component, ReconnectModal, and Blazor framework script.
+
+### 37. bUnit Component Tests — `tests/JoeBlogs.Web.Tests/`
+
+Added bUnit and supporting packages to the Web.Tests project:
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| bunit | 2.0.33-preview | Blazor component testing |
+| FluentAssertions | 8.3.0 | Readable test assertions |
+| Moq | 4.20.72 | Mocking interfaces |
+
+**`Components/PostCardTests.cs`** — 7 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 7 | Long post title/excerpt/read-more/read-time rendering, short post body-only rendering, tag rendering, post type CSS classes |
+
+**`Components/TagCloudTests.cs`** — 5 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 5 | Tag count rendering, tag links to `/tag/{slug}`, post count badges, frequency-based font sizing (0.85em–1.25em scale), uniform sizing for equal counts |
+
+**`Components/TagPillTests.cs`** — 2 tests:
+
+| Tests | What's verified |
+|-------|-----------------|
+| 2 | Tag link href and text content, CSS class application |
+
+---
+
+## Post-Phase 3: DbContext Factory Migration
+
+Migrated from scoped `DbContext` injection to `IDbContextFactory<BlogDbContext>` for Blazor Server concurrency safety, per [Microsoft's guidance](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#using-a-dbcontext-factory-eg-for-blazor).
+
+### 38. SqliteDbContextFactory — `tests/JoeBlogs.Infrastructure.Tests/SqliteDbContextFactory.cs`
+
+Replaced inline `DbContextOptions` setup in each test class with a shared factory that implements `IDbContextFactory<BlogDbContext>`:
+
+```csharp
+public class SqliteDbContextFactory : IDbContextFactory<BlogDbContext>, IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly DbContextOptions<BlogDbContext> _options;
+
+    public SqliteDbContextFactory()
+    {
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection.Open();
+        _options = new DbContextOptionsBuilder<BlogDbContext>()
+            .UseSqlite(_connection)
+            .Options;
+        using var context = new BlogDbContext(_options);
+        context.Database.EnsureCreated();
+    }
+
+    public BlogDbContext CreateDbContext() => new(_options);
+    public void Dispose() => _connection.Dispose();
+}
+```
+
+All infrastructure test classes (`PostRepositoryTests`, `TagRepositoryTests`, `UnitOfWorkTests`, `BlogDbContextTests`) now use this factory, mirroring the production DI pattern.
+
+### 39. Repository & UnitOfWork Refactor
+
+| Component | Before | After |
+|-----------|--------|-------|
+| `PostRepository` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates/disposes context per method |
+| `TagRepository` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates/disposes context per method |
+| `UnitOfWork` | Constructor-injected `BlogDbContext` | Constructor-injected `IDbContextFactory<BlogDbContext>`; creates context in `SaveChangesAsync()` |
+| `Program.cs` | `AddDbContext<BlogDbContext>` | `AddDbContextFactory<BlogDbContext>` |
+| Auto-migration | `CreateScope()` → resolve `BlogDbContext` | Resolve `IDbContextFactory` → `CreateDbContext()` |
+
+### 40. PostService Adjustments
+
+`PostService.CreatePostAsync()` and `UpdatePostAsync()` now use FK-only `PostTag` objects (setting `TagId` only, not the full `Tag` navigation property) and re-fetch the post after writes to get fully-loaded navigation properties from a fresh context.
+
+---
+
 ## Final State
 
 ```
@@ -502,7 +701,7 @@ JoeBlogs/
 ├── JoeBlogs.slnx
 ├── src/
 │   ├── JoeBlogs.Core/
-│   │   ├── Models/          Post.cs, Tag.cs, PostTag.cs
+│   │   ├── Models/          Post.cs, Tag.cs, PostType.cs, PostTag.cs
 │   │   ├── Interfaces/      IPostRepository.cs, ITagRepository.cs, IUnitOfWork.cs
 │   │   ├── DTOs/            PostDto.cs, PostSummaryDto.cs, TagDto.cs,
 │   │   │                    CreatePostDto.cs, UpdatePostDto.cs, CreateTagDto.cs
@@ -511,24 +710,46 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure/
 │   │   ├── Data/
 │   │   │   ├── BlogDbContext.cs       EF Core DbContext with entity configurations
-│   │   │   ├── DatabaseSeeder.cs      Seeds 4 tags + 3 posts for development
-│   │   │   └── Migrations/            Initial EF Core migration for PostgreSQL
+│   │   │   ├── DatabaseSeeder.cs      Seeds 8 tags + 9 posts for development
+│   │   │   └── Migrations/            EF Core migrations (InitialCreate + AddPostType)
 │   │   ├── Repositories/
 │   │   │   ├── PostRepository.cs      IPostRepository (eager loading, ordering, tag filtering)
 │   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)
-│   │   └── UnitOfWork.cs              IUnitOfWork (wraps DbContext.SaveChangesAsync)
+│   │   └── UnitOfWork.cs              IUnitOfWork (wraps IDbContextFactory<BlogDbContext>)
 │   └── JoeBlogs.Web/
-│       ├── Components/      Blazor components (template — Phase 3)
-│       ├── Program.cs       DI registration, auto-migration, seeding
-│       ├── appsettings.json / appsettings.Development.json
-│       └── Pages/           Public + Admin pages (template — Phase 3)
+│       ├── Components/
+│       │   ├── Blog/               Reusable blog components
+│       │   │   ├── PostCard.razor       Post card with excerpt, read time, tags
+│       │   │   ├── TagCloud.razor       Tag cloud with frequency-based sizing
+│       │   │   └── TagPill.razor        Clickable tag pill link
+│       │   ├── Layout/             Layout components
+│       │   │   ├── MainLayout.razor     Master layout (2-col grid → 1-col on mobile)
+│       │   │   ├── Sidebar.razor        Sidebar with about, tag cloud, elsewhere (hidden on mobile)
+│       │   │   ├── SiteHeader.razor     ASCII masthead (desktop + mobile variants)
+│       │   │   ├── SiteFooter.razor     Footer with copyright and back-to-top
+│       │   │   └── ReconnectModal.razor Blazor reconnection dialog
+│       │   ├── Pages/              Routable pages
+│       │   │   ├── Home.razor           / — Published posts grouped by date
+│       │   │   ├── BlogPost.razor       /blog/{Slug} — Markdown-rendered post
+│       │   │   ├── TagPage.razor        /tag/{Slug} — Posts filtered by tag
+│       │   │   ├── Tags.razor           /tags — Full-page tag cloud
+│       │   │   ├── NotFound.razor       /not-found — Custom 404 page
+│       │   │   └── Error.razor          /Error — Application error page
+│       │   ├── App.razor           HTML document shell
+│       │   ├── Routes.razor        Blazor routing
+│       │   └── _Imports.razor      Global using directives (includes Blog namespace)
+│       ├── wwwroot/               Static assets (app.css design system)
+│       ├── Program.cs             DI registration, auto-migration, seeding
+│       └── appsettings.json / appsettings.Development.json
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/
 │   │   └── Services/        PostServiceTests.cs (26 tests), TagServiceTests.cs (16 tests)
 │   ├── JoeBlogs.Infrastructure.Tests/
-│   │   ├── Data/            BlogDbContextTests.cs (14 tests), UnitOfWorkTests.cs (2 tests)
-│   │   └── Repositories/    PostRepositoryTests.cs (15 tests), TagRepositoryTests.cs (12 tests)
-│   └── JoeBlogs.Web.Tests/            (empty — Phase 3)
+│   │   ├── SqliteDbContextFactory.cs   IDbContextFactory<BlogDbContext> for integration tests
+│   │   ├── Data/            BlogDbContextTests.cs, UnitOfWorkTests.cs
+│   │   └── Repositories/    PostRepositoryTests.cs, TagRepositoryTests.cs
+│   └── JoeBlogs.Web.Tests/
+│       └── Components/      PostCardTests.cs (7 tests), TagCloudTests.cs (5 tests), TagPillTests.cs (2 tests)
 ├── .github/
 │   └── agents/               update-docs.agent.md
 └── .planning/
@@ -537,4 +758,4 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 warnings, 0 errors
-**Tests**: ✅ 85 passed (42 Core + 43 Infrastructure), 0 failed
+**Tests**: ✅ 100 passed (42 Core + 44 Infrastructure + 14 Web), 0 failed

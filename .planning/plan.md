@@ -150,10 +150,11 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 │         Posts            │       │        Tags          │
 ├─────────────────────────┤       ├─────────────────────┤
 │ Id          (int, PK)   │       │ Id       (int, PK)  │
-│ Title       (string)    │       │ Name     (string)   │
-│ Slug        (string)    │       │ Slug     (string)   │
-│ Content     (text/md)   │       │ CreatedAt(datetime) │
-│ Summary     (string)    │       └─────────┬───────────┘
+│ PostType    (enum)      │       │ Name     (string)   │
+│ Title       (string)    │       │ Slug     (string)   │
+│ Slug        (string)    │       │ CreatedAt(datetime) │
+│ Content     (text/md)   │       └─────────┬───────────┘
+│ Summary     (string)    │                 │
 │ IsPublished (bool)      │                 │
 │ PublishedAt (datetime?)  │                 │
 │ CreatedAt   (datetime)  │       ┌─────────┴───────────┐
@@ -211,12 +212,18 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure.Tests/  # Integration tests for data layer
 │   └── JoeBlogs.Web.Tests/        # bUnit component tests
 ├── .github/
-│   └── workflows/
-│       └── ci.yml                 # GitHub Actions CI pipeline
+│   └── agents/                    # Custom Copilot agents
+│       └── update-docs.agent.md
+├── .planning/                     # Implementation plan and walkthrough
+│   ├── plan.md
+│   └── walkthrough.md
+├── Dockerfile                     # Multi-stage build for Blazor Web App
+├── docker-compose.yml             # App + PostgreSQL services with health check
+├── .env.example                   # Placeholder environment variables for Docker
 ├── JoeBlogs.slnx
 ├── AGENTS.md                      # AI agent instructions (updated with every change)
 ├── README.md                      # Project readme (AI-generated disclaimer)
-└── .gitignore                     # (already exists)
+└── .gitignore
 ```
 
 ## TDD Strategy (Red/Green/Refactor)
@@ -273,6 +280,7 @@ Key testing libraries:
 - Home page with latest posts
 - Blog list page with tag filtering
 - Individual blog post page (Markdown rendering)
+- Mobile-responsive layout (768px breakpoint) across all UI components
 - bUnit tests for components
 
 ### Phase 4: Admin Backend (TDD)
@@ -303,7 +311,7 @@ Key testing libraries:
 ### Phase 7: Polish & Hardening
 - Error handling and 404 pages
 - SEO basics (meta tags, OpenGraph)
-- Responsive design review
+- ~~Responsive design review~~ (completed in Phase 3)
 - Final test sweep
 
 ## Key NuGet Packages

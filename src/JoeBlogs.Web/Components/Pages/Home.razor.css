@@ -1,0 +1,15 @@
+.jb-day {
+    margin-bottom: var(--gap-day);
+}
+
+.jb-day-heading {
+    font-family: var(--font-meta);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+    border-bottom: 1px solid var(--rule-soft);
+    padding-bottom: 6px;
+    margin-bottom: 16px;
+}

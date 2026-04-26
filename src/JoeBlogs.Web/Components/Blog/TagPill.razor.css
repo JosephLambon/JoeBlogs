@@ -1,0 +1,21 @@
+.jb-tag {
+    display: inline-block;
+    font-family: var(--font-meta);
+    font-size: 11.5px;
+    line-height: 1;
+    padding: 4px 8px;
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-radius: 999px;
+    text-decoration: none;
+    letter-spacing: 0.01em;
+}
+
+.jb-tag:visited {
+    color: var(--pill-fg);
+}
+
+.jb-tag:hover {
+    background: var(--pill-bg-hov);
+    color: var(--pill-fg);
+}

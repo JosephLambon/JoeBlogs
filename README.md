@@ -1,6 +1,6 @@
 # JoeBlogs
 
-A personal blog application built with Blazor Web App (.NET 10), featuring a public blog for readers and a private admin backend secured with Microsoft Entra ID.
+A personal blog application built with Blazor Web App (.NET 10), featuring a public-facing blog with Markdown-rendered posts, tag filtering, and a warm editorial design.
 
 > [!NOTE]
 > All code is AI-generated using Claude Opus 4.6 and human-reviewed. Please evaluate accordingly before reusing any part of it.
@@ -8,10 +8,16 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 ## Features
 
 - **Public blog** — Browse posts, filter by tags, read Markdown-rendered articles
+- **Post types** — Long-form articles with excerpts and read time, short-form notes
+- **PostgreSQL** — EF Core with `IDbContextFactory` for Blazor Server concurrency safety
+- **Docker** — Multi-stage Dockerfile and Docker Compose with PostgreSQL 17
+- **Mobile-responsive** — Responsive layout at 768px breakpoint across all UI components
+- **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
+
+### Planned
+
 - **Admin backend** — Create, edit, and delete posts and tags (owner-only access)
 - **Entra ID authentication** — Single-tenant admin auth
-- **PostgreSQL** — Azure Database for PostgreSQL Flexible Server with EF Core
-- **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
 
 ## Getting Started
 
@@ -32,7 +38,7 @@ dotnet run --project src/JoeBlogs.Web
 
 ```bash
 cp .env.example .env        # fill in your values
-docker compose up --build    # app at http://localhost:5000
+docker compose up --build    # app at http://localhost:5001
 ```
 
 The Docker stack runs the Blazor app and a PostgreSQL 17 container. EF Core migrations and seed data are applied automatically in development mode.
@@ -42,15 +48,16 @@ The Docker stack runs the Blazor app and a PostgreSQL 17 container. EF Core migr
 Clean Architecture with three layers:
 
 - **JoeBlogs.Core** — Domain models, interfaces, services
-- **JoeBlogs.Infrastructure** — EF Core DbContext, repositories, PostgreSQL
-- **JoeBlogs.Web** — Blazor UI
+- **JoeBlogs.Infrastructure** — EF Core `IDbContextFactory`, repositories, PostgreSQL
+- **JoeBlogs.Web** — Blazor UI (Interactive Server)
 
 ## Tests
 
-85 tests across two test projects (xUnit + Moq + FluentAssertions):
+100 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
 - **Core.Tests** — 42 unit tests for domain services
-- **Infrastructure.Tests** — 43 integration tests for DbContext, repositories, and UnitOfWork
+- **Infrastructure.Tests** — 44 integration tests for DbContext, repositories, and UnitOfWork
+- **Web.Tests** — 14 bUnit component tests for PostCard, TagCloud, and TagPill
 
 ## License
 

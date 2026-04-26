@@ -1,0 +1,49 @@
+.jb-sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    font-family: var(--font-meta);
+    font-size: 13px;
+}
+
+.jb-side-block {
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px dotted var(--rule);
+}
+
+.jb-side-block-last {
+    border-bottom: 0;
+}
+
+.jb-side-h {
+    font-family: var(--font-meta);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+    margin: 0 0 12px;
+    font-weight: 600;
+}
+
+.jb-side-text {
+    margin: 0;
+    color: var(--ink);
+    line-height: 1.5;
+}
+
+.jb-side-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.jb-side-links li {
+    padding: 2px 0;
+}
+
+@media (max-width: 768px) {
+    .jb-sidebar {
+        display: none;
+    }
+}

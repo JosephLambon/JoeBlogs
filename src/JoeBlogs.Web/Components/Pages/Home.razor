@@ -1,7 +1,40 @@
 ﻿@page "/"
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Components.Blog
 
-<PageTitle>Home</PageTitle>
+@inject PostService PostService
 
-<h1>Hello, world!</h1>
+<PageTitle>Joe Lambon's Blog</PageTitle>
 
-Welcome to your new app.
+@if (_postsByDay is not null)
+{
+    @foreach (var group in _postsByDay)
+    {
+        <section class="jb-day">
+            <h2 class="jb-day-heading">@group.Key.ToString("dddd d MMMM yyyy")</h2>
+            <div class="jb-day-posts">
+                @foreach (var post in group.Value)
+                {
+                    <PostCard Post="post" />
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private List<KeyValuePair<DateTime, List<PostSummaryDto>>>? _postsByDay;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var posts = await PostService.GetPublishedPostsAsync();
+        _postsByDay = posts
+            .Where(p => p.PublishedAt.HasValue)
+            .GroupBy(p => p.PublishedAt!.Value.Date)
+            .OrderByDescending(g => g.Key)
+            .Select(g => new KeyValuePair<DateTime, List<PostSummaryDto>>(g.Key, g.ToList()))
+            .ToList();
+    }
+}

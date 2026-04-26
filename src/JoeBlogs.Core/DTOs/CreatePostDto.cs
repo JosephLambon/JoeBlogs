@@ -1,9 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using JoeBlogs.Core.Models;
 
 namespace JoeBlogs.Core.DTOs;
 
 public class CreatePostDto
 {
+    public PostType PostType { get; set; } = PostType.Long;
+
     [Required]
     [StringLength(200, MinimumLength = 1)]
     public string Title { get; set; } = string.Empty;

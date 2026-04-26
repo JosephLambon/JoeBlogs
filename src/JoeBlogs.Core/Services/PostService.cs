@@ -52,6 +52,7 @@ public class PostService
         var now = DateTime.UtcNow;
         var post = new Post
         {
+            PostType = dto.PostType,
             Title = dto.Title,
             Slug = Slug.GenerateSlug(dto.Title),
             Content = dto.Content,
@@ -69,15 +70,17 @@ public class PostService
                 var tag = await _tagRepository.GetByIdAsync(tagId);
                 if (tag is not null)
                 {
-                    // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
-                    post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+                    post.PostTags.Add(new PostTag { TagId = tag.Id });
                 }
             }
         }
 
         var created = await _postRepository.AddAsync(post);
         await _unitOfWork.SaveChangesAsync();
-        return MapToDto(created);
+
+        // Re-fetch to get fully populated entity with Tag navigation properties
+        var fetched = await _postRepository.GetByIdAsync(created.Id);
+        return MapToDto(fetched!);
     }
 
     public async Task<PostDto?> UpdatePostAsync(UpdatePostDto dto)
@@ -86,6 +89,7 @@ public class PostService
         if (post is null) return null;
 
         var wasPublished = post.IsPublished;
+        post.PostType = dto.PostType;
         post.Title = dto.Title;
         post.Slug = Slug.GenerateSlug(dto.Title);
         post.Content = dto.Content;
@@ -104,14 +108,16 @@ public class PostService
             var tag = await _tagRepository.GetByIdAsync(tagId);
             if (tag is not null)
             {
-                // EF Core auto-assigns FK PostId and TagId on SaveChangeAsync()
-                post.PostTags.Add(new PostTag { Post = post, Tag = tag });
+                post.PostTags.Add(new PostTag { PostId = post.Id, TagId = tag.Id });
             }
         }
 
         await _postRepository.UpdateAsync(post);
         await _unitOfWork.SaveChangesAsync();
-        return MapToDto(post);
+
+        // Re-fetch to get fully populated entity with Tag navigation properties
+        var fetched = await _postRepository.GetByIdAsync(post.Id);
+        return MapToDto(fetched!);
     }
 
     public async Task<bool> DeletePostAsync(int id)
@@ -129,6 +135,7 @@ public class PostService
         return new PostDto
         {
             Id = post.Id,
+            PostType = post.PostType,
             Title = post.Title,
             Slug = post.Slug,
             Content = post.Content,
@@ -137,6 +144,7 @@ public class PostService
             PublishedAt = post.PublishedAt,
             CreatedAt = post.CreatedAt,
             UpdatedAt = post.UpdatedAt,
+            ReadTimeMinutes = CalculateReadTime(post.Content),
             Tags = post.PostTags.Select(pt => new TagDto
             {
                 Id = pt.Tag.Id,
@@ -151,11 +159,13 @@ public class PostService
         return new PostSummaryDto
         {
             Id = post.Id,
+            PostType = post.PostType,
             Title = post.Title,
             Slug = post.Slug,
             Summary = post.Summary,
             IsPublished = post.IsPublished,
             PublishedAt = post.PublishedAt,
+            ReadTimeMinutes = CalculateReadTime(post.Content),
             Tags = post.PostTags.Select(pt => new TagDto
             {
                 Id = pt.Tag.Id,
@@ -163,5 +173,14 @@ public class PostService
                 Slug = pt.Tag.Slug
             }).ToList()
         };
+    }
+
+    private static int CalculateReadTime(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return 1;
+
+        var wordCount = content.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries).Length;
+        return Math.Max(1, wordCount / 200);
     }
 }
