@@ -59,6 +59,11 @@
         margin-top: 10px;
     }
 
+    .jb-subhead-links {
+        display: block;
+        margin-top: 6px;
+    }
+
     .jb-mobile-only {
         display: inline;
     }
