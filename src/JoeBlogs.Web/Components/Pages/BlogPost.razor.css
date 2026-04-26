@@ -123,3 +123,17 @@
 .post-nav-next {
     text-align: right;
 }
+
+@media (max-width: 768px) {
+    .post-title {
+        font-size: 26px;
+    }
+
+    .post-nav {
+        grid-template-columns: 1fr;
+    }
+
+    .post-nav-next {
+        text-align: left;
+    }
+}

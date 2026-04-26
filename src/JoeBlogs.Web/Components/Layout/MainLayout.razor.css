@@ -16,6 +16,19 @@
     min-width: 0;
 }
 
+@media (max-width: 768px) {
+    .jb-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 24px var(--pad-page);
+    }
+
+    .jb-main {
+        max-width: 100%;
+        order: 1;
+    }
+}
+
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;

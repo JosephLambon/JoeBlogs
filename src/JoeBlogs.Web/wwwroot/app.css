@@ -81,3 +81,11 @@ h1:focus { outline: none; }
 .valid.modified:not([type=checkbox]) { outline: 1px solid #26b050; }
 .invalid { outline: 1px solid #e50000; }
 .validation-message { color: #e50000; }
+
+/* ───── Mobile spacing ───── */
+@media (max-width: 768px) {
+    :root {
+        --pad-page: 20px;
+        --gap-day: 32px;
+    }
+}
