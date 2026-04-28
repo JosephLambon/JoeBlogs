@@ -1,6 +1,6 @@
-# JoeBlogs — Phase 0–3 & DbContext Factory Migration Walkthrough
+# JoeBlogs — Phase 0–4a Walkthrough
 
-A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), and the DbContext factory migration for Blazor Server concurrency safety.
+A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), the DbContext factory migration for Blazor Server concurrency safety, and admin auth scaffolding (Phase 4a).
 
 ---
 
@@ -717,6 +717,10 @@ JoeBlogs/
 │   │   │   └── TagRepository.cs       ITagRepository (name-ordered listing)
 │   │   └── UnitOfWork.cs              IUnitOfWork (wraps IDbContextFactory<BlogDbContext>)
 │   └── JoeBlogs.Web/
+│       ├── Authorization/         Custom authorization plumbing (Phase 4a)
+│       │   ├── AdminOptions.cs               Bound from "Admin" config
+│       │   ├── EmailAllowListRequirement.cs  IAuthorizationRequirement marker
+│       │   └── EmailAllowListHandler.cs      Checks signed-in email vs allow-list
 │       ├── Components/
 │       │   ├── Blog/               Reusable blog components
 │       │   │   ├── PostCard.razor       Post card with excerpt, read time, tags
@@ -725,8 +729,9 @@ JoeBlogs/
 │       │   ├── Layout/             Layout components
 │       │   │   ├── MainLayout.razor     Master layout (2-col grid → 1-col on mobile)
 │       │   │   ├── Sidebar.razor        Sidebar with about, tag cloud, elsewhere (hidden on mobile)
-│       │   │   ├── SiteHeader.razor     ASCII masthead (desktop + mobile variants)
+│       │   │   ├── SiteHeader.razor     ASCII masthead (desktop + mobile variants) + LoginDisplay
 │       │   │   ├── SiteFooter.razor     Footer with copyright and back-to-top
+│       │   │   ├── LoginDisplay.razor   Sign in / sign out link driven by AuthenticationState (Phase 4a)
 │       │   │   └── ReconnectModal.razor Blazor reconnection dialog
 │       │   ├── Pages/              Routable pages
 │       │   │   ├── Home.razor           / — Published posts grouped by date
@@ -734,12 +739,15 @@ JoeBlogs/
 │       │   │   ├── TagPage.razor        /tag/{Slug} — Posts filtered by tag
 │       │   │   ├── Tags.razor           /tags — Full-page tag cloud
 │       │   │   ├── NotFound.razor       /not-found — Custom 404 page
-│       │   │   └── Error.razor          /Error — Application error page
+│       │   │   ├── Error.razor          /Error — Application error page
+│       │   │   └── Admin/               Admin-only pages (Phase 4a)
+│       │   │       ├── Dashboard.razor      /admin/dashboard — landing page (AdminOnly policy)
+│       │   │       └── AccessDenied.razor   /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           HTML document shell
-│       │   ├── Routes.razor        Blazor routing
-│       │   └── _Imports.razor      Global using directives (includes Blog namespace)
+│       │   ├── Routes.razor        Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
+│       │   └── _Imports.razor      Global using directives (includes auth + Pages.Admin)
 │       ├── wwwroot/               Static assets (app.css design system)
-│       ├── Program.cs             DI registration, auto-migration, seeding
+│       ├── Program.cs             DI registration, auth wiring, auto-migration, seeding
 │       └── appsettings.json / appsettings.Development.json
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/
@@ -749,7 +757,10 @@ JoeBlogs/
 │   │   ├── Data/            BlogDbContextTests.cs, UnitOfWorkTests.cs
 │   │   └── Repositories/    PostRepositoryTests.cs, TagRepositoryTests.cs
 │   └── JoeBlogs.Web.Tests/
-│       └── Components/      PostCardTests.cs (7 tests), TagCloudTests.cs (5 tests), TagPillTests.cs (2 tests)
+│       ├── Authorization/   EmailAllowListHandlerTests.cs (8 tests)
+│       └── Components/      PostCardTests.cs (7), TagCloudTests.cs (5), TagPillTests.cs (2),
+│                            Layout/LoginDisplayTests.cs (2),
+│                            Pages/Admin/DashboardTests.cs (3), Pages/Admin/AccessDeniedTests.cs (2)
 ├── .github/
 │   └── agents/               update-docs.agent.md
 └── .planning/
@@ -757,5 +768,331 @@ JoeBlogs/
     └── walkthrough.md
 ```
 
-**Build**: ✅ Succeeds with 0 warnings, 0 errors
-**Tests**: ✅ 100 passed (42 Core + 44 Infrastructure + 14 Web), 0 failed
+**Build**: ✅ Succeeds with 0 errors (NU1510 informational warnings only)
+**Tests**: ✅ 115 passed (42 Core + 44 Infrastructure + 29 Web), 0 failed
+
+---
+
+## Phase 4a: Admin Auth Scaffolding
+
+Phase 4 (Admin Backend) was sliced into smaller PRs — see `plan.md`. Phase 4a establishes the **auth boundary**: anonymous traffic to `/admin/*` is challenged via Microsoft Entra ID, and only signed-in users on a configured email allow-list reach the admin area. Subsequent slices (4b–4e) build the editorial UI on top of this boundary.
+
+### Mental model — how Blazor Web App auth works
+
+If you've never wired auth into a Blazor Web App before, this section is the foundation. Skip it if you already know the pieces.
+
+**Three things participate in every authenticated request:**
+
+1. **An authentication scheme** — the protocol and middleware that turns "this is a stranger" into "this is Joe". For Entra ID we use **OpenID Connect** (OIDC). Microsoft.Identity.Web wires it for us behind one extension method.
+2. **A cookie** — once you've signed in via OIDC, the server drops an encrypted cookie on your browser. Subsequent requests don't talk to Microsoft each time; the cookie is the proof. ASP.NET Core's cookie scheme handles this; Microsoft.Identity.Web pairs it with OIDC automatically.
+3. **An authorization policy** — a named rule that says "to access X, the user must satisfy Y". We have one policy: `AdminOnly` — must be authenticated AND email is on the allow-list.
+
+**Two extra pieces unique to Blazor Server interactivity:**
+
+4. **`CascadingAuthenticationState`** — Blazor's way of pushing the current user (a `Task<AuthenticationState>`) down through the component tree as a cascading value. Components can subscribe via `<AuthorizeView>` or `[CascadingParameter] AuthenticationStateTask`.
+5. **`AuthorizeRouteView`** — replaces the default `RouteView` in `Routes.razor`. It honours `[Authorize]` attributes on page components: if the policy fails, it renders the `<NotAuthorized>` template slot instead of the page itself.
+
+**The flow (anonymous user visits `/admin/dashboard`):**
+
+```
+Browser  ──GET /admin/dashboard──▶  ASP.NET Core
+                                         │
+                              [Authorize(Policy = "AdminOnly")] on Dashboard.razor
+                                         │ policy fails (not authenticated)
+                                         ▼
+                       OIDC challenge — redirect browser to login.microsoftonline.com
+                                         │
+Browser ── follows redirect ─────────▶ Microsoft sign-in page
+       ◀── user signs in, Microsoft redirects back to /signin-oidc with token
+                                         │
+                              Microsoft.Identity.Web validates token,
+                              extracts claims, drops auth cookie
+                                         │
+                       Redirect back to /admin/dashboard
+                                         │
+                              [Authorize(Policy = "AdminOnly")] re-checks
+                                         │ — RequireAuthenticatedUser ✓
+                                         │ — EmailAllowListHandler:
+                                         │     read claims (email/preferred_username/upn)
+                                         │     compare case-insensitively to AllowedEmails
+                                         ▼
+                          ✓ allowed → render Dashboard.razor
+                          ✗ wrong email → middleware Forbid → cookie handler
+                                          redirects to /admin/access-denied (our Blazor page)
+```
+
+That's the whole picture. Everything below is implementation detail.
+
+### 1. NuGet packages added to `JoeBlogs.Web.csproj`
+
+```xml
+<PackageReference Include="Microsoft.Identity.Web" Version="4.8.0" />
+<PackageReference Include="Microsoft.Identity.Web.UI" Version="4.8.0" />
+<!-- Override Identity.Web 4.8.0's transitive 10.0.0 to patch GHSA-9mv3-2cwr-p262 -->
+<PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="10.0.7" />
+<PackageReference Include="Microsoft.AspNetCore.DataProtection.Abstractions" Version="10.0.7" />
+```
+
+- `Microsoft.Identity.Web` — wraps OIDC + cookie auth + Microsoft Identity client (MSAL) into one ergonomic API.
+- `Microsoft.Identity.Web.UI` — ships ready-made `/MicrosoftIdentity/Account/SignIn` and `/MicrosoftIdentity/Account/SignOut` controller endpoints. We just `MapControllers()` and they appear.
+- The two `DataProtection` references are a security pin — `Identity.Web 4.8.0` pulls in `DataProtection 10.0.0` transitively, which has CVE GHSA-9mv3-2cwr-p262. We override to `10.0.7` (patched). NU1510 informational warnings on these are expected (the runtime's shared framework would normally provide them — pinning is belt-and-braces for build-time package graph).
+
+### 2. The authorization handler — `Authorization/EmailAllowListHandler.cs`
+
+This is the only piece of *custom* auth code. Everything else is library wiring.
+
+```csharp
+public class EmailAllowListHandler : AuthorizationHandler<EmailAllowListRequirement>
+{
+    private static readonly string[] EmailClaimTypes =
+        { ClaimTypes.Email, "preferred_username", "upn" };
+
+    private readonly IOptionsMonitor<AdminOptions> _options;
+
+    public EmailAllowListHandler(IOptionsMonitor<AdminOptions> options) => _options = options;
+
+    protected override Task HandleRequirementAsync(
+        AuthorizationHandlerContext context,
+        EmailAllowListRequirement requirement)
+    {
+        if (context.User?.Identity?.IsAuthenticated != true) return Task.CompletedTask;
+
+        var email = GetEmail(context.User);
+        if (string.IsNullOrWhiteSpace(email)) return Task.CompletedTask;
+
+        var allowed = _options.CurrentValue.AllowedEmails ?? Array.Empty<string>();
+        if (allowed.Any(a => string.Equals(a, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+    // ...GetEmail walks EmailClaimTypes, returns first non-empty value
+}
+```
+
+Why three claim types? Entra emits the user's email under different keys depending on what scopes you requested and whether the user has a verified email. Order matters: prefer `email`, fall back to `preferred_username` (almost always populated for work/school accounts), then `upn`. Not finding any → deny.
+
+The handler is paired with `EmailAllowListRequirement` (an empty marker class) and `AdminOptions` (a POCO bound from configuration). The requirement is referenced by name when we register the policy; the handler is registered as a singleton with DI.
+
+### 3. Wiring into `Program.cs`
+
+Three blocks added before `var app = builder.Build();`:
+
+```csharp
+// Authentication (Microsoft Entra ID via OpenID Connect)
+builder.Services
+    .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
+
+builder.Services.AddControllersWithViews()
+    .AddMicrosoftIdentityUI();
+
+// Authorization (admin email allow-list policy)
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.AddSingleton<IAuthorizationHandler, EmailAllowListHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.Requirements.Add(new EmailAllowListRequirement());
+    });
+});
+
+builder.Services.AddCascadingAuthenticationState();
+```
+
+- `AddMicrosoftIdentityWebApp` reads the `AzureAd` config section and configures both OIDC (sign-in) and cookie (subsequent requests) handlers.
+- `AddControllersWithViews().AddMicrosoftIdentityUI()` registers the controller routes for `/MicrosoftIdentity/Account/SignIn` and `/MicrosoftIdentity/Account/SignOut`. They aren't usable until we also call `app.MapControllers()` later.
+- `Configure<AdminOptions>` binds the `Admin` config section to our POCO so `IOptionsMonitor<AdminOptions>` works.
+- The `AdminOnly` policy combines two requirements: `RequireAuthenticatedUser` (built-in, fast-fails anonymous users) plus our `EmailAllowListRequirement`.
+- `AddCascadingAuthenticationState` is the Blazor-Server-specific wiring that flows the auth state down through the component tree.
+
+Two middleware lines added after `UseHttpsRedirection` (order matters):
+
+```csharp
+app.UseAuthentication();   // turn the cookie/OIDC token into a ClaimsPrincipal
+app.UseAuthorization();    // enforce policies
+```
+
+And one new endpoint mapping after the Blazor render mode line:
+
+```csharp
+app.MapControllers();      // exposes /MicrosoftIdentity/Account/SignIn|SignOut
+```
+
+### 4. Routing changes — `Components/Routes.razor`
+
+The default `RouteView` was swapped for `AuthorizeRouteView`, and a `<NotAuthorized>` slot was added pointing at our `AccessDenied` component:
+
+```razor
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <AccessDenied />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>
+```
+
+This is the single behavioural change for routing: pages decorated with `[Authorize]` (or `[Authorize(Policy = "...")]`) now go through the `AuthorizeRouteView`, which honours the attribute. If the user fails the policy, the `<NotAuthorized>` template renders instead of the page body — but routing does *not* automatically issue an OIDC challenge for anonymous users. That comes from `RequireAuthenticatedUser` in the policy combined with the OIDC challenge scheme registered in `Program.cs`.
+
+### 5. The admin dashboard — `Components/Pages/Admin/Dashboard.razor`
+
+```razor
+@page "/admin/dashboard"
+@attribute [Authorize(Policy = "AdminOnly")]
+@rendermode InteractiveServer
+
+<PageTitle>Admin · Dashboard</PageTitle>
+<h1>Admin dashboard</h1>
+
+<AuthorizeView>
+    <Authorized>
+        <p>Welcome, @context.User.Identity?.Name.</p>
+    </Authorized>
+</AuthorizeView>
+```
+
+Two attributes do all the work:
+
+- `@page "/admin/dashboard"` — registers the route.
+- `@attribute [Authorize(Policy = "AdminOnly")]` — binds the page to the `AdminOnly` policy. Anonymous → OIDC challenge. Authenticated-but-not-on-allow-list → `<AccessDenied />` via routing.
+
+Inside the body, `<AuthorizeView>` is a different mechanism — it lets you conditionally render *parts* of a component based on auth state without affecting routing. The `<Authorized>` block only renders when the user is signed in.
+
+### 6. The fallback page — `Components/Pages/Admin/AccessDenied.razor`
+
+A routable Razor component at `/admin/access-denied`:
+
+```razor
+@page "/admin/access-denied"
+
+<PageTitle>Not authorised</PageTitle>
+<h1>Not authorised</h1>
+<p>You don't have access to this area.</p>
+<a href="/MicrosoftIdentity/Account/SignOut">Sign out</a>
+```
+
+It's the target of the cookie auth handler's `AccessDeniedPath` (configured in `Program.cs`). When middleware short-circuits a forbidden request (signed in but not on the allow-list), the user is redirected here. The "Sign out" link lets them clear the cookie and try a different account.
+
+Originally named `NotAuthorized`, it was renamed to `AccessDenied` because the original collided with the `<NotAuthorized>` template parameter on `AuthorizeRouteView` (RZ10012).
+
+### 6a. Why we configure `CookieAuthenticationOptions.AccessDeniedPath`
+
+In .NET 10 Blazor Web App with server-side rendering, the `[Authorize]` attribute on a routable component is enforced by the **authorization middleware** (because each `@page` becomes its own endpoint with metadata), not by the Blazor component tree. So when the policy fails, middleware short-circuits with `Forbid()` *before* `AuthorizeRouteView` ever gets a chance to render its `<NotAuthorized>` slot.
+
+The cookie auth handler turns that `Forbid` into an HTTP redirect. By default it redirects to `/MicrosoftIdentity/Account/AccessDenied` — a controller endpoint shipped with `Microsoft.Identity.Web.UI` that renders a generic page. We override `AccessDeniedPath` in `Program.cs` to point at our Blazor route instead:
+
+```csharp
+builder.Services.Configure<CookieAuthenticationOptions>(
+    CookieAuthenticationDefaults.AuthenticationScheme,
+    options => options.AccessDeniedPath = "/admin/access-denied");
+```
+
+The `AuthorizeRouteView`'s `<NotAuthorized>` slot is still wired (it's the right thing for client-side state changes — e.g. an interactive component re-evaluates auth state mid-session) but isn't the primary path for unauthorized navigation.
+
+### 7. The header sign-in/out indicator — `Components/Layout/LoginDisplay.razor`
+
+```razor
+<AuthorizeView>
+    <Authorized>
+        <span class="jb-user">@context.User.Identity?.Name</span>
+        <a class="jb-signout" href="/MicrosoftIdentity/Account/SignOut">sign out</a>
+    </Authorized>
+    <NotAuthorized>
+        <a class="jb-signin" href="/MicrosoftIdentity/Account/SignIn">sign in</a>
+    </NotAuthorized>
+</AuthorizeView>
+```
+
+Embedded into `SiteHeader.razor` inside the existing `.jb-subhead-links` span, after the `· github` link. Scoped CSS in `SiteHeader.razor.css` uses `::deep` to style the rendered child markup.
+
+### 8. Configuration shape — `appsettings.json` (and `.Development.json`)
+
+Empty placeholders only — never commit real values:
+
+```json
+{
+  "AzureAd": {
+    "Instance": "https://login.microsoftonline.com/",
+    "Domain": "",
+    "TenantId": "",
+    "ClientId": "",
+    "CallbackPath": "/signin-oidc",
+    "SignedOutCallbackPath": "/signout-callback-oidc"
+  },
+  "Admin": {
+    "AllowedEmails": []
+  }
+}
+```
+
+Real values live in `dotnet user-secrets` for local dev, and Azure App Service Configuration / Key Vault in production.
+
+### 9. Tests added
+
+All TDD — failing test first, then production code.
+
+- **`tests/JoeBlogs.Web.Tests/Authorization/EmailAllowListHandlerTests.cs`** (8 tests, plain xUnit + Moq)
+  - Authorises via `email`, `preferred_username`, `upn` claims
+  - Authorises case-insensitively
+  - Denies when email not in allow-list
+  - Denies when no email-style claim is present
+  - Denies when allow-list is empty
+  - Denies when user is unauthenticated
+- **`tests/JoeBlogs.Web.Tests/Components/Pages/Admin/DashboardTests.cs`** (3 tests, bUnit + auth context)
+  - Renders welcome + user name when authorized
+  - Does not render welcome when anonymous
+  - Renders the "Admin dashboard" h1
+- **`tests/JoeBlogs.Web.Tests/Components/Pages/Admin/AccessDeniedTests.cs`** (2 tests, bUnit)
+  - Renders the heading
+  - Renders the sign-in link
+- **`tests/JoeBlogs.Web.Tests/Components/Layout/LoginDisplayTests.cs`** (2 tests, bUnit + auth context)
+  - Anonymous → shows sign-in link, no sign-out
+  - Authenticated → shows username + sign-out, no sign-in
+
+bUnit's `this.AddAuthorization()` (extension on `BunitContext`) returns a fake `BunitAuthorizationContext` with `SetAuthorized("email")` / `SetNotAuthorized()` helpers — the same `<AuthorizeView>` your component uses in production renders correctly inside the test because bUnit registers a fake `AuthenticationStateProvider`.
+
+### 10. Local Entra ID setup — what to put in user-secrets
+
+You'll see `IDW10106: The 'ClientId' option must be provided` until you do this. Walk through the steps in `README.md` → "Local Entra ID Setup". Briefly:
+
+1. Register a single-tenant app in the Azure portal.
+2. Add Web redirect URI `https://localhost:5001/signin-oidc` and front-channel logout URL `https://localhost:5001/signout-callback-oidc`.
+3. Copy Tenant ID, Client ID, and tenant Domain from the app's overview blade.
+4. From `src/JoeBlogs.Web/`:
+   ```
+   dotnet user-secrets init
+   dotnet user-secrets set "AzureAd:TenantId" "<your-tenant-guid>"
+   dotnet user-secrets set "AzureAd:ClientId" "<your-app-client-id>"
+   dotnet user-secrets set "AzureAd:Domain"   "<your-tenant-domain>"
+   dotnet user-secrets set "Admin:AllowedEmails:0" "<your-email>"
+   ```
+5. Run the app — `/admin/dashboard` now triggers an OIDC redirect, and after sign-in you land on the dashboard if your email is on the allow-list.
+
+### 11. Verification
+
+```
+dotnet test           # 115 passed (42 Core + 44 Infrastructure + 29 Web)
+docker compose build  # Dockerfile builds clean with new packages
+```
+
+**Build**: ✅ Succeeds with 0 errors (NU1510 informational warnings only)
+**Tests**: ✅ 115 passed, 0 failed
+
+---
+
+## What's deferred (Phases 4b–4e)
+
+- **4b** — `/admin/posts` list page + delete confirmation
+- **4c** — `/admin/posts/new` with Markdown editor
+- **4d** — `/admin/posts/edit/{id}` (reuses 4c's editor component)
+- **4e** — `/admin/tags` create + delete
+
+Each slice is gated by the `AdminOnly` policy established in 4a — no per-page auth wiring is needed beyond `@attribute [Authorize(Policy = "AdminOnly")]`.

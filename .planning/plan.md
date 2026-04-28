@@ -284,12 +284,41 @@ Key testing libraries:
 - bUnit tests for components
 
 ### Phase 4: Admin Backend (TDD)
-- Configure Microsoft Entra ID authentication
-- Admin dashboard page
-- Create/Edit post page with Markdown editor
-- Manage tags page
-- Delete post functionality
-- Authorization enforcement tests
+
+Phase 4 is sliced into smaller PRs. Each slice is independently shippable
+behind the auth boundary established in 4a.
+
+#### Phase 4a — Auth scaffolding + admin dashboard skeleton
+- Add `Microsoft.Identity.Web` + `Microsoft.Identity.Web.UI` NuGet packages
+- Configure Entra ID OIDC + cookie auth in `Program.cs`
+- `AdminOnly` authorization policy backed by an email allow-list
+  (allow-list from config; real values via `dotnet user-secrets` locally and
+  Azure App Service config in production — never committed)
+- `CascadingAuthenticationState` registered in DI; `AuthorizeRouteView` in `Routes.razor`
+- `LoginDisplay` component in the site header (sign in / sign out)
+- `/admin/dashboard` skeleton page guarded by `[Authorize(Policy = "AdminOnly")]`
+- Tests:
+  - `EmailAllowListHandler` unit tests
+  - bUnit dashboard tests (authorized vs. not authorized vs. anonymous)
+  - bUnit `LoginDisplay` tests (anonymous vs. signed in)
+- README: document local Entra setup + user-secrets keys
+
+#### Phase 4b — Admin post list + delete
+- `/admin/posts` list page (drafts + published) with delete confirmation
+- bUnit tests covering list, empty state, and delete confirmation flow
+
+#### Phase 4c — Post create
+- `/admin/posts/new` with Markdown editor (style chosen at start of 4c)
+- Form validation, tag picker, draft/publish toggle
+- bUnit tests for form rendering, validation, and submission
+
+#### Phase 4d — Post edit
+- `/admin/posts/edit/{id}` reusing the PostEditor component from 4c
+- bUnit tests for edit pre-population and update flow
+
+#### Phase 4e — Tag management
+- `/admin/tags` page with create + delete (with confirmation)
+- bUnit tests
 
 ### Phase 5: Azure Deployment
 - Create Azure infrastructure (App Service F1 + PostgreSQL Flexible Server)
