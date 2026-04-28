@@ -3,8 +3,14 @@ using JoeBlogs.Core.Services;
 using JoeBlogs.Infrastructure;
 using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
+using JoeBlogs.Web.Authorization;
 using JoeBlogs.Web.Components;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
+using Microsoft.Identity.Web.UI;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +30,35 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 // Services
 builder.Services.AddScoped<PostService>();
 builder.Services.AddScoped<TagService>();
+
+// Authentication (Microsoft Entra ID via OpenID Connect)
+builder.Services
+    .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
+
+// Cookie auth handler issues the Forbid → redirect for failed authorization.
+// Send those redirects to our Blazor /admin/access-denied page instead of the
+// generic Microsoft.Identity.Web.UI controller.
+builder.Services.Configure<CookieAuthenticationOptions>(
+    CookieAuthenticationDefaults.AuthenticationScheme,
+    options => options.AccessDeniedPath = "/admin/access-denied");
+
+builder.Services.AddControllersWithViews()
+    .AddMicrosoftIdentityUI();
+
+// Authorization (admin email allow-list policy)
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.AddSingleton<IAuthorizationHandler, EmailAllowListHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.Requirements.Add(new EmailAllowListRequirement());
+    });
+});
+
+builder.Services.AddCascadingAuthenticationState();
 
 var app = builder.Build();
 
@@ -46,10 +81,14 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+app.MapControllers(); // Microsoft.Identity.Web.UI sign-in/sign-out endpoints
 
 app.Run();
