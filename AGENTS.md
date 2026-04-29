@@ -76,7 +76,8 @@ JoeBlogs/
 │       │   │   ├── NotFound.razor       # /not-found — Custom 404 page
 │       │   │   ├── Error.razor          # /Error — Application error page
 │       │   │   └── Admin/               # Admin-only pages (behind AdminOnly policy)
-│       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page (AdminOnly)
+│       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page with admin nav (AdminOnly)
+│       │   │       ├── Posts.razor          # /admin/posts — list of drafts + published with inline delete (AdminOnly)
 │       │   │       └── AccessDenied.razor   # /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           # HTML document shell
 │       │   ├── Routes.razor        # Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
@@ -90,9 +91,9 @@ JoeBlogs/
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 29 tests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 40 tests
 │       ├── Authorization/      # EmailAllowListHandlerTests
-│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, LoginDisplayTests, Pages/Admin/*
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, LoginDisplayTests, Pages/Admin/{Dashboard,Posts,AccessDenied}Tests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough

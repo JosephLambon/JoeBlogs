@@ -1,0 +1,112 @@
+@page "/admin/posts"
+@attribute [Authorize(Policy = "AdminOnly")]
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+
+@inject PostService PostService
+
+<PageTitle>Admin · Posts</PageTitle>
+
+<div class="jb-admin-toolbar">
+    <a class="jb-admin-back" href="/admin/dashboard">← dashboard</a>
+    <LoginDisplay />
+</div>
+
+<h1>Posts</h1>
+
+@if (_posts is null)
+{
+    <p class="jb-admin-loading">Loading…</p>
+}
+else if (_posts.Count == 0)
+{
+    <p class="jb-admin-empty">No posts yet.</p>
+}
+else
+{
+    <table class="jb-admin-posts">
+        <thead>
+            <tr>
+                <th scope="col">Title</th>
+                <th scope="col">Type</th>
+                <th scope="col">Status</th>
+                <th scope="col">Published</th>
+                <th scope="col" class="jb-admin-actions-col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var post in _posts)
+            {
+                <tr>
+                    <td>@post.Title</td>
+                    <td>@post.PostType</td>
+                    <td>
+                        @if (post.IsPublished)
+                        {
+                            <span class="jb-admin-badge jb-admin-badge-published">Published</span>
+                        }
+                        else
+                        {
+                            <span class="jb-admin-badge jb-admin-badge-draft">Draft</span>
+                        }
+                    </td>
+                    <td>@(post.PublishedAt?.ToString("yyyy-MM-dd") ?? "—")</td>
+                    <td class="jb-admin-actions">
+                        @if (_pendingDeleteId == post.Id)
+                        {
+                            <span class="jb-admin-delete-prompt">Delete this post?</span>
+                            <button type="button" class="jb-admin-delete-confirm"
+                                    @onclick="() => ConfirmDeleteAsync(post.Id)">
+                                Confirm
+                            </button>
+                            <button type="button" class="jb-admin-delete-cancel"
+                                    @onclick="CancelDelete">
+                                Cancel
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="jb-admin-delete"
+                                    @onclick="() => RequestDelete(post.Id)">
+                                Delete
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<PostSummaryDto>? _posts;
+    private int? _pendingDeleteId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _posts = await PostService.GetAllPostsAsync();
+    }
+
+    private void RequestDelete(int id)
+    {
+        _pendingDeleteId = id;
+    }
+
+    private void CancelDelete()
+    {
+        _pendingDeleteId = null;
+    }
+
+    private async Task ConfirmDeleteAsync(int id)
+    {
+        await PostService.DeletePostAsync(id);
+        _pendingDeleteId = null;
+        await LoadAsync();
+    }
+}
