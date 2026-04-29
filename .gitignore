@@ -416,3 +416,10 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Claude Code session state — local only
+.claude/
+
+# Local-only auth/config; remote keeps empty placeholders.
+# Use `git update-index --skip-worktree` to also stop git noticing local edits.
+src/JoeBlogs.Web/appsettings.Development.json

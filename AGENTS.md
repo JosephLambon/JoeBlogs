@@ -52,6 +52,10 @@ JoeBlogs/
 │   │   │   └── TagRepository.cs    # ITagRepository implementation
 │   │   └── UnitOfWork.cs           # IUnitOfWork implementation
 │   └── JoeBlogs.Web/           # UI layer (depends on Core + Infrastructure)
+│       ├── Authorization/         # Custom authorization plumbing
+│       │   ├── AdminOptions.cs        # Bound from "Admin" config section (allow-list)
+│       │   ├── EmailAllowListRequirement.cs  # IAuthorizationRequirement marker
+│       │   └── EmailAllowListHandler.cs      # Checks signed-in email against allow-list
 │       ├── Components/
 │       │   ├── Blog/               # Reusable blog components
 │       │   │   ├── PostCard.razor       # Post card with excerpt, read time, tags
@@ -60,8 +64,9 @@ JoeBlogs/
 │       │   ├── Layout/             # Layout components
 │       │   │   ├── MainLayout.razor     # Master layout (header, 2-col grid → 1-col on mobile, footer)
 │       │   │   ├── Sidebar.razor        # Sidebar with about, tag cloud, elsewhere (hidden on mobile)
-│       │   │   ├── SiteHeader.razor     # ASCII masthead (desktop full-width + mobile compact variant)
+│       │   │   ├── SiteHeader.razor     # ASCII masthead (desktop full-width + mobile compact variant) + LoginDisplay
 │       │   │   ├── SiteFooter.razor     # Footer with copyright and back-to-top
+│       │   │   ├── LoginDisplay.razor   # Sign in / sign out link driven by AuthenticationState
 │       │   │   └── ReconnectModal.razor # Blazor reconnection dialog
 │       │   ├── Pages/              # Routable pages
 │       │   │   ├── Home.razor           # / — Published posts grouped by date
@@ -69,12 +74,15 @@ JoeBlogs/
 │       │   │   ├── TagPage.razor        # /tag/{Slug} — Posts filtered by tag
 │       │   │   ├── Tags.razor           # /tags — Full-page tag cloud
 │       │   │   ├── NotFound.razor       # /not-found — Custom 404 page
-│       │   │   └── Error.razor          # /Error — Application error page
+│       │   │   ├── Error.razor          # /Error — Application error page
+│       │   │   └── Admin/               # Admin-only pages (behind AdminOnly policy)
+│       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page (AdminOnly)
+│       │   │       └── AccessDenied.razor   # /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           # HTML document shell
-│       │   ├── Routes.razor        # Blazor routing
-│       │   └── _Imports.razor      # Global using directives (includes Blog namespace)
+│       │   ├── Routes.razor        # Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
+│       │   └── _Imports.razor      # Global using directives (includes Blog + Pages.Admin + auth)
 │       ├── wwwroot/               # Static assets (app.css design system)
-│       └── Program.cs             # DI registration, auto-migration, seeding
+│       └── Program.cs             # DI registration, auth wiring, auto-migration, seeding
 ├── tests/
 │   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
 │   │   └── Services/           # PostServiceTests, TagServiceTests
@@ -82,8 +90,9 @@ JoeBlogs/
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 14 tests
-│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 29 tests
+│       ├── Authorization/      # EmailAllowListHandlerTests
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, LoginDisplayTests, Pages/Admin/*
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough
@@ -154,6 +163,7 @@ JoeBlogs/
 - **Nullable reference types**: Enabled project-wide.
 - **Entity Framework**: Repositories and UnitOfWork accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods also use `.AsNoTracking()`.
 - **Responsive CSS**: Mobile-first responsive design using `@media (max-width: 768px)` breakpoint across layout and component CSS files. Layout collapses from two-column grid to single-column on mobile, sidebar is fully hidden (`display: none`), header subhead links wrap to a separate line, and component spacing/sizing adapts.
+- **Auth model** (Phase 4a): Microsoft Entra ID via `Microsoft.Identity.Web` (OIDC + cookie auth). Admin pages live under `Components/Pages/Admin/` and carry `[Authorize(Policy = "AdminOnly")]`. The `AdminOnly` policy is satisfied by `EmailAllowListHandler`, which checks the signed-in user's `email` / `preferred_username` / `upn` claim (case-insensitive) against `Admin:AllowedEmails` from configuration. Real values for `AzureAd:*` and `Admin:AllowedEmails` are supplied via `dotnet user-secrets` locally and Azure App Service config in production — never committed. When the policy fails, the cookie auth handler's `AccessDeniedPath` is set to `/admin/access-denied`, which renders `Pages/Admin/AccessDenied.razor` (a routable, anonymous-accessible page). Sign-in/sign-out URLs are `/MicrosoftIdentity/Account/SignIn` and `/MicrosoftIdentity/Account/SignOut` (provided by `Microsoft.Identity.Web.UI` controllers, mapped via `app.MapControllers()`).
 
 ## Post-Implementation Step — MANDATORY
 
@@ -175,12 +185,13 @@ This ensures all `.md` files (README, AGENTS.md, walkthrough, etc.) stay in sync
 
 ## Docker — Keep Up to Date
 
-The repository contains a `Dockerfile` and `docker-compose.yml` for local development (Blazor app + PostgreSQL container).
+The repository contains a `Dockerfile` and `docker-compose.yml` for local development (Blazor app + PostgreSQL container). The Docker stack serves the app over **HTTPS** on `https://localhost:8001` (with HTTP `8080` redirecting to HTTPS) using a host-mounted ASP.NET Core dev cert at `${HOME}/.aspnet/https/aspnetapp.pfx`. See README → "Run with Docker" for the cert-generation steps.
 
 ### Maintenance Rules
 
 - **After any change** to NuGet packages, project references, target framework, build steps, or `Program.cs` startup configuration — check whether `Dockerfile` still builds correctly. If not, update it.
 - **After any change** to environment variables, connection string format, or new services — check whether `docker-compose.yml` and `.env.example` need updating.
+- **After any change** to ports, URLs, or HTTPS/cert handling — check that the Entra app registration's redirect URIs still match (currently `https://localhost:5001/signin-oidc` for `dotnet run` and `https://localhost:8001/signin-oidc` for Docker).
 - As a quick sanity check, run `docker compose build` to verify the Dockerfile compiles. If it fails, fix it before pushing.
 - The `.env` file is gitignored and must **never** be committed. Only `.env.example` (with placeholder values) is tracked.
 
@@ -190,7 +201,7 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Mocking**: Moq
 - **Assertions**: FluentAssertions
 - **Component tests**: bUnit (Blazor components in isolation, no browser)
-- **E2E tests (planned)**: Playwright for .NET (Phase 6 — not yet implemented)
+- **E2E tests (planned)**: Playwright for .NET (Phase 7 — not yet implemented)
 - **Run unit/component tests**: `dotnet test` from solution root
 
 ## Key Dependencies
@@ -211,10 +222,13 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | Infrastructure.Tests | In-memory SQLite for integration tests |
 | Markdig | 1.1.3 | Web | Markdown rendering |
 | bunit | 2.0.33-preview | Web.Tests | Blazor component testing |
+| Microsoft.Identity.Web | 4.8.0 | Web | Entra ID OIDC + cookie auth |
+| Microsoft.Identity.Web.UI | 4.8.0 | Web | Sign-in / sign-out controllers |
+| Microsoft.AspNetCore.DataProtection | 10.0.7 | Web | Explicit pin to patch GHSA-9mv3-2cwr-p262 (transitive 10.0.0 from Identity.Web 4.8.0 was vulnerable) |
+| Microsoft.AspNetCore.DataProtection.Abstractions | 10.0.7 | Web | Same — paired with the override above |
 
 ### Planned (not yet installed)
 
 | Package | Project | Purpose |
 |---------|---------|----------|
-| Microsoft.Identity.Web | Web | Entra ID auth |
 | Microsoft.Playwright | E2E.Tests | End-to-end browser testing |
