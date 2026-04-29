@@ -201,7 +201,7 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Mocking**: Moq
 - **Assertions**: FluentAssertions
 - **Component tests**: bUnit (Blazor components in isolation, no browser)
-- **E2E tests (planned)**: Playwright for .NET (Phase 6 — not yet implemented)
+- **E2E tests (planned)**: Playwright for .NET (Phase 7 — not yet implemented)
 - **Run unit/component tests**: `dotnet test` from solution root
 
 ## Key Dependencies
