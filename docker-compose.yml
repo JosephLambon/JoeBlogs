@@ -20,10 +20,20 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - "8080:8080"   # HTTP — redirected to HTTPS by UseHttpsRedirection
+      - "8001:8443"   # HTTPS — primary entry point at https://localhost:8001
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: "https://+:8443;http://+:8080"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: "/https/aspnetapp.pfx"
+      ASPNETCORE_Kestrel__Certificates__Default__Password: "${ASPNETCORE_HTTPS_PASSWORD}"
       ConnectionStrings__BlogDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+    volumes:
+      # Mount the host's dotnet dev-cert into the container (read-only).
+      # Generate it on the host with:
+      #   dotnet dev-certs https -ep ${HOME}/.aspnet/https/aspnetapp.pfx -p <password>
+      #   dotnet dev-certs https --trust
+      - ${HOME}/.aspnet/https:/https:ro
     depends_on:
       db:
         condition: service_healthy

@@ -23,7 +23,9 @@ RUN dotnet publish src/JoeBlogs.Web/JoeBlogs.Web.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# 8080 = HTTP (for HTTPS redirect), 8443 = HTTPS (Kestrel reads cert from /https mount)
 EXPOSE 8080
+EXPOSE 8443
 
 COPY --from=build /app/publish .
 
