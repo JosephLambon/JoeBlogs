@@ -13,11 +13,12 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 - **Docker** — Multi-stage Dockerfile and Docker Compose with PostgreSQL 17
 - **Mobile-responsive** — Responsive layout at 768px breakpoint across all UI components
 - **Admin auth scaffolding** — Microsoft Entra ID sign-in/sign-out, `/admin/*` gated by an email allow-list policy
+- **Admin post list + delete** — `/admin/posts` lists drafts and published posts with inline delete confirmation
 - **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
 
 ### Planned
 
-- **Admin editorial UI** — Create, edit, and delete posts and tags (Phases 4b–4e)
+- **Admin editorial UI** — Create and edit posts; manage tags (Phases 4c–4e)
 
 ## Getting Started
 
@@ -88,11 +89,11 @@ Clean Architecture with three layers:
 
 ## Tests
 
-115 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
+126 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
 - **Core.Tests** — 42 unit tests for domain services
 - **Infrastructure.Tests** — 44 integration tests for DbContext, repositories, and UnitOfWork
-- **Web.Tests** — 29 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard` and `AccessDenied` pages, and the `LoginDisplay` component
+- **Web.Tests** — 40 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, and `AccessDenied` pages, and the `LoginDisplay` component
 
 ## License
 
