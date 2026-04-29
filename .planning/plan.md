@@ -326,18 +326,26 @@ behind the auth boundary established in 4a.
 - Environment configuration (appsettings for Azure)
 - Deploy and verify
 
-### Phase 6: End-to-End Testing (Playwright)
+### Phase 6: About & Contact Pages
+- Add `/about` page (`Components/Pages/About.razor`) with hardcoded Razor markup — short bio, what the blog is, links into the blog
+- Add `/contact` page (`Components/Pages/Contact.razor`) with static contact details (mailto link, GitHub, optional social links). No form, no backend.
+- Update `SiteHeader.razor` to point the header `about` and `contact` links at `/about` and `/contact` respectively (currently `href="#"`)
+- Ensure both pages adopt the existing `MainLayout` and inherit responsive styling at the 768px breakpoint
+- bUnit tests for both pages (heading present, key links present)
+- Update `_Imports.razor` if a new namespace is needed (likely not — pages live in existing `Components/Pages/`)
+
+### Phase 7: End-to-End Testing (Playwright)
 - Add `JoeBlogs.E2E.Tests` project using **Playwright for .NET** (`Microsoft.Playwright`)
 - Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)
 - Write E2E tests for:
   - **Public blog**: home page loads, post list renders, individual post renders with Markdown content
-  - **Navigation**: clicking between pages, tag filtering works
+  - **Navigation**: clicking between pages, tag filtering works, About + Contact reachable from header
   - **Admin**: login flow via Entra ID (mocked or test tenant), create/edit/delete post round-trip
   - **Responsive**: basic viewport checks (mobile, tablet, desktop)
 - Add Playwright test run to GitHub Actions CI pipeline (headless Chromium)
 - Document how to run Playwright tests locally in README
 
-### Phase 7: Polish & Hardening
+### Phase 8: Polish & Hardening
 - Error handling and 404 pages
 - SEO basics (meta tags, OpenGraph)
 - ~~Responsive design review~~ (completed in Phase 3)
