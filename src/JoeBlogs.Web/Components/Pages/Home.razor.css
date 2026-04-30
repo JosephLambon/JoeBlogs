@@ -2,14 +2,23 @@
     margin-bottom: var(--gap-day);
 }
 
+.jb-day + .jb-day {
+    border-top: 1px solid var(--rule-soft);
+    padding-top: var(--gap-post);
+}
+
 .jb-day-heading {
     font-family: var(--font-meta);
-    font-size: 12px;
+    font-size: 18px;
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.1em;
     color: var(--ink-faint);
-    border-bottom: 1px solid var(--rule-soft);
-    padding-bottom: 6px;
-    margin-bottom: 16px;
+    margin-bottom: 28px;
+}
+
+.jb-day-posts ::deep .jb-post + .jb-post {
+    border-top: 1px solid var(--rule-soft);
+    margin-top: var(--gap-post);
+    padding-top: var(--gap-post);
 }
