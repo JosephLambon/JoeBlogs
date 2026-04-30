@@ -36,21 +36,6 @@ else
         </div>
 
         <div class="jb-admin-field">
-            <label for="post-type">Type</label>
-            <InputSelect id="post-type" class="jb-admin-input" @bind-Value="_model.PostType">
-                <option value="@PostType.Long">Long</option>
-                <option value="@PostType.Short">Short</option>
-            </InputSelect>
-        </div>
-
-        <div class="jb-admin-field">
-            <label for="post-summary">Summary</label>
-            <InputTextArea id="post-summary" class="jb-admin-input jb-admin-summary"
-                           rows="3" @bind-Value="_model.Summary" />
-            <ValidationMessage For="@(() => _model.Summary)" class="jb-admin-validation" />
-        </div>
-
-        <div class="jb-admin-field">
             <label for="post-content">Content (Markdown)</label>
             <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
                            rows="18" @bind-Value="_model.Content" />
@@ -82,7 +67,15 @@ else
             }
         </fieldset>
 
-        <div class="jb-admin-field jb-admin-publish">
+        <div class="jb-admin-field jb-admin-toggle">
+            <label>
+                <InputCheckbox @bind-Value="_model.DisplayInFull" />
+                Display in full on the home page
+            </label>
+            <p class="jb-admin-hint">By default, posts longer than 2000 characters are truncated on the home page with a "Read more" link. Tick this to render the full content inline instead.</p>
+        </div>
+
+        <div class="jb-admin-field jb-admin-toggle">
             <label>
                 <InputCheckbox @bind-Value="_model.IsPublished" />
                 Publish immediately

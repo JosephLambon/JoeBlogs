@@ -52,11 +52,10 @@ public class PostService
         var now = DateTime.UtcNow;
         var post = new Post
         {
-            PostType = dto.PostType,
             Title = dto.Title,
             Slug = Slug.GenerateSlug(dto.Title),
             Content = dto.Content,
-            Summary = dto.Summary,
+            DisplayInFull = dto.DisplayInFull,
             IsPublished = dto.IsPublished,
             PublishedAt = dto.IsPublished ? now : null,
             CreatedAt = now,
@@ -89,11 +88,10 @@ public class PostService
         if (post is null) return null;
 
         var wasPublished = post.IsPublished;
-        post.PostType = dto.PostType;
         post.Title = dto.Title;
         post.Slug = Slug.GenerateSlug(dto.Title);
         post.Content = dto.Content;
-        post.Summary = dto.Summary;
+        post.DisplayInFull = dto.DisplayInFull;
         post.IsPublished = dto.IsPublished;
         post.UpdatedAt = DateTime.UtcNow;
 
@@ -139,7 +137,7 @@ public class PostService
             Title = post.Title,
             Slug = post.Slug,
             Content = post.Content,
-            Summary = post.Summary,
+            DisplayInFull = post.DisplayInFull,
             IsPublished = post.IsPublished,
             PublishedAt = post.PublishedAt,
             CreatedAt = post.CreatedAt,
@@ -156,13 +154,16 @@ public class PostService
 
     private static PostSummaryDto MapToSummaryDto(Post post)
     {
+        var (displayContent, isTruncated) = Excerpt.Generate(post.Content, post.DisplayInFull);
         return new PostSummaryDto
         {
             Id = post.Id,
             PostType = post.PostType,
             Title = post.Title,
             Slug = post.Slug,
-            Summary = post.Summary,
+            DisplayContent = displayContent,
+            IsTruncated = isTruncated,
+            DisplayInFull = post.DisplayInFull,
             IsPublished = post.IsPublished,
             PublishedAt = post.PublishedAt,
             ReadTimeMinutes = CalculateReadTime(post.Content),

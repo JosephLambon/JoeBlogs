@@ -22,11 +22,7 @@ public class BlogDbContext : DbContext
         {
             entity.HasKey(p => p.Id);
 
-            entity.Property(p => p.PostType)
-                .IsRequired()
-                .HasConversion<string>()
-                .HasMaxLength(20)
-                .HasDefaultValue(PostType.Long);
+            entity.Ignore(p => p.PostType);
 
             entity.Property(p => p.Title)
                 .IsRequired()
@@ -39,8 +35,8 @@ public class BlogDbContext : DbContext
             entity.Property(p => p.Content)
                 .IsRequired();
 
-            entity.Property(p => p.Summary)
-                .HasMaxLength(500);
+            entity.Property(p => p.DisplayInFull)
+                .IsRequired();
 
             entity.HasIndex(p => p.Slug)
                 .IsUnique();
