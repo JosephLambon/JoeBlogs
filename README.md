@@ -89,11 +89,11 @@ Clean Architecture with three layers:
 
 ## Tests
 
-126 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
+131 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
 - **Core.Tests** — 42 unit tests for domain services
 - **Infrastructure.Tests** — 44 integration tests for DbContext, repositories, and UnitOfWork
-- **Web.Tests** — 40 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, and `AccessDenied` pages, and the `LoginDisplay` component
+- **Web.Tests** — 45 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, and `AccessDenied` pages, the `LoginDisplay` component, and the shared `BlazorErrorUI` banner
 
 ## License
 

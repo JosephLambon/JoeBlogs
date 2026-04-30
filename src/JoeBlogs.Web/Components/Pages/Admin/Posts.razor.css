@@ -81,15 +81,16 @@
 }
 
 .jb-admin-badge-published {
-    background: var(--pill-bg);
-    color: var(--pill-fg);
-    border-color: var(--rule);
+    background: #1f6f3a;
+    color: #ffffff;
+    border-color: #1f6f3a;
 }
 
 .jb-admin-badge-draft {
     background: transparent;
-    color: var(--ink-soft);
-    border-color: var(--rule);
+    color: #8a4a16;
+    border-color: #c98a55;
+    border-style: dashed;
 }
 
 .jb-admin-delete,
