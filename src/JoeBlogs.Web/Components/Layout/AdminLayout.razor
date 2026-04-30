@@ -1,0 +1,11 @@
+@inherits LayoutComponentBase
+
+<div class="jb-page">
+    <SiteHeader />
+    <main class="jb-admin-main">
+        @Body
+    </main>
+    <SiteFooter @rendermode="InteractiveServer" />
+</div>
+
+<BlazorErrorUI />
