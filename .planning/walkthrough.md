@@ -1,6 +1,6 @@
 # JoeBlogs — Phase 0–4a Walkthrough
 
-A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), the DbContext factory migration for Blazor Server concurrency safety, admin auth scaffolding (Phase 4a), and the admin post list with delete (Phase 4b).
+A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), the DbContext factory migration for Blazor Server concurrency safety, admin auth scaffolding (Phase 4a), the admin post list with delete (Phase 4b), and the admin post create form (Phase 4c).
 
 ---
 
@@ -1160,10 +1160,58 @@ dotnet test           # 126 passed (42 Core + 44 Infrastructure + 40 Web)
 
 ---
 
-## What's deferred (Phases 4c–4e)
+## Phase 4c: Admin post create
 
-- **4c** — `/admin/posts/new` with Markdown editor
-- **4d** — `/admin/posts/edit/{id}` (reuses 4c's editor component)
+Phase 4c is the second editorial slice. It introduces `/admin/posts/new`, a single-page form that creates a post (draft or published) using the existing `PostService.CreatePostAsync` plumbing from Phase 1. No new domain code or migrations are required.
+
+### The page — `Components/Pages/Admin/NewPost.razor`
+
+A single `EditForm` bound to a `CreatePostDto` model:
+
+- **Title** (`InputText`) — `[Required]`, max 200 chars (DTO-level annotations).
+- **Type** (`InputSelect<PostType>`) — Long / Short.
+- **Summary** (`InputTextArea`) — optional, max 500 chars.
+- **Content** (`InputTextArea`) — `[Required]`, Markdown source. The textarea uses a monospace font and is sized for comfortable editing (18 rows by default, vertically resizable).
+- **Tags** — a `<fieldset>` rendering one checkbox per tag returned by `TagService.GetAllTagsAsync()`. Tag IDs are added/removed from `_model.TagIds` via a small `ToggleTag` handler.
+- **Publish toggle** (`InputCheckbox`) — bound to `IsPublished`. Defaults to **off** (draft). The hint text under it spells out the default explicitly.
+
+Validation uses `<DataAnnotationsValidator />` with per-field `<ValidationMessage>`s. The submit button is disabled while `_isSubmitting` is true to prevent double-posts. On success, the page navigates to `/admin/posts`; on exception, the error message is rendered into a `role="alert"` paragraph and the button re-enables.
+
+The page is decorated with `[Authorize(Policy = "AdminOnly")]` and uses `AdminLayout` — same as the rest of the admin area.
+
+### Posts list nav
+
+`Posts.razor` gains a `+ New post` link in the heading row, styled as a soft outlined button. It points at `/admin/posts/new`.
+
+### Tests — `tests/JoeBlogs.Web.Tests/Components/Pages/Admin/NewPostTests.cs`
+
+Nine bUnit tests cover the new page:
+
+- Heading and core form fields render.
+- One checkbox is rendered per tag returned by `TagService`.
+- Empty-tags state renders an "No tags available" hint.
+- "← posts" link points back to `/admin/posts`.
+- Submitting an empty form shows validation messages and does **not** call `IPostRepository.AddAsync`.
+- Submitting a valid form calls `AddAsync`, persists via `IUnitOfWork.SaveChangesAsync`, and navigates to `/admin/posts`.
+- Ticking the publish checkbox creates a published post (`IsPublished == true`, `PublishedAt != null`).
+- Selecting a tag includes it in the created post's `PostTags`.
+
+`PostService` and `TagService` are constructed in the test fixture against `Mock<IPostRepository>`, `Mock<ITagRepository>`, and `Mock<IUnitOfWork>` — no real DB, same pattern as `PostsTests`.
+
+### Verification
+
+```
+dotnet test           # 140 passed (42 Core + 44 Infrastructure + 54 Web)
+```
+
+**Build**: ✅ Succeeds with 0 errors
+**Tests**: ✅ 140 passed, 0 failed
+
+---
+
+## What's deferred (Phases 4d–4e)
+
+- **4d** — `/admin/posts/edit/{id}` (will be refactored to share an editor component with 4c)
 - **4e** — `/admin/tags` create + delete
 
 Each slice is gated by the `AdminOnly` policy established in 4a — no per-page auth wiring is needed beyond `@attribute [Authorize(Policy = "AdminOnly")]`.

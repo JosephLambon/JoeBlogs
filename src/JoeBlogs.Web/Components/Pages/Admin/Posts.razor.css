@@ -20,6 +20,27 @@
     color: var(--ink-soft);
 }
 
+.jb-admin-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.jb-admin-new {
+    font-family: var(--font-meta);
+    font-size: 14px;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    padding: 4px 12px;
+    border-radius: 3px;
+    text-decoration: none;
+}
+
+.jb-admin-new:hover {
+    background: var(--paper-2);
+}
+
 .jb-admin-loading,
 .jb-admin-empty {
     font-family: var(--font-meta);

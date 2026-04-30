@@ -1,0 +1,151 @@
+@page "/admin/posts/new"
+@layout AdminLayout
+@attribute [Authorize(Policy = "AdminOnly")]
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Models
+@using JoeBlogs.Core.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject PostService PostService
+@inject TagService TagService
+@inject NavigationManager Navigation
+
+<PageTitle>Admin · New post</PageTitle>
+
+<div class="jb-admin-toolbar">
+    <a class="jb-admin-back" href="/admin/posts">← posts</a>
+    <LoginDisplay />
+</div>
+
+<h1>New post</h1>
+
+@if (_tags is null)
+{
+    <p class="jb-admin-loading">Loading…</p>
+}
+else
+{
+    <EditForm Model="_model" OnValidSubmit="HandleValidSubmitAsync" FormName="new-post" class="jb-admin-form">
+        <DataAnnotationsValidator />
+
+        <div class="jb-admin-field">
+            <label for="post-title">Title</label>
+            <InputText id="post-title" class="jb-admin-input" @bind-Value="_model.Title" />
+            <ValidationMessage For="@(() => _model.Title)" class="jb-admin-validation" />
+        </div>
+
+        <div class="jb-admin-field">
+            <label for="post-type">Type</label>
+            <InputSelect id="post-type" class="jb-admin-input" @bind-Value="_model.PostType">
+                <option value="@PostType.Long">Long</option>
+                <option value="@PostType.Short">Short</option>
+            </InputSelect>
+        </div>
+
+        <div class="jb-admin-field">
+            <label for="post-summary">Summary</label>
+            <InputTextArea id="post-summary" class="jb-admin-input jb-admin-summary"
+                           rows="3" @bind-Value="_model.Summary" />
+            <ValidationMessage For="@(() => _model.Summary)" class="jb-admin-validation" />
+        </div>
+
+        <div class="jb-admin-field">
+            <label for="post-content">Content (Markdown)</label>
+            <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
+                           rows="18" @bind-Value="_model.Content" />
+            <ValidationMessage For="@(() => _model.Content)" class="jb-admin-validation" />
+        </div>
+
+        <fieldset class="jb-admin-tags">
+            <legend>Tags</legend>
+            @if (_tags.Count == 0)
+            {
+                <p class="jb-admin-empty">No tags available.</p>
+            }
+            else
+            {
+                <ul class="jb-admin-tag-list">
+                    @foreach (var tag in _tags)
+                    {
+                        var tagId = tag.Id;
+                        <li>
+                            <label>
+                                <input type="checkbox"
+                                       checked="@_model.TagIds.Contains(tagId)"
+                                       @onchange="e => ToggleTag(tagId, (bool)e.Value!)" />
+                                @tag.Name
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </fieldset>
+
+        <div class="jb-admin-field jb-admin-publish">
+            <label>
+                <InputCheckbox @bind-Value="_model.IsPublished" />
+                Publish immediately
+            </label>
+            <p class="jb-admin-hint">Leave unchecked to save as a draft.</p>
+        </div>
+
+        @if (_errorMessage is not null)
+        {
+            <p class="jb-admin-error" role="alert">@_errorMessage</p>
+        }
+
+        <div class="jb-admin-actions-row">
+            <button type="submit" class="jb-admin-submit" disabled="@_isSubmitting">
+                @(_isSubmitting ? "Saving…" : "Save post")
+            </button>
+            <a class="jb-admin-cancel" href="/admin/posts">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private CreatePostDto _model = new();
+    private IReadOnlyList<TagDto>? _tags;
+    private bool _isSubmitting;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tags = await TagService.GetAllTagsAsync();
+    }
+
+    private void ToggleTag(int tagId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            if (!_model.TagIds.Contains(tagId))
+            {
+                _model.TagIds.Add(tagId);
+            }
+        }
+        else
+        {
+            _model.TagIds.Remove(tagId);
+        }
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        if (_isSubmitting) return;
+
+        _isSubmitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            await PostService.CreatePostAsync(_model);
+            Navigation.NavigateTo("/admin/posts");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Could not save post: {ex.Message}";
+            _isSubmitting = false;
+        }
+    }
+}
