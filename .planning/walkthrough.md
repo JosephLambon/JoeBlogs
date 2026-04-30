@@ -760,7 +760,7 @@ JoeBlogs/
 │   └── JoeBlogs.Web.Tests/
 │       ├── Authorization/   EmailAllowListHandlerTests.cs (8 tests)
 │       └── Components/      PostCardTests.cs (7), TagCloudTests.cs (5), TagPillTests.cs (2),
-│                            Layout/LoginDisplayTests.cs (2),
+│                            Layout/LoginDisplayTests.cs (2), Layout/BlazorErrorUITests.cs (5),
 │                            Pages/Admin/DashboardTests.cs (5), Pages/Admin/AccessDeniedTests.cs (2),
 │                            Pages/Admin/PostsTests.cs (9)
 ├── .github/
@@ -771,7 +771,7 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 errors (NU1510 informational warnings only)
-**Tests**: ✅ 126 passed (42 Core + 44 Infrastructure + 40 Web), 0 failed
+**Tests**: ✅ 131 passed (42 Core + 44 Infrastructure + 45 Web), 0 failed
 
 ---
 
@@ -1118,6 +1118,18 @@ The confirmation lives inline in the table row rather than in a modal — it kee
 ### Dashboard nav
 
 `Dashboard.razor` gains a small `<nav>` with one link (`Manage posts` → `/admin/posts`). This is the only entry point for the new page; subsequent phases will add `New post` and `Manage tags` alongside it.
+
+### Admin layout split
+
+The admin pages outgrew `MainLayout`'s two-column grid (the post table was bleeding into the sidebar), so a dedicated `AdminLayout.razor` was added under `Components/Layout/`. It keeps `SiteHeader` and `SiteFooter` but drops `Sidebar` entirely and gives `<main>` the full content width. Both `Dashboard.razor` and `Posts.razor` opt in via `@layout AdminLayout`.
+
+### BlazorErrorUI extraction (bug fix)
+
+Splitting layouts surfaced a bug: the "An unhandled error has occurred." banner was permanently visible on `/admin/*`. The cause was Blazor scoped CSS — `MainLayout.razor.css` carried a `#blazor-error-ui { display: none; ... }` rule whose `b-XXX` scope id only matched MainLayout-rendered elements, so the duplicated div in `AdminLayout` had no styling at all.
+
+Rather than copy the rule, the div was extracted into a shared `BlazorErrorUI.razor` component (with its own scoped CSS) and the hidden default was promoted into the markup via the HTML `hidden` attribute — this makes the hidden state intrinsic to the component and testable in bUnit. Blazor's framework JS still reveals the banner on a circuit error by setting `style.display = 'block'`, which overrides the UA `[hidden]` rule.
+
+`BlazorErrorUITests.cs` (5 tests) covers: the div is rendered, `hidden` is present by default, `data-nosnippet` is present, the reload link points at `.`, and the dismiss control is rendered.
 
 ### Tests — `tests/JoeBlogs.Web.Tests/Components/Pages/Admin/PostsTests.cs`
 

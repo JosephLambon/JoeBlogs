@@ -62,11 +62,13 @@ JoeBlogs/
 │       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
 │       │   │   └── TagPill.razor        # Clickable tag pill link
 │       │   ├── Layout/             # Layout components
-│       │   │   ├── MainLayout.razor     # Master layout (header, 2-col grid → 1-col on mobile, footer)
+│       │   │   ├── MainLayout.razor     # Public layout (header, 2-col grid → 1-col on mobile, footer)
+│       │   │   ├── AdminLayout.razor    # Admin layout (header, full-width main, footer; no sidebar)
 │       │   │   ├── Sidebar.razor        # Sidebar with about, tag cloud, elsewhere (hidden on mobile)
 │       │   │   ├── SiteHeader.razor     # ASCII masthead (desktop full-width + mobile compact variant) + LoginDisplay
 │       │   │   ├── SiteFooter.razor     # Footer with copyright and back-to-top
 │       │   │   ├── LoginDisplay.razor   # Sign in / sign out link driven by AuthenticationState
+│       │   │   ├── BlazorErrorUI.razor  # Hidden-by-default circuit error banner (shared by both layouts)
 │       │   │   └── ReconnectModal.razor # Blazor reconnection dialog
 │       │   ├── Pages/              # Routable pages
 │       │   │   ├── Home.razor           # / — Published posts grouped by date
@@ -91,9 +93,9 @@ JoeBlogs/
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 40 tests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 45 tests
 │       ├── Authorization/      # EmailAllowListHandlerTests
-│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, LoginDisplayTests, Pages/Admin/{Dashboard,Posts,AccessDenied}Tests
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,AccessDenied}Tests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough
