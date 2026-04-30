@@ -1209,6 +1209,71 @@ dotnet test           # 140 passed (42 Core + 44 Infrastructure + 54 Web)
 
 ---
 
+## Refactor: post content model — drop Summary + manual PostType, add DisplayInFull, truncate on home page
+
+After 4c shipped, the Post model carried two pieces of editorial drudgery that the admin shouldn't have to think about:
+
+1. A separate `Summary` field shown on the listing instead of the actual body, which let the listing drift from the article.
+2. A manual `PostType` (Long/Short) toggle that decided how the post was rendered, even though it's really just a function of length.
+
+This refactor collapses the model around a single `Content` (Markdown) field. The home page renders Content directly. Posts longer than 2000 chars are truncated at the last whitespace ≤ 2000 with `" …"` and a `Read more →` link (the same UX previously reserved for "Long" posts). PostType becomes a derived label. A new `DisplayInFull` boolean lets the admin opt a long post out of truncation so its full Markdown body renders inline on the home page.
+
+### Domain — `JoeBlogs.Core`
+
+- `Models/Post.cs`: `Summary` removed. `PostType` is now a get-only computed property: `Content.Length > 2000 ? PostType.Long : PostType.Short`. New `bool DisplayInFull { get; set; }` (default `false`).
+- `Services/Helpers/Excerpt.cs` (new): pure helper exposing `(string DisplayContent, bool IsTruncated) Generate(string content, bool displayInFull, int maxChars = 2000)`. If `displayInFull` is true or `content.Length <= maxChars`, returns the content unchanged. Otherwise cuts at the last whitespace at index ≤ 2000 (hard-cuts at 2000 if no whitespace), appends `" …"`, returns truncated.
+- DTOs:
+  - `PostDto`: `Summary` removed; `DisplayInFull` added; `PostType` retained (mapping reads the computed property).
+  - `PostSummaryDto`: `Summary` removed; `DisplayContent` (string) and `IsTruncated` (bool) added (populated by the service via `Excerpt.Generate`); `DisplayInFull` surfaced for completeness; `PostType` derived.
+  - `CreatePostDto` / `UpdatePostDto`: `Summary` and `PostType` inputs removed; `DisplayInFull` added.
+- `Services/PostService.cs`:
+  - `CreatePostAsync` / `UpdatePostAsync` no longer write `Summary` or `PostType`; they pass `DisplayInFull` through.
+  - `MapToSummaryDto` calls `Excerpt.Generate(post.Content, post.DisplayInFull)` and stamps `DisplayContent` + `IsTruncated` onto the DTO.
+  - `CalculateReadTime` keeps reading the full `Content` (unchanged).
+
+### Persistence — `JoeBlogs.Infrastructure`
+
+- `Data/BlogDbContext.cs`: `Summary` and `PostType` configuration removed. `entity.Ignore(p => p.PostType)` keeps EF from trying to persist the now-computed property. `entity.Property(p => p.DisplayInFull).IsRequired()` added.
+- New migration `20260430120000_RemoveSummaryAndPostTypeAddDisplayInFull` drops the `Summary` and `PostType` columns and adds `DisplayInFull boolean NOT NULL DEFAULT false`. The matching `BlogDbContextModelSnapshot.cs` reflects the new shape.
+- `DatabaseSeeder.cs`: dropped `Summary` and `PostType` initialisers. Two seeded posts are deliberately padded over 2000 chars: post 5 (DisplayInFull=false, demonstrates truncation) and post 3 (DisplayInFull=true, demonstrates the override).
+
+### Rendering — `JoeBlogs.Web`
+
+- `Markdown/MarkdownRenderer.cs` (new): static class wrapping a single `MarkdownPipelineBuilder().UseAdvancedExtensions().Build()` pipeline. `Render(string source) → string` is now the only place Markdig is invoked.
+- `Components/Pages/BlogPost.razor`: swaps its private pipeline for `MarkdownRenderer.Render(_post.Content)`. Still renders the full body — no truncation on the article page.
+- `Components/Blog/PostCard.razor`: drops the `Post.Summary` references. Renders `(MarkupString)MarkdownRenderer.Render(Post.DisplayContent)` inside `.jb-excerpt` (when `Post.IsTruncated`) or `.jb-body` (when not). The `Read more →` link is gated on `Post.IsTruncated`. The read-time badge still shows for `PostType.Long`. Root CSS class still derives `.jb-post-long` / `.jb-post-short` from the computed PostType.
+- `Components/Blog/PostCard.razor.css`: `.jb-excerpt` and `.jb-body` gain `::deep` rules for block-level Markdown elements (paragraphs, headings, code, lists) so the inline rendering looks reasonable.
+
+### Admin form
+
+- `Components/Pages/Admin/NewPost.razor`: removed the PostType `InputSelect` and the Summary `InputTextArea`. Added a `DisplayInFull` `InputCheckbox` with hint text explaining the override. The publish toggle is unchanged.
+- `Components/Pages/Admin/Posts.razor`: no code change needed — the Type column already binds to `@post.PostType`, which now resolves to the derived value automatically.
+
+### Tests (Red → Green)
+
+New tests written first, then made to pass:
+
+- `tests/JoeBlogs.Core.Tests/Services/Helpers/ExcerptTests.cs` — 6 cases (under/at/over limit; word-boundary cut + `" …"`; no-whitespace hard cut; `DisplayInFull` override; empty content).
+- `tests/JoeBlogs.Core.Tests/Models/PostTests.cs` — 4 cases for the computed `PostType` and the `DisplayInFull` default.
+- `PostServiceTests` gains assertions that `PostSummaryDto.DisplayContent` / `IsTruncated` follow the helper rules and that `DisplayInFull` round-trips through create/update.
+- `BlogDbContextTests` gains a `DisplayInFull` round-trip test plus a default-value test.
+- `PostCardTests` rewritten around `DisplayContent`/`IsTruncated`: truncated-card renders Read-more, short-card renders body-only, `DisplayInFull = true` on long content renders full body without Read-more, Markdown is rendered (tests `**bold**` → `<strong>bold</strong>`).
+- `NewPostTests` rewritten: PostType select and Summary textarea assertions removed; `DisplayInFull` checkbox round-trip added.
+- All persistence/seeder/test fixtures had stray `Summary = ...` and `PostType = ...` initialisers stripped.
+
+### Verification
+
+```
+dotnet test           # 165 passed (60 Core + 46 Infrastructure + 59 Web)
+```
+
+**Build**: ✅ Succeeds with 0 errors
+**Tests**: ✅ 165 passed, 0 failed
+
+Pending manual verification on a fresh DB (`docker compose up --build`): migration applies; home page shows post 3 in full (DisplayInFull) and post 5 truncated with `Read more →`; admin form has no PostType / Summary fields and the new DisplayInFull toggle round-trips.
+
+---
+
 ## What's deferred (Phases 4d–4e)
 
 - **4d** — `/admin/posts/edit/{id}` (will be refactored to share an editor component with 4c)

@@ -53,10 +53,30 @@ public class NewPostTests : BunitContext
         var cut = Render<NewPost>();
 
         cut.Find("#post-title").Should().NotBeNull();
-        cut.Find("#post-summary").Should().NotBeNull();
         cut.Find("#post-content").Should().NotBeNull();
-        cut.Find("#post-type").Should().NotBeNull();
         cut.Find("button.jb-admin-submit").Should().NotBeNull();
+    }
+
+    [Fact]
+    public void NewPost_does_not_render_post_type_select_or_summary_field()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+
+        cut.FindAll("#post-type").Should().BeEmpty();
+        cut.FindAll("#post-summary").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NewPost_renders_display_in_full_checkbox()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]").Should().HaveCountGreaterThanOrEqualTo(2);
+        cut.Markup.Should().Contain("Display in full on the home page");
     }
 
     [Fact]
@@ -117,8 +137,6 @@ public class NewPostTests : BunitContext
             Title = "Hello",
             Slug = "hello",
             Content = "Body",
-            Summary = "",
-            PostType = PostType.Long,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -152,8 +170,7 @@ public class NewPostTests : BunitContext
             IsPublished = true,
             PublishedAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            PostType = PostType.Long
+            UpdatedAt = DateTime.UtcNow
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
@@ -162,11 +179,43 @@ public class NewPostTests : BunitContext
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Live");
         cut.Find("#post-content").Change("Body");
-        cut.Find(".jb-admin-publish input[type=checkbox]").Change(true);
+        // The 2nd .jb-admin-toggle is the publish toggle (1st is DisplayInFull)
+        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
+        toggles[1].Change(true);
         cut.Find("form").Submit();
 
         _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
             p.IsPublished && p.PublishedAt != null)), Times.Once);
+    }
+
+    [Fact]
+    public void Submitting_with_DisplayInFull_checked_creates_post_with_DisplayInFull_true()
+    {
+        SetupTags();
+        var addedPost = new Post
+        {
+            Id = 1,
+            Title = "Override",
+            Slug = "override",
+            Content = "Body",
+            DisplayInFull = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
+        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
+        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("Override");
+        cut.Find("#post-content").Change("Body");
+        // First .jb-admin-toggle checkbox is DisplayInFull
+        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
+        toggles[0].Change(true);
+        cut.Find("form").Submit();
+
+        _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
+            p.DisplayInFull == true)), Times.Once);
     }
 
     [Fact]
@@ -182,8 +231,7 @@ public class NewPostTests : BunitContext
             Slug = "t",
             Content = "C",
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            PostType = PostType.Long
+            UpdatedAt = DateTime.UtcNow
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);

@@ -8,13 +8,14 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 ## Features
 
 - **Public blog** — Browse posts, filter by tags, read Markdown-rendered articles
-- **Post types** — Long-form articles with excerpts and read time, short-form notes
+- **One content field** — Each post has a single Markdown `Content` field. The home page renders it inline up to ~2000 characters; longer posts are truncated at a word boundary with a `Read more →` link. Long/Short categorisation is derived from content length, not admin-set.
+- **DisplayInFull override** — Admins can opt a long post out of truncation so its full Markdown renders inline on the home page
 - **PostgreSQL** — EF Core with `IDbContextFactory` for Blazor Server concurrency safety
 - **Docker** — Multi-stage Dockerfile and Docker Compose with PostgreSQL 17
 - **Mobile-responsive** — Responsive layout at 768px breakpoint across all UI components
 - **Admin auth scaffolding** — Microsoft Entra ID sign-in/sign-out, `/admin/*` gated by an email allow-list policy
 - **Admin post list + delete** — `/admin/posts` lists drafts and published posts with inline delete confirmation
-- **Admin post create** — `/admin/posts/new` form for title, type, summary, Markdown content, tag picker, and draft/publish toggle
+- **Admin post create** — `/admin/posts/new` form for title, Markdown content, tag picker, DisplayInFull override, and draft/publish toggle
 - **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
 
 ### Planned
@@ -90,11 +91,11 @@ Clean Architecture with three layers:
 
 ## Tests
 
-140 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
+165 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
-- **Core.Tests** — 42 unit tests for domain services
-- **Infrastructure.Tests** — 44 integration tests for DbContext, repositories, and UnitOfWork
-- **Web.Tests** — 54 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, `NewPost`, and `AccessDenied` pages, the `LoginDisplay` component, and the shared `BlazorErrorUI` banner
+- **Core.Tests** — 60 unit tests for domain services, the `Excerpt` truncation helper, and the computed `Post.PostType`
+- **Infrastructure.Tests** — 46 integration tests for DbContext (including the `DisplayInFull` round-trip), repositories, and UnitOfWork
+- **Web.Tests** — 59 tests covering blog components (`PostCard` Markdown rendering and truncation behaviour), the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, `NewPost`, and `AccessDenied` pages, the `LoginDisplay` component, and the shared `BlazorErrorUI` banner
 
 ## License
 

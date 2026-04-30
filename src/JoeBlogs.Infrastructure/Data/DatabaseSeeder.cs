@@ -46,7 +46,6 @@ public static class DatabaseSeeder
         // Day 1 — today
         var post1 = new Post
         {
-            PostType = PostType.Long,
             Title = "Getting Started with Blazor",
             Slug = "getting-started-with-blazor",
             Content = "Blazor is a framework for building interactive web UIs using C# instead of JavaScript. " +
@@ -64,7 +63,6 @@ public static class DatabaseSeeder
                       "For most projects, *Interactive Server* is the simpler starting point — no download delay, full access to server resources, " +
                       "and the programming model is identical.\n\n" +
                       "Pick whichever suits your deployment story. You can always switch later.",
-            Summary = "An introduction to Blazor Server and building your first interactive component with C# and .NET.",
             IsPublished = true,
             PublishedAt = day1,
             CreatedAt = day1,
@@ -73,38 +71,46 @@ public static class DatabaseSeeder
 
         var post2 = new Post
         {
-            PostType = PostType.Short,
             Title = "TIL: Partial unique indexes",
             Slug = "til-partial-unique-indexes",
             Content = "TIL: in Postgres, a partial unique index lets you enforce \"one active row per user\" without a full join table. Wish I had known this two refactors ago.",
-            Summary = "TIL: in Postgres, a partial unique index lets you enforce \"one active row per user\" without a full join table.",
             IsPublished = true,
             PublishedAt = day1.AddHours(-2),
             CreatedAt = day1.AddHours(-2),
             UpdatedAt = day1.AddHours(-2)
         };
 
-        // Day 2 — two days ago
+        // Day 2 — two days ago.
+        // post3 is intentionally over 2000 characters AND has DisplayInFull = true,
+        // so it demonstrates the override: the home page renders the full Markdown body inline,
+        // with no "Read more" link.
         var post3 = new Post
         {
-            PostType = PostType.Long,
             Title = "Entity Framework Core Best Practices",
             Slug = "entity-framework-core-best-practices",
             Content = "Entity Framework Core is the go-to ORM for .NET developers. " +
                       "Here are some best practices to keep your data access layer clean and performant.\n\n" +
                       "## Use AsNoTracking for Read-Only Queries\n\n" +
                       "When you don't need to update entities, use `AsNoTracking()` to improve performance. " +
-                      "This skips the change tracker, reducing memory usage and speeding up queries.\n\n" +
+                      "This skips the change tracker, reducing memory usage and speeding up queries. " +
+                      "It is one of the cheapest wins available in any non-trivial EF Core codebase, and the failure mode " +
+                      "(tracked entities mutated by accident) is exactly the kind of subtle bug that survives code review.\n\n" +
                       "## Keep DbContext Lifetimes Short\n\n" +
                       "Register your `DbContext` as scoped (the default) and avoid holding onto it across multiple requests. " +
-                      "Long-lived contexts accumulate tracked entities and can lead to subtle bugs.\n\n" +
+                      "Long-lived contexts accumulate tracked entities and can lead to subtle bugs. In Blazor Server in particular, " +
+                      "where a circuit can outlive a single page interaction by hours, prefer `IDbContextFactory<T>` and create " +
+                      "a short-lived context per operation. The cost is negligible; the concurrency safety it buys is significant.\n\n" +
                       "## Use Migrations for Schema Changes\n\n" +
                       "Always use EF Core migrations rather than modifying the database by hand. " +
-                      "This keeps your schema version-controlled and reproducible across environments.\n\n" +
+                      "This keeps your schema version-controlled and reproducible across environments. " +
+                      "If you find yourself reaching for psql to make a quick change, that change still belongs in a migration — " +
+                      "the time you save now is borrowed from a future deployment that will fail mysteriously.\n\n" +
                       "## Configure Entities with Fluent API\n\n" +
                       "Prefer `OnModelCreating` with the Fluent API over data annotations for complex configurations. " +
-                      "It keeps your domain models clean and separates persistence concerns.",
-            Summary = "Tips and best practices for using EF Core effectively in your .NET projects.",
+                      "It keeps your domain models clean and separates persistence concerns. Annotations are fine for simple " +
+                      "validation, but the moment you need conditional indexes, custom value converters, or owned-type wiring, " +
+                      "the Fluent API wins on every dimension that matters.",
+            DisplayInFull = true,
             IsPublished = true,
             PublishedAt = day2,
             CreatedAt = day2,
@@ -113,21 +119,20 @@ public static class DatabaseSeeder
 
         var post4 = new Post
         {
-            PostType = PostType.Short,
             Title = "Simplicity wins again",
             Slug = "simplicity-wins-again",
             Content = "Replaced our entire cron stack with a 40-line shell script and a single systemd timer. Two weeks later: zero pages. The simplest thing that could possibly work, etc.",
-            Summary = "Replaced our entire cron stack with a 40-line shell script and a single systemd timer.",
             IsPublished = true,
             PublishedAt = day2.AddHours(-3),
             CreatedAt = day2.AddHours(-3),
             UpdatedAt = day2.AddHours(-3)
         };
 
-        // Day 3 — five days ago
+        // Day 3 — five days ago.
+        // post5 is intentionally over 2000 characters with DisplayInFull = false,
+        // so the home page truncates it at ~2000 chars + " …" and shows a "Read more →" link.
         var post5 = new Post
         {
-            PostType = PostType.Long,
             Title = "On the Quiet Pleasure of Writing for Nobody",
             Slug = "on-the-quiet-pleasure-of-writing-for-nobody",
             Content = "I started this blog with no intention of telling anyone about it. " +
@@ -153,8 +158,13 @@ public static class DatabaseSeeder
                       "Don't put a comments form on it. Don't put a subscribe box on it. " +
                       "Just write the thing, push it, and wait until you have written ten more before you decide " +
                       "whether anyone else needs to know.\n\n" +
+                      "## The Pleasures Compound\n\n" +
+                      "There is something quietly liberating about the fact that nobody is watching. " +
+                      "You can publish a half-formed thought on Tuesday and replace it with a better one on Friday. " +
+                      "You can write a thousand words about a niche EF Core configuration quirk that maybe four engineers " +
+                      "in the world will ever care about. You can change your mind in public, slowly, " +
+                      "and nobody is grading you on consistency.\n\n" +
                       "I will let you know how the next five months go.",
-            Summary = "A few notes on what changes when the metrics disappear and you write purely for yourself.",
             IsPublished = true,
             PublishedAt = day3,
             CreatedAt = day3,
@@ -163,11 +173,9 @@ public static class DatabaseSeeder
 
         var post6 = new Post
         {
-            PostType = PostType.Short,
             Title = "The rubber duck rule",
             Slug = "the-rubber-duck-rule",
             Content = "New rule: if I cannot explain a bug to the rubber duck in two sentences, I have not understood the bug. Today I learned this for the eleventh time.",
-            Summary = "New rule: if I cannot explain a bug to the rubber duck in two sentences, I have not understood the bug.",
             IsPublished = true,
             PublishedAt = day3.AddHours(-4),
             CreatedAt = day3.AddHours(-4),
@@ -177,7 +185,6 @@ public static class DatabaseSeeder
         // Day 4 — eight days ago
         var post7 = new Post
         {
-            PostType = PostType.Long,
             Title = "Notes from a Weekend with SQLite's JSON1",
             Slug = "notes-from-a-weekend-with-sqlite-json1",
             Content = "I built the JoeBlogs schema (Post, Tag, PostTag) over a Sunday morning. " +
@@ -193,7 +200,6 @@ public static class DatabaseSeeder
                       "For a personal blog, none of this matters — SQLite will handle orders of magnitude more traffic " +
                       "than I will ever see. But the *habit* of thinking about data access patterns matters, " +
                       "because it transfers to bigger systems.",
-            Summary = "Building a blog schema with SQLite and discovering where JSON columns fit into relational thinking.",
             IsPublished = true,
             PublishedAt = day4,
             CreatedAt = day4,
@@ -202,11 +208,9 @@ public static class DatabaseSeeder
 
         var post8 = new Post
         {
-            PostType = PostType.Short,
             Title = "Walking and thinking",
             Slug = "walking-and-thinking",
             Content = "Long walk along the canal, no headphones. By mile three the prose I'd been stuck on for two days unstuck itself. There is no productivity hack as reliable as boredom.",
-            Summary = "There is no productivity hack as reliable as boredom.",
             IsPublished = true,
             PublishedAt = day4.AddHours(-2),
             CreatedAt = day4.AddHours(-2),
@@ -216,11 +220,9 @@ public static class DatabaseSeeder
         // Draft post — not published
         var post9 = new Post
         {
-            PostType = PostType.Long,
             Title = "Draft: Upcoming Features in .NET 10",
             Slug = "upcoming-features-in-dotnet-10",
             Content = "This is a draft post about exciting new features coming in .NET 10.",
-            Summary = "A preview of what's coming in .NET 10.",
             IsPublished = false,
             CreatedAt = now,
             UpdatedAt = now
