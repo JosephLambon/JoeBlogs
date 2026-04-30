@@ -1,0 +1,10 @@
+.jb-admin-main {
+    padding: 40px var(--pad-page);
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .jb-admin-main {
+        padding: 24px var(--pad-page);
+    }
+}

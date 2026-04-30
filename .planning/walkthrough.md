@@ -1,6 +1,6 @@
 # JoeBlogs — Phase 0–4a Walkthrough
 
-A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), the DbContext factory migration for Blazor Server concurrency safety, and admin auth scaffolding (Phase 4a).
+A linear, step-by-step walkthrough of every change made during project scaffolding (Phase 0), core domain implementation (Phase 1), infrastructure / data layer implementation (Phase 2), public blog UI (Phase 3), the DbContext factory migration for Blazor Server concurrency safety, admin auth scaffolding (Phase 4a), and the admin post list with delete (Phase 4b).
 
 ---
 
@@ -740,8 +740,9 @@ JoeBlogs/
 │       │   │   ├── Tags.razor           /tags — Full-page tag cloud
 │       │   │   ├── NotFound.razor       /not-found — Custom 404 page
 │       │   │   ├── Error.razor          /Error — Application error page
-│       │   │   └── Admin/               Admin-only pages (Phase 4a)
-│       │   │       ├── Dashboard.razor      /admin/dashboard — landing page (AdminOnly policy)
+│       │   │   └── Admin/               Admin-only pages (Phase 4a + 4b)
+│       │   │       ├── Dashboard.razor      /admin/dashboard — landing page with admin nav (AdminOnly policy)
+│       │   │       ├── Posts.razor          /admin/posts — list of drafts + published with inline delete (Phase 4b)
 │       │   │       └── AccessDenied.razor   /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           HTML document shell
 │       │   ├── Routes.razor        Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
@@ -759,8 +760,9 @@ JoeBlogs/
 │   └── JoeBlogs.Web.Tests/
 │       ├── Authorization/   EmailAllowListHandlerTests.cs (8 tests)
 │       └── Components/      PostCardTests.cs (7), TagCloudTests.cs (5), TagPillTests.cs (2),
-│                            Layout/LoginDisplayTests.cs (2),
-│                            Pages/Admin/DashboardTests.cs (3), Pages/Admin/AccessDeniedTests.cs (2)
+│                            Layout/LoginDisplayTests.cs (2), Layout/BlazorErrorUITests.cs (5),
+│                            Pages/Admin/DashboardTests.cs (5), Pages/Admin/AccessDeniedTests.cs (2),
+│                            Pages/Admin/PostsTests.cs (9)
 ├── .github/
 │   └── agents/               update-docs.agent.md
 └── .planning/
@@ -769,7 +771,7 @@ JoeBlogs/
 ```
 
 **Build**: ✅ Succeeds with 0 errors (NU1510 informational warnings only)
-**Tests**: ✅ 115 passed (42 Core + 44 Infrastructure + 29 Web), 0 failed
+**Tests**: ✅ 131 passed (42 Core + 44 Infrastructure + 45 Web), 0 failed
 
 ---
 
@@ -1088,9 +1090,78 @@ docker compose build  # Dockerfile builds clean with new packages
 
 ---
 
-## What's deferred (Phases 4b–4e)
+## Phase 4b: Admin post list + delete
 
-- **4b** — `/admin/posts` list page + delete confirmation
+Phase 4b is the first editorial slice on top of the auth boundary established in 4a. It introduces a single page — `/admin/posts` — that lists every post (drafts and published) and lets the owner delete any of them with an inline confirmation step. There is no new domain code: `PostService` already exposed `GetAllPostsAsync` and `DeletePostAsync` from Phase 1.
+
+### Why a separate page (not the dashboard)
+
+Keeping the listing on its own route lets the dashboard stay a thin landing page and lets each subsequent slice (4c create, 4d edit, 4e tags) live alongside `/admin/posts` rather than pile features into one component.
+
+### The page — `Components/Pages/Admin/Posts.razor`
+
+- `@page "/admin/posts"` and `@attribute [Authorize(Policy = "AdminOnly")]` — the same policy used by the dashboard
+- `@rendermode InteractiveServer` so button clicks run server-side without a page reload
+- `@inject PostService` — list and delete go through the existing service
+- Toolbar mirrors the dashboard: a "← dashboard" back link on the left, `<LoginDisplay />` on the right
+- A semantic `<table>` with columns: Title · Type · Status · Published · Actions
+- Status is rendered as a small pill — `Published` (filled) or `Draft` (outline) — using the shared `--pill-bg` / `--rule` tokens
+- Empty state ("No posts yet.") replaces the table when there are no rows
+- Loading state ("Loading…") covers the brief moment before `OnInitializedAsync` resolves
+
+### Delete confirmation
+
+Each row has a `Delete` button. Clicking it sets `_pendingDeleteId = post.Id` and re-renders that row with a "Delete this post?" prompt plus `Confirm` and `Cancel` buttons. Confirming calls `PostService.DeletePostAsync(id)` and reloads the list; cancelling clears the pending id. Only one row can be in the confirmation state at a time — clicking `Delete` on a different row simply moves the prompt.
+
+The confirmation lives inline in the table row rather than in a modal — it keeps the UI server-rendered without JS interop and matches the minimalist visual style of the rest of the site.
+
+### Dashboard nav
+
+`Dashboard.razor` gains a small `<nav>` with one link (`Manage posts` → `/admin/posts`). This is the only entry point for the new page; subsequent phases will add `New post` and `Manage tags` alongside it.
+
+### Admin layout split
+
+The admin pages outgrew `MainLayout`'s two-column grid (the post table was bleeding into the sidebar), so a dedicated `AdminLayout.razor` was added under `Components/Layout/`. It keeps `SiteHeader` and `SiteFooter` but drops `Sidebar` entirely and gives `<main>` the full content width. Both `Dashboard.razor` and `Posts.razor` opt in via `@layout AdminLayout`.
+
+### BlazorErrorUI extraction (bug fix)
+
+Splitting layouts surfaced a bug: the "An unhandled error has occurred." banner was permanently visible on `/admin/*`. The cause was Blazor scoped CSS — `MainLayout.razor.css` carried a `#blazor-error-ui { display: none; ... }` rule whose `b-XXX` scope id only matched MainLayout-rendered elements, so the duplicated div in `AdminLayout` had no styling at all.
+
+Rather than copy the rule, the div was extracted into a shared `BlazorErrorUI.razor` component (with its own scoped CSS) and the hidden default was promoted into the markup via the HTML `hidden` attribute — this makes the hidden state intrinsic to the component and testable in bUnit. Blazor's framework JS still reveals the banner on a circuit error by setting `style.display = 'block'`, which overrides the UA `[hidden]` rule.
+
+`BlazorErrorUITests.cs` (5 tests) covers: the div is rendered, `hidden` is present by default, `data-nosnippet` is present, the reload link points at `.`, and the dismiss control is rendered.
+
+### Tests — `tests/JoeBlogs.Web.Tests/Components/Pages/Admin/PostsTests.cs`
+
+Nine bUnit tests, all using a real `PostService` constructed with mocked `IPostRepository` / `ITagRepository` / `IUnitOfWork` — no production interface had to be added. The auth context is set to `admin@example.com` in the test class constructor so the page renders fully.
+
+| Test | What it asserts |
+|------|------------------|
+| `Posts_renders_heading` | `<h1>` text is "Posts" |
+| `Posts_renders_empty_state_when_no_posts` | "No posts yet" appears when the repo returns an empty list |
+| `Posts_renders_each_post_title` | Both a draft and a published post show up in the markup |
+| `Posts_renders_published_and_draft_status` | Both pill labels are rendered |
+| `Posts_renders_a_delete_button_per_post` | Two `button.jb-admin-delete` elements for two posts |
+| `Clicking_delete_shows_confirmation_for_that_row` | Confirm/Cancel buttons appear after clicking Delete |
+| `Cancelling_delete_hides_the_confirmation` | Confirm button is gone after Cancel |
+| `Confirming_delete_calls_the_service_and_removes_the_row` | `DeleteAsync` + `SaveChangesAsync` invoked once; row gone; empty state shown |
+| `Posts_links_back_to_admin_dashboard` | A link with `href="/admin/dashboard"` is present |
+
+`DashboardTests` gains one additional test (`Dashboard_renders_link_to_manage_posts_when_authorized`) to lock in the new dashboard nav entry.
+
+### Verification
+
+```
+dotnet test           # 126 passed (42 Core + 44 Infrastructure + 40 Web)
+```
+
+**Build**: ✅ Succeeds with 0 errors
+**Tests**: ✅ 126 passed, 0 failed
+
+---
+
+## What's deferred (Phases 4c–4e)
+
 - **4c** — `/admin/posts/new` with Markdown editor
 - **4d** — `/admin/posts/edit/{id}` (reuses 4c's editor component)
 - **4e** — `/admin/tags` create + delete
