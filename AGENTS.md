@@ -80,6 +80,7 @@ JoeBlogs/
 │       │   │   └── Admin/               # Admin-only pages (behind AdminOnly policy)
 │       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page with admin nav (AdminOnly)
 │       │   │       ├── Posts.razor          # /admin/posts — list of drafts + published with inline delete (AdminOnly)
+│       │   │       ├── NewPost.razor        # /admin/posts/new — create form: title/type/summary/content + tag picker + draft/publish toggle (AdminOnly)
 │       │   │       └── AccessDenied.razor   # /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           # HTML document shell
 │       │   ├── Routes.razor        # Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
@@ -93,9 +94,9 @@ JoeBlogs/
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 45 tests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 54 tests
 │       ├── Authorization/      # EmailAllowListHandlerTests
-│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,AccessDenied}Tests
+│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,NewPost,AccessDenied}Tests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough

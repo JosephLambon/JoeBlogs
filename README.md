@@ -14,11 +14,12 @@ A personal blog application built with Blazor Web App (.NET 10), featuring a pub
 - **Mobile-responsive** — Responsive layout at 768px breakpoint across all UI components
 - **Admin auth scaffolding** — Microsoft Entra ID sign-in/sign-out, `/admin/*` gated by an email allow-list policy
 - **Admin post list + delete** — `/admin/posts` lists drafts and published posts with inline delete confirmation
+- **Admin post create** — `/admin/posts/new` form for title, type, summary, Markdown content, tag picker, and draft/publish toggle
 - **TDD** — Full test coverage using xUnit, Moq, FluentAssertions, and bUnit
 
 ### Planned
 
-- **Admin editorial UI** — Create and edit posts; manage tags (Phases 4c–4e)
+- **Admin editorial UI** — Edit existing posts; manage tags (Phases 4d–4e)
 
 ## Getting Started
 
@@ -89,11 +90,11 @@ Clean Architecture with three layers:
 
 ## Tests
 
-131 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
+140 tests across three test projects (xUnit + Moq + FluentAssertions + bUnit):
 
 - **Core.Tests** — 42 unit tests for domain services
 - **Infrastructure.Tests** — 44 integration tests for DbContext, repositories, and UnitOfWork
-- **Web.Tests** — 45 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, and `AccessDenied` pages, the `LoginDisplay` component, and the shared `BlazorErrorUI` banner
+- **Web.Tests** — 54 tests covering blog components, the `EmailAllowListHandler` authorization handler, the admin `Dashboard`, `Posts`, `NewPost`, and `AccessDenied` pages, the `LoginDisplay` component, and the shared `BlazorErrorUI` banner
 
 ## License
 
