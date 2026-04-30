@@ -4,6 +4,10 @@
 @using JoeBlogs.Web.Components.Blog
 
 <article class="jb-post jb-post-@Post.PostType.ToString().ToLower()">
+    @if (Post.PublishedAt.HasValue)
+    {
+        <time class="jb-time" datetime="@Post.PublishedAt.Value.ToString("o")">@Post.PublishedAt.Value.ToString("HH:mm")</time>
+    }
     @if (Post.PostType == PostType.Long)
     {
         <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
