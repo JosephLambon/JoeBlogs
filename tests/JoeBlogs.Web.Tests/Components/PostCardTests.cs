@@ -21,13 +21,13 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
-    public void PostCard_LongPost_RendersExcerptAndReadMore()
+    public void PostCard_TruncatedPost_RendersExcerptAndReadMore()
     {
         var post = CreateLongPost();
 
         var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
 
-        cut.Find(".jb-excerpt").TextContent.Should().Contain("This is a summary");
+        cut.Find(".jb-excerpt").TextContent.Should().Contain("Truncated body text");
         cut.Find(".jb-readmore").GetAttribute("href").Should().Be("/blog/test-post");
     }
 
@@ -43,15 +43,31 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
-    public void PostCard_ShortPost_RendersBodyOnly()
+    public void PostCard_ShortPost_RendersBody_AndTitle_ButNoReadMore()
     {
         var post = CreateShortPost();
 
         var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
 
         cut.Find(".jb-body").TextContent.Should().Contain("A quick note");
-        cut.FindAll(".jb-title").Should().BeEmpty();
+        var titleLink = cut.Find(".jb-title a");
+        titleLink.GetAttribute("href").Should().Be("/blog/quick-note");
+        titleLink.TextContent.Should().Be("A Quick Note Title");
         cut.FindAll(".jb-readmore").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PostCard_TitleIsAlwaysRendered_RegardlessOfTruncation()
+    {
+        var truncated = CreateLongPost();
+        var fullLong = CreateLongPost();
+        fullLong.IsTruncated = false;
+        fullLong.DisplayInFull = true;
+        var shortPost = CreateShortPost();
+
+        Render<PostCard>(p => p.Add(c => c.Post, truncated)).FindAll(".jb-title").Should().NotBeEmpty();
+        Render<PostCard>(p => p.Add(c => c.Post, fullLong)).FindAll(".jb-title").Should().NotBeEmpty();
+        Render<PostCard>(p => p.Add(c => c.Post, shortPost)).FindAll(".jb-title").Should().NotBeEmpty();
     }
 
     [Fact]
@@ -62,6 +78,33 @@ public class PostCardTests : BunitContext
         var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
 
         cut.FindAll(".jb-readtime").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PostCard_LongPost_WithDisplayInFull_RendersFullContent_WithoutReadMore()
+    {
+        var post = CreateLongPost();
+        post.DisplayInFull = true;
+        post.IsTruncated = false;
+        post.DisplayContent = "Full body that is quite long but rendered inline.";
+
+        var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
+
+        cut.Find(".jb-body").TextContent.Should().Contain("Full body that is quite long");
+        cut.FindAll(".jb-readmore").Should().BeEmpty();
+        cut.FindAll(".jb-excerpt").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PostCard_RendersDisplayContentAsMarkdown()
+    {
+        var post = CreateShortPost();
+        post.DisplayContent = "**bold** and *italic*";
+
+        var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
+
+        cut.Find(".jb-body").InnerHtml.Should().Contain("<strong>bold</strong>");
+        cut.Find(".jb-body").InnerHtml.Should().Contain("<em>italic</em>");
     }
 
     [Fact]
@@ -98,7 +141,9 @@ public class PostCardTests : BunitContext
         PostType = PostType.Long,
         Title = "Test Post Title",
         Slug = "test-post",
-        Summary = "This is a summary of the post.",
+        DisplayContent = "Truncated body text of the post …",
+        IsTruncated = true,
+        DisplayInFull = false,
         IsPublished = true,
         PublishedAt = new DateTime(2025, 6, 15),
         ReadTimeMinutes = 3,
@@ -109,9 +154,11 @@ public class PostCardTests : BunitContext
     {
         Id = 2,
         PostType = PostType.Short,
-        Title = "",
+        Title = "A Quick Note Title",
         Slug = "quick-note",
-        Summary = "A quick note about something.",
+        DisplayContent = "A quick note about something.",
+        IsTruncated = false,
+        DisplayInFull = false,
         IsPublished = true,
         PublishedAt = new DateTime(2025, 6, 15),
         ReadTimeMinutes = 0,

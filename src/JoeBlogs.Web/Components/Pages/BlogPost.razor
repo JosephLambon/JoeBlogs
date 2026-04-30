@@ -3,7 +3,7 @@
 @using JoeBlogs.Core.DTOs
 @using JoeBlogs.Core.Services
 @using JoeBlogs.Web.Components.Blog
-@using Markdig
+@using JoeBlogs.Web.Markdown
 @inject PostService PostService
 @inject NavigationManager Navigation
 
@@ -65,10 +65,6 @@
     private PostSummaryDto? _nextPost;
     private string _renderedHtml = string.Empty;
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .Build();
-
     protected override async Task OnParametersSetAsync()
     {
         _post = await PostService.GetPostBySlugAsync(Slug);
@@ -78,7 +74,7 @@
             return;
         }
 
-        _renderedHtml = Markdown.ToHtml(_post.Content, Pipeline);
+        _renderedHtml = MarkdownRenderer.Render(_post.Content);
 
         var allPosts = await PostService.GetPublishedPostsAsync();
         var ordered = allPosts.OrderByDescending(p => p.PublishedAt).ToList();

@@ -168,8 +168,6 @@ public class PostsTests : BunitContext
             Title = title,
             Slug = title.ToLowerInvariant().Replace(' ', '-'),
             Content = "content",
-            Summary = "summary",
-            PostType = PostType.Long,
             IsPublished = isPublished,
             PublishedAt = isPublished ? now : null,
             CreatedAt = now,

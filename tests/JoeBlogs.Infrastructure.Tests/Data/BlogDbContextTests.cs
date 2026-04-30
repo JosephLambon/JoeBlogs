@@ -56,7 +56,6 @@ public class BlogDbContextTests : IDisposable
             Title = null!,
             Slug = "test",
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -75,7 +74,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test",
             Slug = null!,
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -94,7 +92,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test 1",
             Slug = "test",
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -104,7 +101,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test 2",
             Slug = "test",
             Content = "other content",
-            Summary = "other summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -172,7 +168,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test",
             Slug = "test",
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -204,7 +199,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test",
             Slug = "test",
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -234,7 +228,6 @@ public class BlogDbContextTests : IDisposable
             Title = "Test",
             Slug = "test",
             Content = "content",
-            Summary = "summary",
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -250,6 +243,49 @@ public class BlogDbContextTests : IDisposable
 
         var postTags = await _context.PostTags.ToListAsync();
         postTags.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Post_DisplayInFull_Should_RoundTrip()
+    {
+        var post = new Post
+        {
+            Title = "Override",
+            Slug = "override",
+            Content = "content",
+            DisplayInFull = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Posts.Add(post);
+        await _context.SaveChangesAsync();
+
+        _context.ChangeTracker.Clear();
+
+        var fetched = await _context.Posts.FirstAsync(p => p.Slug == "override");
+        fetched.DisplayInFull.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Post_DisplayInFull_Should_DefaultToFalse()
+    {
+        var post = new Post
+        {
+            Title = "Default",
+            Slug = "default",
+            Content = "content",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Posts.Add(post);
+        await _context.SaveChangesAsync();
+
+        _context.ChangeTracker.Clear();
+
+        var fetched = await _context.Posts.FirstAsync(p => p.Slug == "default");
+        fetched.DisplayInFull.Should().BeFalse();
     }
 
     [Fact]

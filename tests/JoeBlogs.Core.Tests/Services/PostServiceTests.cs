@@ -63,6 +63,74 @@ public class PostServiceTests
         result.First().Tags.Should().ContainSingle(t => t.Name == "C#" && t.Slug == "c");
     }
 
+    [Fact]
+    public async Task GetPublishedPostsAsync_PostType_IsLong_WhenContentExceeds2000Chars()
+    {
+        var post = CreatePost(1, "Long Post", isPublished: true);
+        post.Content = new string('a', 2500);
+        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+
+        var result = await _sut.GetPublishedPostsAsync();
+
+        result.First().PostType.Should().Be(PostType.Long);
+    }
+
+    [Fact]
+    public async Task GetPublishedPostsAsync_PostType_IsShort_WhenContentAtOrUnder2000Chars()
+    {
+        var post = CreatePost(1, "Short Post", isPublished: true);
+        post.Content = new string('a', 2000);
+        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+
+        var result = await _sut.GetPublishedPostsAsync();
+
+        result.First().PostType.Should().Be(PostType.Short);
+    }
+
+    [Fact]
+    public async Task GetPublishedPostsAsync_DisplayContent_IsTruncated_ForLongContent()
+    {
+        var post = CreatePost(1, "Long Post", isPublished: true);
+        post.Content = new string('a', 2500);
+        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+
+        var result = await _sut.GetPublishedPostsAsync();
+
+        var summary = result.First();
+        summary.IsTruncated.Should().BeTrue();
+        summary.DisplayContent.Should().EndWith(" …");
+    }
+
+    [Fact]
+    public async Task GetPublishedPostsAsync_DisplayContent_IsFull_WhenDisplayInFullIsTrue()
+    {
+        var post = CreatePost(1, "Long Post", isPublished: true);
+        post.Content = new string('a', 5000);
+        post.DisplayInFull = true;
+        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+
+        var result = await _sut.GetPublishedPostsAsync();
+
+        var summary = result.First();
+        summary.IsTruncated.Should().BeFalse();
+        summary.DisplayContent.Should().Be(post.Content);
+        summary.DisplayInFull.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetPublishedPostsAsync_DisplayContent_IsFull_ForShortContent()
+    {
+        var post = CreatePost(1, "Short Post", isPublished: true);
+        post.Content = "A short body.";
+        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+
+        var result = await _sut.GetPublishedPostsAsync();
+
+        var summary = result.First();
+        summary.IsTruncated.Should().BeFalse();
+        summary.DisplayContent.Should().Be("A short body.");
+    }
+
     #endregion
 
     #region GetPublishedPostsByTagAsync
@@ -103,6 +171,18 @@ public class PostServiceTests
         var result = await _sut.GetPostBySlugAsync("nonexistent");
 
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetPostBySlugAsync_DtoIncludesDisplayInFull()
+    {
+        var post = CreatePost(1, "My Post");
+        post.DisplayInFull = true;
+        _postRepoMock.Setup(r => r.GetBySlugAsync("my-post")).ReturnsAsync(post);
+
+        var result = await _sut.GetPostBySlugAsync("my-post");
+
+        result!.DisplayInFull.Should().BeTrue();
     }
 
     #endregion
@@ -161,7 +241,6 @@ public class PostServiceTests
         {
             Title = "My First Blog Post!",
             Content = "# Hello World",
-            Summary = "A test post",
             IsPublished = false,
             TagIds = new List<int>()
         };
@@ -188,7 +267,6 @@ public class PostServiceTests
         {
             Title = "Published Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = true,
             TagIds = new List<int>()
         };
@@ -207,6 +285,31 @@ public class PostServiceTests
     }
 
     [Fact]
+    public async Task CreatePostAsync_PersistsDisplayInFull()
+    {
+        var dto = new CreatePostDto
+        {
+            Title = "Override",
+            Content = "Content",
+            DisplayInFull = true,
+            IsPublished = false,
+            TagIds = new List<int>()
+        };
+
+        Post? captured = null;
+        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
+            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
+        _postRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(() => captured);
+        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+
+        var result = await _sut.CreatePostAsync(dto);
+
+        captured!.DisplayInFull.Should().BeTrue();
+        result.DisplayInFull.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task CreatePostAsync_AssociatesTags()
     {
         var tag = new Tag { Id = 1, Name = "C#", Slug = "c" };
@@ -214,7 +317,6 @@ public class PostServiceTests
         {
             Title = "Tagged Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = false,
             TagIds = new List<int> { 1 }
         };
@@ -243,7 +345,6 @@ public class PostServiceTests
         {
             Title = "Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = false,
             TagIds = new List<int> { 999 }
         };
@@ -268,7 +369,6 @@ public class PostServiceTests
         {
             Title = "Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = false,
             TagIds = new List<int>()
         };
@@ -298,7 +398,6 @@ public class PostServiceTests
             Id = 1,
             Title = "New Title",
             Content = "Updated content",
-            Summary = "Updated summary",
             IsPublished = false,
             TagIds = new List<int>()
         };
@@ -316,7 +415,7 @@ public class PostServiceTests
     [Fact]
     public async Task UpdatePostAsync_ReturnsNull_WhenNotFound()
     {
-        var dto = new UpdatePostDto { Id = 999, Title = "Title", Content = "Content", Summary = "Summary" };
+        var dto = new UpdatePostDto { Id = 999, Title = "Title", Content = "Content" };
         _postRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Post?)null);
 
         var result = await _sut.UpdatePostAsync(dto);
@@ -333,7 +432,6 @@ public class PostServiceTests
             Id = 1,
             Title = "Draft Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = true,
             TagIds = new List<int>()
         };
@@ -347,6 +445,30 @@ public class PostServiceTests
     }
 
     [Fact]
+    public async Task UpdatePostAsync_PersistsDisplayInFull()
+    {
+        var existingPost = CreatePost(1, "Post");
+        existingPost.DisplayInFull = false;
+        var dto = new UpdatePostDto
+        {
+            Id = 1,
+            Title = "Post",
+            Content = "Content",
+            DisplayInFull = true,
+            IsPublished = false,
+            TagIds = new List<int>()
+        };
+
+        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
+        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+
+        var result = await _sut.UpdatePostAsync(dto);
+
+        existingPost.DisplayInFull.Should().BeTrue();
+        result!.DisplayInFull.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task UpdatePostAsync_UpdatesTags()
     {
         var tag = new Tag { Id = 2, Name = "Blazor", Slug = "blazor" };
@@ -356,7 +478,6 @@ public class PostServiceTests
             Id = 1,
             Title = "Post",
             Content = "Content",
-            Summary = "Summary",
             IsPublished = false,
             TagIds = new List<int> { 2 }
         };
@@ -433,7 +554,6 @@ public class PostServiceTests
             Title = title,
             Slug = Slug.GenerateSlug(title),
             Content = $"Content for {title}",
-            Summary = $"Summary for {title}",
             IsPublished = isPublished,
             PublishedAt = isPublished ? DateTime.UtcNow : null,
             CreatedAt = DateTime.UtcNow,
