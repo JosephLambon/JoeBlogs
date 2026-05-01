@@ -116,7 +116,8 @@
 
 .jb-admin-delete,
 .jb-admin-delete-confirm,
-.jb-admin-delete-cancel {
+.jb-admin-delete-cancel,
+.jb-admin-edit {
     font-family: var(--font-meta);
     font-size: 13px;
     background: transparent;
@@ -125,10 +126,17 @@
     padding: 4px 10px;
     cursor: pointer;
     border-radius: 3px;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.jb-admin-edit {
+    margin-right: 6px;
 }
 
 .jb-admin-delete:hover,
-.jb-admin-delete-cancel:hover {
+.jb-admin-delete-cancel:hover,
+.jb-admin-edit:hover {
     background: var(--paper-2);
 }
 
