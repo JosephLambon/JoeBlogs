@@ -39,6 +39,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    margin-top: var(--gap-post);
     font-family: var(--font-meta);
     font-size: 14px;
 }
@@ -67,6 +68,100 @@
 .jb-admin-input:focus {
     outline: 2px solid var(--accent, #c98a55);
     outline-offset: -1px;
+}
+
+.jb-admin-content-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.jb-admin-mode-toggle {
+    display: inline-flex;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.jb-admin-mode-toggle button {
+    font-family: var(--font-meta);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 4px 12px;
+    background: var(--paper);
+    color: var(--ink-soft);
+    border: none;
+    cursor: pointer;
+}
+
+.jb-admin-mode-toggle button + button {
+    border-left: 1px solid var(--rule);
+}
+
+.jb-admin-mode-toggle button:hover:not(.jb-admin-mode-active) {
+    background: var(--paper-2);
+}
+
+.jb-admin-mode-toggle .jb-admin-mode-active {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.jb-admin-preview {
+    min-height: 240px;
+    padding: 16px 18px;
+    background: var(--paper-2, #f4f1ea);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--ink);
+}
+
+.jb-admin-preview ::deep p {
+    margin: 0 0 0.7em;
+}
+
+.jb-admin-preview ::deep p:last-child {
+    margin-bottom: 0;
+}
+
+.jb-admin-preview ::deep h2,
+.jb-admin-preview ::deep h3 {
+    font-family: var(--font-body);
+    font-weight: 600;
+    margin: 0.8em 0 0.3em;
+    letter-spacing: -0.005em;
+}
+
+.jb-admin-preview ::deep code {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.92em;
+    background: var(--paper);
+    padding: 0 4px;
+    border-radius: 2px;
+}
+
+.jb-admin-preview ::deep pre {
+    background: var(--paper);
+    padding: 12px 14px;
+    border-radius: 3px;
+    overflow-x: auto;
+}
+
+.jb-admin-preview ::deep ul,
+.jb-admin-preview ::deep ol {
+    margin: 0 0 0.7em 1.4em;
+    padding: 0;
+}
+
+.jb-admin-preview-empty {
+    margin: 0;
+    color: var(--ink-soft);
+    font-style: italic;
 }
 
 .jb-admin-content {

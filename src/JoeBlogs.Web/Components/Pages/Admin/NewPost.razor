@@ -5,6 +5,7 @@
 @using JoeBlogs.Core.DTOs
 @using JoeBlogs.Core.Models
 @using JoeBlogs.Core.Services
+@using JoeBlogs.Web.Markdown
 @using Microsoft.AspNetCore.Components.Forms
 
 @inject PostService PostService
@@ -36,9 +37,39 @@ else
         </div>
 
         <div class="jb-admin-field">
-            <label for="post-content">Content (Markdown)</label>
-            <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
-                           rows="18" @bind-Value="_model.Content" />
+            <div class="jb-admin-content-header">
+                <label for="post-content">Content (Markdown)</label>
+                <div class="jb-admin-mode-toggle" role="tablist">
+                    <button type="button"
+                            class="jb-admin-mode-write @(_previewMode ? "" : "jb-admin-mode-active")"
+                            @onclick="() => _previewMode = false">
+                        Write
+                    </button>
+                    <button type="button"
+                            class="jb-admin-mode-preview @(_previewMode ? "jb-admin-mode-active" : "")"
+                            @onclick="() => _previewMode = true">
+                        Preview
+                    </button>
+                </div>
+            </div>
+            @if (_previewMode)
+            {
+                <div class="jb-admin-input jb-admin-preview">
+                    @if (string.IsNullOrWhiteSpace(_model.Content))
+                    {
+                        <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
+                    }
+                    else
+                    {
+                        @((MarkupString)MarkdownRenderer.Render(_model.Content))
+                    }
+                </div>
+            }
+            else
+            {
+                <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
+                               rows="18" @bind-Value="_model.Content" />
+            }
             <ValidationMessage For="@(() => _model.Content)" class="jb-admin-validation" />
         </div>
 
@@ -101,6 +132,7 @@ else
     private CreatePostDto _model = new();
     private IReadOnlyList<TagDto>? _tags;
     private bool _isSubmitting;
+    private bool _previewMode;
     private string? _errorMessage;
 
     protected override async Task OnInitializedAsync()

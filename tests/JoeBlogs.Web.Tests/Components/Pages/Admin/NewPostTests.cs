@@ -80,6 +80,77 @@ public class NewPostTests : BunitContext
     }
 
     [Fact]
+    public void NewPost_renders_write_preview_toggle_with_write_active_by_default()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+
+        var writeButton = cut.Find("button.jb-admin-mode-write");
+        var previewButton = cut.Find("button.jb-admin-mode-preview");
+
+        writeButton.ClassList.Should().Contain("jb-admin-mode-active");
+        previewButton.ClassList.Should().NotContain("jb-admin-mode-active");
+        cut.FindAll("#post-content").Should().NotBeEmpty();
+        cut.FindAll(".jb-admin-preview").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Clicking_preview_button_hides_textarea_and_renders_markdown()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-content").Change("**bold** and *italic*");
+        cut.Find("button.jb-admin-mode-preview").Click();
+
+        cut.FindAll("#post-content").Should().BeEmpty();
+        var preview = cut.Find(".jb-admin-preview");
+        preview.InnerHtml.Should().Contain("<strong>bold</strong>");
+        preview.InnerHtml.Should().Contain("<em>italic</em>");
+        cut.Find("button.jb-admin-mode-preview").ClassList.Should().Contain("jb-admin-mode-active");
+        cut.Find("button.jb-admin-mode-write").ClassList.Should().NotContain("jb-admin-mode-active");
+    }
+
+    [Fact]
+    public void Clicking_write_button_returns_to_textarea_with_content_preserved()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-content").Change("Hello world");
+        cut.Find("button.jb-admin-mode-preview").Click();
+        cut.Find("button.jb-admin-mode-write").Click();
+
+        var textarea = cut.Find("#post-content");
+        textarea.GetAttribute("value").Should().Be("Hello world");
+        cut.FindAll(".jb-admin-preview").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Preview_with_empty_content_shows_placeholder()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+        cut.Find("button.jb-admin-mode-preview").Click();
+
+        cut.Find(".jb-admin-preview").TextContent.Should().Contain("Nothing to preview");
+    }
+
+    [Fact]
+    public void Preview_and_Write_buttons_do_not_submit_the_form()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-content").Change("Some body");
+        cut.Find("button.jb-admin-mode-preview").Click();
+
+        _postRepoMock.Verify(r => r.AddAsync(It.IsAny<Post>()), Times.Never);
+    }
+
+    [Fact]
     public void NewPost_renders_a_checkbox_per_tag()
     {
         SetupTags(
