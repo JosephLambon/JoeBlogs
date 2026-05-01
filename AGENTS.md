@@ -59,6 +59,9 @@ JoeBlogs/
 │       ├── Markdown/              # Shared Markdig pipeline used by PostCard + BlogPost
 │       │   └── MarkdownRenderer.cs    # static MarkdownRenderer.Render(source) → HTML string
 │       ├── Components/
+│       │   ├── Admin/                # Reusable admin components
+│       │   │   ├── PostEditor.razor      # Shared post-editor form (title, Markdown content + write/preview, tag picker, DisplayInFull, IsPublished); used by NewPost + EditPost
+│       │   │   └── PostEditorModel.cs    # View model bound to PostEditor (Title, Content, DisplayInFull, IsPublished, TagIds)
 │       │   ├── Blog/               # Reusable blog components
 │       │   │   ├── PostCard.razor       # Post card; renders Markdown for DisplayContent (truncated or full); read more, read time, tags
 │       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
@@ -81,8 +84,9 @@ JoeBlogs/
 │       │   │   ├── Error.razor          # /Error — Application error page
 │       │   │   └── Admin/               # Admin-only pages (behind AdminOnly policy)
 │       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page with admin nav (AdminOnly)
-│       │   │       ├── Posts.razor          # /admin/posts — list of drafts + published with inline delete (AdminOnly)
-│       │   │       ├── NewPost.razor        # /admin/posts/new — create form: title/Markdown content + tag picker + display-in-full toggle + draft/publish toggle (AdminOnly)
+│       │   │       ├── Posts.razor          # /admin/posts — list of drafts + published with inline edit + delete (AdminOnly)
+│       │   │       ├── NewPost.razor        # /admin/posts/new — wraps PostEditor for the create flow (AdminOnly)
+│       │   │       ├── EditPost.razor       # /admin/posts/edit/{id} — wraps PostEditor for the update flow (AdminOnly)
 │       │   │       └── AccessDenied.razor   # /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           # HTML document shell
 │       │   ├── Routes.razor        # Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
@@ -96,9 +100,9 @@ JoeBlogs/
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 59 tests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 77 tests
 │       ├── Authorization/      # EmailAllowListHandlerTests
-│       └── Components/         # PostCardTests (truncation/markdown rendering), TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,NewPost,AccessDenied}Tests
+│       └── Components/         # PostCardTests (truncation/markdown rendering), TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,NewPost,EditPost,AccessDenied}Tests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough

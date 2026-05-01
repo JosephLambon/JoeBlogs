@@ -148,6 +148,23 @@ public class PostsTests : BunitContext
     }
 
     [Fact]
+    public void Posts_renders_an_edit_link_per_post_pointing_to_the_edit_page()
+    {
+        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
+        {
+            CreatePost(1, "First", isPublished: true),
+            CreatePost(2, "Second", isPublished: false)
+        });
+
+        var cut = Render<Posts>();
+
+        var editLinks = cut.FindAll("a.jb-admin-edit").ToList();
+        editLinks.Should().HaveCount(2);
+        editLinks[0].GetAttribute("href").Should().Be("/admin/posts/edit/1");
+        editLinks[1].GetAttribute("href").Should().Be("/admin/posts/edit/2");
+    }
+
+    [Fact]
     public void Posts_links_back_to_admin_dashboard()
     {
         _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>());

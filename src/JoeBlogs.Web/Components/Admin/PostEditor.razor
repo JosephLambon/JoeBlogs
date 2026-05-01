@@ -1,0 +1,147 @@
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Web.Markdown
+@using Microsoft.AspNetCore.Components.Forms
+
+@if (Tags is null)
+{
+    <p class="jb-admin-loading">Loading…</p>
+}
+else
+{
+    <EditForm Model="Model" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
+        <DataAnnotationsValidator />
+
+        <div class="jb-admin-field">
+            <label for="post-title">Title</label>
+            <InputText id="post-title" class="jb-admin-input" @bind-Value="Model.Title" />
+            <ValidationMessage For="@(() => Model.Title)" class="jb-admin-validation" />
+        </div>
+
+        <div class="jb-admin-field">
+            <div class="jb-admin-content-header">
+                <label for="post-content">Content (Markdown)</label>
+                <div class="jb-admin-mode-toggle" role="tablist">
+                    <button type="button"
+                            class="jb-admin-mode-write @(_previewMode ? "" : "jb-admin-mode-active")"
+                            @onclick="() => _previewMode = false">
+                        Write
+                    </button>
+                    <button type="button"
+                            class="jb-admin-mode-preview @(_previewMode ? "jb-admin-mode-active" : "")"
+                            @onclick="() => _previewMode = true">
+                        Preview
+                    </button>
+                </div>
+            </div>
+            @if (_previewMode)
+            {
+                <div class="jb-admin-input jb-admin-preview">
+                    @if (string.IsNullOrWhiteSpace(Model.Content))
+                    {
+                        <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
+                    }
+                    else
+                    {
+                        @((MarkupString)MarkdownRenderer.Render(Model.Content))
+                    }
+                </div>
+            }
+            else
+            {
+                <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
+                               rows="18" @bind-Value="Model.Content" />
+            }
+            <ValidationMessage For="@(() => Model.Content)" class="jb-admin-validation" />
+        </div>
+
+        <fieldset class="jb-admin-tags">
+            <legend>Tags</legend>
+            @if (Tags.Count == 0)
+            {
+                <p class="jb-admin-empty">No tags available.</p>
+            }
+            else
+            {
+                <ul class="jb-admin-tag-list">
+                    @foreach (var tag in Tags)
+                    {
+                        var tagId = tag.Id;
+                        <li>
+                            <label>
+                                <input type="checkbox"
+                                       checked="@Model.TagIds.Contains(tagId)"
+                                       @onchange="e => ToggleTag(tagId, (bool)e.Value!)" />
+                                @tag.Name
+                            </label>
+                        </li>
+                    }
+                </ul>
+            }
+        </fieldset>
+
+        <div class="jb-admin-field jb-admin-toggle">
+            <label>
+                <InputCheckbox @bind-Value="Model.DisplayInFull" />
+                Display in full on the home page
+            </label>
+            <p class="jb-admin-hint">By default, posts longer than 2000 characters are truncated on the home page with a "Read more" link. Tick this to render the full content inline instead.</p>
+        </div>
+
+        <div class="jb-admin-field jb-admin-toggle">
+            <label>
+                <InputCheckbox @bind-Value="Model.IsPublished" />
+                Publish immediately
+            </label>
+            <p class="jb-admin-hint">Leave unchecked to save as a draft.</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <p class="jb-admin-error" role="alert">@ErrorMessage</p>
+        }
+
+        <div class="jb-admin-actions-row">
+            <button type="submit" class="jb-admin-submit" disabled="@IsSubmitting">
+                @(IsSubmitting ? SubmittingLabel : SubmitLabel)
+            </button>
+            <a class="jb-admin-cancel" href="@CancelHref">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter, EditorRequired] public PostEditorModel Model { get; set; } = default!;
+    [Parameter] public IReadOnlyList<TagDto>? Tags { get; set; }
+    [Parameter] public string FormName { get; set; } = "post-editor";
+    [Parameter] public string SubmitLabel { get; set; } = "Save post";
+    [Parameter] public string SubmittingLabel { get; set; } = "Saving…";
+    [Parameter] public string CancelHref { get; set; } = "/admin/posts";
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public bool IsSubmitting { get; set; }
+    [Parameter] public EventCallback OnValidSubmit { get; set; }
+
+    private bool _previewMode;
+
+    private void ToggleTag(int tagId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            if (!Model.TagIds.Contains(tagId))
+            {
+                Model.TagIds.Add(tagId);
+            }
+        }
+        else
+        {
+            Model.TagIds.Remove(tagId);
+        }
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        if (OnValidSubmit.HasDelegate)
+        {
+            await OnValidSubmit.InvokeAsync();
+        }
+    }
+}
