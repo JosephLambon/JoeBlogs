@@ -1,5 +1,5 @@
 .jb-sidebar {
-    position: sticky;
+    position: relative;
     top: 0;
     align-self: start;
     font-family: var(--font-meta);
