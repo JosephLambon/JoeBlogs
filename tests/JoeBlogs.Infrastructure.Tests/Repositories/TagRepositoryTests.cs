@@ -146,7 +146,7 @@ public class TagRepositoryTests : IDisposable
         var tag = CreateTag("CSharp", "csharp");
         var post = new Post
         {
-            Title = "Test", Slug = "test", Content = "c", Summary = "s",
+            Title = "Test", Slug = "test", Content = "c",
             IsPublished = true, PublishedAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
         };
