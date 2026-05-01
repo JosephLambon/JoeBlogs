@@ -21,7 +21,7 @@
 
 ## Project Overview
 
-JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog with Markdown-rendered posts, tag filtering, and long/short-form post types. Admin backend with Microsoft Entra ID authentication is planned.
+JoeBlogs is a personal blog application built with Blazor Web App (Interactive Server) on .NET 10. It features a public-facing blog with Markdown-rendered posts and tag filtering. Each post has a single `Content` (Markdown) field; the home page renders the body inline up to ~2000 characters and shows a "Read more →" link for anything longer (overridable per post via `DisplayInFull`). Posts are categorised as Long/Short by content length, derived rather than admin-set. Admin backend with Microsoft Entra ID authentication is planned.
 
 ## Architecture
 
@@ -37,10 +37,10 @@ JoeBlogs is a personal blog application built with Blazor Web App (Interactive S
 JoeBlogs/
 ├── src/
 │   ├── JoeBlogs.Core/          # Domain layer (no dependencies)
-│   │   ├── Models/             # Post, Tag, PostType, PostTag
+│   │   ├── Models/             # Post (Content + DisplayInFull, computed PostType), Tag, PostType, PostTag
 │   │   ├── Interfaces/         # IPostRepository, ITagRepository, IUnitOfWork
 │   │   ├── DTOs/               # PostDto, TagDto, CreatePostDto, etc.
-│   │   └── Services/           # PostService, TagService
+│   │   └── Services/           # PostService, TagService, Excerpt (truncation helper)
 │   │       └── Helpers/        # Slug (shared slug generation)
 │   ├── JoeBlogs.Infrastructure/ # Data layer (depends on Core)
 │   │   ├── Data/
@@ -56,9 +56,11 @@ JoeBlogs/
 │       │   ├── AdminOptions.cs        # Bound from "Admin" config section (allow-list)
 │       │   ├── EmailAllowListRequirement.cs  # IAuthorizationRequirement marker
 │       │   └── EmailAllowListHandler.cs      # Checks signed-in email against allow-list
+│       ├── Markdown/              # Shared Markdig pipeline used by PostCard + BlogPost
+│       │   └── MarkdownRenderer.cs    # static MarkdownRenderer.Render(source) → HTML string
 │       ├── Components/
 │       │   ├── Blog/               # Reusable blog components
-│       │   │   ├── PostCard.razor       # Post card with excerpt, read time, tags
+│       │   │   ├── PostCard.razor       # Post card; renders Markdown for DisplayContent (truncated or full); read more, read time, tags
 │       │   │   ├── TagCloud.razor       # Tag cloud with frequency-based sizing
 │       │   │   └── TagPill.razor        # Clickable tag pill link
 │       │   ├── Layout/             # Layout components
@@ -80,6 +82,7 @@ JoeBlogs/
 │       │   │   └── Admin/               # Admin-only pages (behind AdminOnly policy)
 │       │   │       ├── Dashboard.razor      # /admin/dashboard — landing page with admin nav (AdminOnly)
 │       │   │       ├── Posts.razor          # /admin/posts — list of drafts + published with inline delete (AdminOnly)
+│       │   │       ├── NewPost.razor        # /admin/posts/new — create form: title/Markdown content + tag picker + display-in-full toggle + draft/publish toggle (AdminOnly)
 │       │   │       └── AccessDenied.razor   # /admin/access-denied — anonymous; cookie auth's AccessDeniedPath
 │       │   ├── App.razor           # HTML document shell
 │       │   ├── Routes.razor        # Blazor routing (AuthorizeRouteView with NotAuthorized fallback)
@@ -87,15 +90,15 @@ JoeBlogs/
 │       ├── wwwroot/               # Static assets (app.css design system)
 │       └── Program.cs             # DI registration, auth wiring, auto-migration, seeding
 ├── tests/
-│   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 42 tests
+│   ├── JoeBlogs.Core.Tests/    # Unit tests (xUnit + Moq + FluentAssertions) — 60 tests
 │   │   └── Services/           # PostServiceTests, TagServiceTests
-│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 44 tests
+│   ├── JoeBlogs.Infrastructure.Tests/ # Integration tests (xUnit + FluentAssertions + SQLite) — 46 tests
 │   │   ├── SqliteDbContextFactory.cs  # IDbContextFactory<BlogDbContext> test helper
 │   │   ├── Data/               # BlogDbContextTests, UnitOfWorkTests
 │   │   └── Repositories/       # PostRepositoryTests, TagRepositoryTests
-│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 45 tests
+│   └── JoeBlogs.Web.Tests/     # bUnit component tests — 59 tests
 │       ├── Authorization/      # EmailAllowListHandlerTests
-│       └── Components/         # PostCardTests, TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,AccessDenied}Tests
+│       └── Components/         # PostCardTests (truncation/markdown rendering), TagCloudTests, TagPillTests, Layout/{LoginDisplay,BlazorErrorUI}Tests, Pages/Admin/{Dashboard,Posts,NewPost,AccessDenied}Tests
 ├── .github/
 │   └── agents/                 # Custom Copilot agents
 ├── .planning/                  # Implementation plan and walkthrough
@@ -162,6 +165,7 @@ JoeBlogs/
 - **Naming**: PascalCase for public members, camelCase for private fields with underscore prefix (`_postRepository`).
 - **Async**: All repository and service methods are async (return `Task<T>`).
 - **Slugs**: URL-friendly slugs are generated via the `Slug` helper class in `Services/Helpers/Slug.cs` (lowercase, hyphens, no special chars).
+- **Post content + truncation**: Posts have a single `Content` (Markdown) field — no separate `Summary`. The home page renders Markdown for each post inline; if `Content.Length > 2000` and `DisplayInFull == false`, the body is truncated at the last whitespace ≤ 2000 chars, suffixed with `" …"`, and a `Read more →` link is shown. Truncation lives in `JoeBlogs.Core.Services.Excerpt.Generate(content, displayInFull, maxChars=2000)`. `Post.PostType` is a computed property on the entity (`Long` if `Content.Length > 2000`, otherwise `Short`) — not stored, not admin-controlled. Admin can opt out of truncation per post via the `DisplayInFull` boolean. Markdig is invoked via `JoeBlogs.Web.Markdown.MarkdownRenderer` (single shared pipeline) from both `PostCard` and `BlogPost`.
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs.
 - **Nullable reference types**: Enabled project-wide.
 - **Entity Framework**: Repositories and UnitOfWork accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods also use `.AsNoTracking()`.

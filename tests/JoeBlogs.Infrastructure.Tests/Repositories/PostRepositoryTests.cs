@@ -28,7 +28,6 @@ public class PostRepositoryTests : IDisposable
             Title = title,
             Slug = slug,
             Content = $"Content for {title}",
-            Summary = $"Summary for {title}",
             IsPublished = isPublished,
             PublishedAt = publishedAt,
             CreatedAt = DateTime.UtcNow,

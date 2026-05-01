@@ -2,23 +2,24 @@
 @using JoeBlogs.Core.DTOs
 @using JoeBlogs.Core.Models
 @using JoeBlogs.Web.Components.Blog
+@using JoeBlogs.Web.Markdown
 
 <article class="jb-post jb-post-@Post.PostType.ToString().ToLower()">
     @if (Post.PublishedAt.HasValue)
     {
         <time class="jb-time" datetime="@Post.PublishedAt.Value.ToString("o")">@Post.PublishedAt.Value.ToString("HH:mm")</time>
     }
-    @if (Post.PostType == PostType.Long)
+    <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
+    @if (Post.IsTruncated)
     {
-        <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
-        <p class="jb-excerpt">
-            @Post.Summary
-            <a href="/blog/@Post.Slug" class="jb-readmore">Read more &rarr;</a>
-        </p>
+        <div class="jb-excerpt">
+            @((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))
+            <p class="jb-readmore-row"><a href="/blog/@Post.Slug" class="jb-readmore">Read more &rarr;</a></p>
+        </div>
     }
     else
     {
-        <div class="jb-body">@Post.Summary</div>
+        <div class="jb-body">@((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))</div>
     }
 
     <div class="jb-meta">
