@@ -33,8 +33,8 @@ else
                 FormName="@($"edit-post-{Id}")"
                 SubmitLabel="Update post"
                 SubmittingLabel="Updating…"
-                IsSubmitting="_isSubmitting"
-                ErrorMessage="_errorMessage"
+                IsSubmitting="@_isSubmitting"
+                ErrorMessage="@_errorMessage"
                 OnValidSubmit="HandleValidSubmitAsync" />
 }
 
