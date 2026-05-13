@@ -11,15 +11,13 @@ public class PostServiceTests
 {
     private readonly Mock<IPostRepository> _postRepoMock;
     private readonly Mock<ITagRepository> _tagRepoMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly PostService _sut;
 
     public PostServiceTests()
     {
         _postRepoMock = new Mock<IPostRepository>();
         _tagRepoMock = new Mock<ITagRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
-        _sut = new PostService(_postRepoMock.Object, _tagRepoMock.Object, _unitOfWorkMock.Object);
+        _sut = new PostService(_postRepoMock.Object, _tagRepoMock.Object);
     }
 
     #region GetPublishedPostsAsync
@@ -250,7 +248,6 @@ public class PostServiceTests
             .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
         _postRepoMock.Setup(r => r.GetByIdAsync(1))
             .ReturnsAsync(() => captured);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
 
@@ -276,7 +273,6 @@ public class PostServiceTests
             .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
         _postRepoMock.Setup(r => r.GetByIdAsync(1))
             .ReturnsAsync(() => captured);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
 
@@ -301,7 +297,6 @@ public class PostServiceTests
             .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
         _postRepoMock.Setup(r => r.GetByIdAsync(1))
             .ReturnsAsync(() => captured);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
 
@@ -331,7 +326,6 @@ public class PostServiceTests
                 p.PostTags.Add(new PostTag { PostId = 1, TagId = 1, Tag = tag });
                 return p;
             });
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
 
@@ -355,7 +349,6 @@ public class PostServiceTests
             .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
         _postRepoMock.Setup(r => r.GetByIdAsync(1))
             .ReturnsAsync(() => captured);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreatePostAsync(dto);
 
@@ -363,7 +356,7 @@ public class PostServiceTests
     }
 
     [Fact]
-    public async Task CreatePostAsync_CallsSaveChanges()
+    public async Task CreatePostAsync_CallsRepositoryAdd()
     {
         var dto = new CreatePostDto
         {
@@ -378,11 +371,10 @@ public class PostServiceTests
             .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
         _postRepoMock.Setup(r => r.GetByIdAsync(1))
             .ReturnsAsync(() => captured);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         await _sut.CreatePostAsync(dto);
 
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+        _postRepoMock.Verify(r => r.AddAsync(It.IsAny<Post>()), Times.Once);
     }
 
     #endregion
@@ -403,7 +395,6 @@ public class PostServiceTests
         };
 
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.UpdatePostAsync(dto);
 
@@ -437,7 +428,6 @@ public class PostServiceTests
         };
 
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.UpdatePostAsync(dto);
 
@@ -460,7 +450,6 @@ public class PostServiceTests
         };
 
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.UpdatePostAsync(dto);
 
@@ -492,7 +481,6 @@ public class PostServiceTests
                 return p;
             });
         _tagRepoMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(tag);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.UpdatePostAsync(dto);
 
@@ -508,7 +496,6 @@ public class PostServiceTests
     {
         var post = CreatePost(1, "To Delete");
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(post);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.DeletePostAsync(1);
 

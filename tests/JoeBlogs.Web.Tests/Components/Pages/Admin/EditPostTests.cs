@@ -14,22 +14,18 @@ public class EditPostTests : BunitContext
 {
     private readonly Mock<IPostRepository> _postRepoMock;
     private readonly Mock<ITagRepository> _tagRepoMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
 
     public EditPostTests()
     {
         _postRepoMock = new Mock<IPostRepository>();
         _tagRepoMock = new Mock<ITagRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
 
         Services.AddScoped(_ => new PostService(
             _postRepoMock.Object,
-            _tagRepoMock.Object,
-            _unitOfWorkMock.Object));
+            _tagRepoMock.Object));
 
         Services.AddScoped(_ => new TagService(
-            _tagRepoMock.Object,
-            _unitOfWorkMock.Object));
+            _tagRepoMock.Object));
 
         var authContext = this.AddAuthorization();
         authContext.SetAuthorized("admin@example.com");
@@ -172,7 +168,6 @@ public class EditPostTests : BunitContext
         SetupPost(existing);
         SetupTags();
         _postRepoMock.Setup(r => r.UpdateAsync(It.IsAny<Post>())).Returns(Task.CompletedTask);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<EditPost>(p => p.Add(x => x.Id, 7));
         cut.Find("#post-title").Change("New title");
@@ -181,7 +176,6 @@ public class EditPostTests : BunitContext
 
         _postRepoMock.Verify(r => r.UpdateAsync(It.Is<Post>(p =>
             p.Id == 7 && p.Title == "New title" && p.Content == "New body")), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
 
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.Uri.Should().EndWith("/admin/posts");
@@ -220,7 +214,6 @@ public class EditPostTests : BunitContext
         SetupTags(tagA);
         _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tagA);
         _postRepoMock.Setup(r => r.UpdateAsync(It.IsAny<Post>())).Returns(Task.CompletedTask);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<EditPost>(p => p.Add(x => x.Id, 3));
         cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(false);

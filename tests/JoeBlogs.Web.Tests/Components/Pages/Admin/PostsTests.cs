@@ -13,18 +13,15 @@ public class PostsTests : BunitContext
 {
     private readonly Mock<IPostRepository> _postRepoMock;
     private readonly Mock<ITagRepository> _tagRepoMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
 
     public PostsTests()
     {
         _postRepoMock = new Mock<IPostRepository>();
         _tagRepoMock = new Mock<ITagRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
 
         Services.AddScoped(_ => new PostService(
             _postRepoMock.Object,
-            _tagRepoMock.Object,
-            _unitOfWorkMock.Object));
+            _tagRepoMock.Object));
 
         var authContext = this.AddAuthorization();
         authContext.SetAuthorized("admin@example.com");
@@ -135,14 +132,12 @@ public class PostsTests : BunitContext
             .ReturnsAsync(new List<Post>());
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(post);
         _postRepoMock.Setup(r => r.DeleteAsync(post)).Returns(Task.CompletedTask);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<Posts>();
         cut.Find("button.jb-admin-delete").Click();
         cut.Find("button.jb-admin-delete-confirm").Click();
 
         _postRepoMock.Verify(r => r.DeleteAsync(post), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
         cut.Markup.Should().NotContain("Doomed");
         cut.Markup.Should().Contain("No posts yet");
     }

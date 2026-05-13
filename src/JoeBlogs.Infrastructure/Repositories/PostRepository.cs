@@ -77,24 +77,34 @@ public class PostRepository : IPostRepository
         return post;
     }
 
-    public async Task UpdateAsync(Post post)
+    public async Task UpdateAsync(Post incoming)
     {
         using var context = _factory.CreateDbContext();
 
-        // Remove existing PostTags for this post
-        var existingPostTags = await context.PostTags
-            .Where(pt => pt.PostId == post.Id)
-            .ToListAsync();
-        context.PostTags.RemoveRange(existingPostTags);
+        var tracked = await context.Posts
+            .Include(p => p.PostTags)
+            .FirstOrDefaultAsync(p => p.Id == incoming.Id);
+        if (tracked is null) return;
 
-        // Attach post as modified
-        context.Posts.Attach(post);
-        context.Entry(post).State = EntityState.Modified;
+        tracked.Title = incoming.Title;
+        tracked.Slug = incoming.Slug;
+        tracked.Content = incoming.Content;
+        tracked.DisplayInFull = incoming.DisplayInFull;
+        tracked.IsPublished = incoming.IsPublished;
+        tracked.PublishedAt = incoming.PublishedAt;
+        tracked.UpdatedAt = incoming.UpdatedAt;
 
-        // Add new PostTags
-        foreach (var pt in post.PostTags)
+        var desired = incoming.PostTags.Select(pt => pt.TagId).ToHashSet();
+        var current = tracked.PostTags.Select(pt => pt.TagId).ToHashSet();
+
+        foreach (var pt in tracked.PostTags.Where(pt => !desired.Contains(pt.TagId)).ToList())
         {
-            context.Entry(pt).State = EntityState.Added;
+            tracked.PostTags.Remove(pt);
+        }
+
+        foreach (var tagId in desired.Except(current))
+        {
+            tracked.PostTags.Add(new PostTag { PostId = tracked.Id, TagId = tagId });
         }
 
         await context.SaveChangesAsync();

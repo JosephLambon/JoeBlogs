@@ -14,22 +14,18 @@ public class NewPostTests : BunitContext
 {
     private readonly Mock<IPostRepository> _postRepoMock;
     private readonly Mock<ITagRepository> _tagRepoMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
 
     public NewPostTests()
     {
         _postRepoMock = new Mock<IPostRepository>();
         _tagRepoMock = new Mock<ITagRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
 
         Services.AddScoped(_ => new PostService(
             _postRepoMock.Object,
-            _tagRepoMock.Object,
-            _unitOfWorkMock.Object));
+            _tagRepoMock.Object));
 
         Services.AddScoped(_ => new TagService(
-            _tagRepoMock.Object,
-            _unitOfWorkMock.Object));
+            _tagRepoMock.Object));
 
         var authContext = this.AddAuthorization();
         authContext.SetAuthorized("admin@example.com");
@@ -213,7 +209,6 @@ public class NewPostTests : BunitContext
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(42)).ReturnsAsync(addedPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
@@ -222,7 +217,6 @@ public class NewPostTests : BunitContext
 
         _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
             p.Title == "Hello" && p.Content == "Body" && !p.IsPublished)), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
 
         var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         nav.Uri.Should().EndWith("/admin/posts");
@@ -245,7 +239,6 @@ public class NewPostTests : BunitContext
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Live");
@@ -275,7 +268,6 @@ public class NewPostTests : BunitContext
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Override");
@@ -306,7 +298,6 @@ public class NewPostTests : BunitContext
         };
         _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
         _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("T");

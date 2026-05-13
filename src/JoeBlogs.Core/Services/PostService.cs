@@ -8,13 +8,11 @@ public class PostService
 {
     private readonly IPostRepository _postRepository;
     private readonly ITagRepository _tagRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public PostService(IPostRepository postRepository, ITagRepository tagRepository, IUnitOfWork unitOfWork)
+    public PostService(IPostRepository postRepository, ITagRepository tagRepository)
     {
         _postRepository = postRepository;
         _tagRepository = tagRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<IReadOnlyList<PostSummaryDto>> GetPublishedPostsAsync()
@@ -62,22 +60,17 @@ public class PostService
             UpdatedAt = now
         };
 
-        if (dto.TagIds.Count > 0)
+        foreach (var tagId in dto.TagIds)
         {
-            foreach (var tagId in dto.TagIds)
+            var tag = await _tagRepository.GetByIdAsync(tagId);
+            if (tag is not null)
             {
-                var tag = await _tagRepository.GetByIdAsync(tagId);
-                if (tag is not null)
-                {
-                    post.PostTags.Add(new PostTag { TagId = tag.Id });
-                }
+                post.PostTags.Add(new PostTag { TagId = tag.Id });
             }
         }
 
         var created = await _postRepository.AddAsync(post);
-        await _unitOfWork.SaveChangesAsync();
 
-        // Re-fetch to get fully populated entity with Tag navigation properties
         var fetched = await _postRepository.GetByIdAsync(created.Id);
         return MapToDto(fetched!);
     }
@@ -111,9 +104,7 @@ public class PostService
         }
 
         await _postRepository.UpdateAsync(post);
-        await _unitOfWork.SaveChangesAsync();
 
-        // Re-fetch to get fully populated entity with Tag navigation properties
         var fetched = await _postRepository.GetByIdAsync(post.Id);
         return MapToDto(fetched!);
     }
@@ -124,7 +115,6 @@ public class PostService
         if (post is null) return false;
 
         await _postRepository.DeleteAsync(post);
-        await _unitOfWork.SaveChangesAsync();
         return true;
     }
 
