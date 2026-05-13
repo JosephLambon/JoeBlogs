@@ -7,12 +7,10 @@ namespace JoeBlogs.Core.Services;
 public class TagService
 {
     private readonly ITagRepository _tagRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
-    public TagService(ITagRepository tagRepository, IUnitOfWork unitOfWork)
+    public TagService(ITagRepository tagRepository)
     {
         _tagRepository = tagRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public async Task<IReadOnlyList<TagDto>> GetAllTagsAsync()
@@ -61,7 +59,6 @@ public class TagService
         };
 
         var created = await _tagRepository.AddAsync(tag);
-        await _unitOfWork.SaveChangesAsync();
         return MapToDto(created);
     }
 
@@ -71,7 +68,6 @@ public class TagService
         if (tag is null) return false;
 
         await _tagRepository.DeleteAsync(tag);
-        await _unitOfWork.SaveChangesAsync();
         return true;
     }
 

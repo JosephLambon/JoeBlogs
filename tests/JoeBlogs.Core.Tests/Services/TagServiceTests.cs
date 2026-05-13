@@ -10,14 +10,12 @@ namespace JoeBlogs.Core.Tests.Services;
 public class TagServiceTests
 {
     private readonly Mock<ITagRepository> _tagRepoMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly TagService _sut;
 
     public TagServiceTests()
     {
         _tagRepoMock = new Mock<ITagRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
-        _sut = new TagService(_tagRepoMock.Object, _unitOfWorkMock.Object);
+        _sut = new TagService(_tagRepoMock.Object);
     }
 
     #region GetAllTagsAsync
@@ -112,7 +110,6 @@ public class TagServiceTests
         _tagRepoMock.Setup(r => r.GetByNameAsync("Entity Framework")).ReturnsAsync((Tag?)null);
         _tagRepoMock.Setup(r => r.AddAsync(It.IsAny<Tag>()))
             .ReturnsAsync((Tag t) => { t.Id = 1; return t; });
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.CreateTagAsync(dto);
 
@@ -134,18 +131,17 @@ public class TagServiceTests
     }
 
     [Fact]
-    public async Task CreateTagAsync_CallsSaveChanges()
+    public async Task CreateTagAsync_CallsRepositoryAdd()
     {
         var dto = new CreateTagDto { Name = "NewTag" };
 
         _tagRepoMock.Setup(r => r.GetByNameAsync("NewTag")).ReturnsAsync((Tag?)null);
         _tagRepoMock.Setup(r => r.AddAsync(It.IsAny<Tag>()))
             .ReturnsAsync((Tag t) => { t.Id = 1; return t; });
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         await _sut.CreateTagAsync(dto);
 
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+        _tagRepoMock.Verify(r => r.AddAsync(It.IsAny<Tag>()), Times.Once);
     }
 
     #endregion
@@ -157,7 +153,6 @@ public class TagServiceTests
     {
         var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp" };
         _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tag);
-        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
 
         var result = await _sut.DeleteTagAsync(1);
 
