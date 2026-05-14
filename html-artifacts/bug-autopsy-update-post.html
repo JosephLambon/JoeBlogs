@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bug autopsy — duplicate key on UpdatePost</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght,ital@6..72,200..800,0;6..72,200..800,1&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --teal-900:#0a3f3d;--teal-700:#0f5c5c;--teal-500:#1a7a75;--teal-300:#4ea49d;--teal-100:#cfe2df;--teal-50:#e5efed;
+    --clay-700:#b95a3b;--clay-500:#d97757;--clay-300:#e6a589;--clay-100:#f5d9c9;
+    --gold:#c89b3c;--gold-soft:#f1e6c8;--moss:#6e8b56;
+    --red-700:#9d3b2a;--red-500:#c85543;--red-100:#f5d4cc;
+    --cream:#f4ede0;--paper:#faf5ea;--paper-edge:#ebe2cf;
+    --ink:#1c2826;--ink-soft:#3a4845;--muted:#7a857f;--rule:#d8cdb5;
+    --shadow:0 1px 0 #ebe2cf, 0 30px 60px -30px rgba(15,92,92,.18);
+    --code-bg:#0d2624;--code-ink:#e6dfd0;--code-keyword:#e6a589;--code-string:#c89b3c;
+    --code-attr:#4ea49d;--code-comment:#6b7d77;--code-tag:#86c4be;--code-line:#5f7570;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0}html{scroll-behavior:smooth}
+  body{
+    background:var(--cream);color:var(--ink);
+    font-family:"Newsreader",Georgia,serif;font-optical-sizing:auto;font-weight:380;
+    font-size:18px;line-height:1.65;-webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(circle at 8% 4%, rgba(200,85,67,.07), transparent 38%),
+      radial-gradient(circle at 92% 18%, rgba(15,92,92,.07), transparent 40%),
+      radial-gradient(circle at 50% 100%, rgba(200,155,60,.05), transparent 50%);
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.16 0 0 0 0 0.15 0 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity:.5;mix-blend-mode:multiply;
+  }
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 40px}
+  @media (max-width:720px){.wrap{padding:0 22px}}
+
+  .masthead{
+    padding:36px 0 18px;border-bottom:1px solid var(--rule);
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+  }
+  .mark{display:flex;align-items:center;gap:14px;color:var(--teal-700)}
+  .mark-text{font-family:"JetBrains Mono",monospace;font-weight:600;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal-700)}
+  .meta{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;text-align:right}
+  .meta strong{color:var(--ink);font-weight:500}
+
+  /* hero */
+  .hero{padding:56px 0 48px}
+  .hero .eyebrow{
+    font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.3em;
+    text-transform:uppercase;color:var(--red-500);margin-bottom:24px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .hero .eyebrow::before{content:"";width:48px;height:1px;background:var(--red-500);display:inline-block}
+  .hero h1{
+    font-family:"Fraunces",serif;font-weight:340;
+    font-variation-settings:"opsz" 144,"SOFT" 30,"WONK" 1;
+    font-size:clamp(44px,7.2vw,94px);line-height:.98;letter-spacing:-.025em;
+    margin:0 0 22px;color:var(--ink);
+  }
+  .hero h1 .italic{font-style:italic;font-weight:300;color:var(--teal-700);font-variation-settings:"opsz" 144,"SOFT" 60,"WONK" 1}
+  .hero h1 .red{color:var(--red-700);font-style:italic;font-weight:300;font-variation-settings:"opsz" 144,"SOFT" 80}
+  .lede{max-width:720px;font-size:21px;line-height:1.6;color:var(--ink-soft);margin:0 0 18px}
+  .lede em{color:var(--teal-700);font-style:italic}
+  .lede code{font-family:"JetBrains Mono",monospace;font-size:15.5px;background:var(--paper);padding:1px 7px;border:1px solid var(--paper-edge);color:var(--clay-700);border-radius:2px}
+
+  .verdict{
+    margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
+  }
+  @media(max-width:720px){.verdict{grid-template-columns:1fr}}
+  .v{
+    background:var(--paper);border:1px solid var(--paper-edge);
+    padding:18px 20px;box-shadow:var(--shadow);
+  }
+  .v .lbl{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;margin-bottom:8px}
+  .v p{margin:0;font-size:15.5px;color:var(--ink);line-height:1.5}
+  .v.cause .lbl{color:var(--red-700)}
+  .v.user .lbl{color:var(--clay-500)}
+  .v.fix .lbl{color:var(--teal-700)}
+
+  /* chapter */
+  section.chapter{padding:80px 0;border-top:1px solid var(--rule)}
+  .chap-head{display:grid;grid-template-columns:110px 1fr;gap:32px;align-items:start;margin-bottom:36px}
+  @media(max-width:720px){.chap-head{grid-template-columns:1fr;gap:10px}}
+  .chap-num{
+    font-family:"Fraunces",serif;font-style:italic;font-weight:300;
+    font-variation-settings:"opsz" 144,"SOFT" 100,"WONK" 1;
+    font-size:78px;line-height:.85;color:var(--clay-500);
+  }
+  .chap-titleblock h2{
+    font-family:"Fraunces",serif;font-weight:380;
+    font-variation-settings:"opsz" 144,"SOFT" 30;
+    font-size:clamp(32px,4.2vw,50px);line-height:1.04;letter-spacing:-.015em;
+    margin:0 0 8px;color:var(--ink);
+  }
+  .chap-titleblock h2 em{font-style:italic;color:var(--teal-700);font-weight:340}
+  .chap-titleblock h2 .red{font-style:italic;color:var(--red-700);font-weight:340}
+  .chap-tag{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--muted);
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .chap-tag::before{content:"";display:inline-block;width:8px;height:8px;background:var(--teal-500);border-radius:50%}
+  .chap-tag.bad::before{background:var(--red-500)}
+
+  .prose p{margin:0 0 18px;color:var(--ink-soft);font-size:18.5px;max-width:70ch}
+  .prose strong{color:var(--ink);font-weight:600}
+  .prose em{color:var(--teal-700);font-style:italic}
+  .prose code{font-family:"JetBrains Mono",monospace;font-size:14.5px;background:var(--paper);padding:1px 7px;border:1px solid var(--paper-edge);color:var(--clay-700);border-radius:2px}
+  .prose h3{font-family:"Fraunces",serif;font-weight:380;font-size:26px;margin:36px 0 14px;color:var(--ink);font-variation-settings:"opsz" 60;letter-spacing:-.01em}
+
+  /* code block */
+  .code{margin:22px 0;background:var(--code-bg);border-radius:4px;overflow:hidden;box-shadow:0 20px 50px -25px rgba(10,30,28,.5);border:1px solid #1a3a37}
+  .code-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid #1a3a37;background:linear-gradient(180deg,#0e2b29,#0a2422)}
+  .code-path{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.1em;color:#86c4be}
+  .code-path .dim{color:#5f7570}
+  .code-lang{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--clay-300);padding:2px 8px;border:1px solid #2a4a47;border-radius:2px}
+  pre.code-body{margin:0;padding:18px 0;font-family:"JetBrains Mono",monospace;font-size:13.2px;line-height:1.7;color:var(--code-ink);overflow-x:auto;counter-reset:line}
+  pre.code-body .ln{display:block;padding:0 20px 0 56px;position:relative;white-space:pre}
+  pre.code-body .ln::before{counter-increment:line;content:counter(line);position:absolute;left:0;width:42px;text-align:right;color:var(--code-line);font-size:11.5px;padding-right:8px;border-right:1px solid #1a3a37;user-select:none}
+  pre.code-body .hl{background:rgba(217,119,87,.12);box-shadow:inset 2px 0 0 var(--clay-500)}
+  pre.code-body .hl::before{color:var(--clay-300)}
+  pre.code-body .hlbad{background:rgba(200,85,67,.16);box-shadow:inset 2px 0 0 var(--red-500)}
+  pre.code-body .hlbad::before{color:#f5b0a3}
+  pre.code-body .hlgood{background:rgba(78,164,157,.12);box-shadow:inset 2px 0 0 var(--teal-300)}
+  pre.code-body .hlgood::before{color:#a8d6d0}
+  .t-k{color:var(--code-keyword)} .t-s{color:var(--code-string)} .t-a{color:var(--code-attr)}
+  .t-c{color:var(--code-comment);font-style:italic} .t-tag{color:var(--code-tag)} .t-id{color:#cfe2df} .t-n{color:#e6a589} .t-d{color:#86c4be}
+
+  /* error block */
+  .errblock{
+    margin:22px 0;background:#1e0d0a;border-radius:4px;overflow:hidden;
+    border:1px solid #3a1a13;box-shadow:0 20px 50px -25px rgba(80,20,10,.4);
+  }
+  .errblock-head{padding:10px 16px;border-bottom:1px solid #3a1a13;background:linear-gradient(180deg,#2a120c,#1e0d0a);font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;color:#f5b0a3;text-transform:uppercase}
+  pre.errbody{margin:0;padding:16px 20px;font-family:"JetBrains Mono",monospace;font-size:12.5px;line-height:1.65;color:#e8d4cf;overflow-x:auto;white-space:pre-wrap}
+  .errbody .em{color:#f5b0a3;font-weight:700}
+  .errbody .dim{color:#8a6660}
+
+  /* annotation */
+  .annot-row{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;align-items:start;margin:22px 0}
+  @media(max-width:900px){.annot-row{grid-template-columns:1fr}}
+  .annot{background:var(--paper);border:1px solid var(--paper-edge);padding:18px 22px;box-shadow:var(--shadow)}
+  .annot .lbl{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--clay-500);margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .annot .lbl::before{content:"❯";color:var(--clay-500);font-weight:700}
+  .annot p{margin:0;font-size:16px;color:var(--ink);line-height:1.55}
+  .annot p + p{margin-top:10px}
+  .annot.bad{border-left:3px solid var(--red-500)}
+  .annot.bad .lbl{color:var(--red-700)} .annot.bad .lbl::before{color:var(--red-700)}
+  .annot.good{border-left:3px solid var(--teal-500)}
+  .annot.good .lbl{color:var(--teal-700)} .annot.good .lbl::before{color:var(--teal-700)}
+
+  /* sticky */
+  .sticky{background:var(--gold-soft);border:1px solid #d8c896;padding:18px 22px;box-shadow:6px 6px 0 rgba(0,0,0,.04), var(--shadow);position:relative;transform:rotate(-.3deg)}
+  .sticky::before{content:"";position:absolute;top:-10px;left:24px;width:60px;height:14px;background:rgba(200,155,60,.45);transform:rotate(-3deg)}
+  .sticky .lbl{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:#7a5a18;margin-bottom:8px}
+  .sticky p{margin:0;font-size:16px;color:#3a2c0a;line-height:1.55}
+  .sticky code{background:rgba(0,0,0,.06);padding:1px 5px;border-radius:2px;font-family:"JetBrains Mono",monospace;font-size:13.5px}
+
+  /* diagram */
+  .diagram-frame{background:var(--paper);border:1px solid var(--paper-edge);padding:26px 22px 20px;box-shadow:var(--shadow);position:relative;margin:26px 0}
+  .diagram-frame::before{content:"FIG.";position:absolute;top:-9px;left:22px;background:var(--cream);padding:0 8px;font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.2em;color:var(--clay-500)}
+  .diagram-frame .fig-cap{margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule);font-family:"Newsreader",serif;font-style:italic;font-size:14.5px;color:var(--muted);line-height:1.5}
+  .diagram-frame svg{width:100%;height:auto;display:block;font-family:"JetBrains Mono",monospace}
+
+  /* steps */
+  .steps{display:grid;grid-template-columns:1fr;gap:14px;margin:22px 0}
+  .step{display:grid;grid-template-columns:54px 1fr;gap:18px;background:var(--paper);border:1px solid var(--paper-edge);padding:16px 20px;box-shadow:var(--shadow);align-items:flex-start}
+  .step .n{font-family:"Fraunces",serif;font-style:italic;font-weight:300;font-variation-settings:"opsz" 144,"SOFT" 100;font-size:38px;line-height:1;color:var(--clay-500)}
+  .step .b h4{margin:0 0 6px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal-700)}
+  .step .b p{margin:0;font-size:16px;color:var(--ink-soft);line-height:1.55}
+  .step .b code{font-family:"JetBrains Mono",monospace;font-size:13.5px;background:var(--cream);padding:1px 6px;border:1px solid var(--paper-edge);color:var(--clay-700);border-radius:2px}
+  .step.bad{border-left:3px solid var(--red-500)} .step.bad .n{color:var(--red-700)}
+
+  /* footer */
+  footer{border-top:1px solid var(--rule);padding:36px 0 56px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+
+  @media (prefers-reduced-motion: no-preference){.reveal{opacity:0;transform:translateY(14px);transition:opacity .9s ease, transform .9s ease}.reveal.in{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="mark">
+      <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="19" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M11 24 L20 11 L29 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="28" r="1.6" fill="currentColor"/>
+      </svg>
+      <div>
+        <div class="mark-text">Benefact · Field Notes</div>
+        <div style="font-family:'Fraunces',serif;font-style:italic;font-weight:340;font-size:16px;color:var(--ink);margin-top:-2px">Bug autopsy report</div>
+      </div>
+    </div>
+    <div class="meta">Volume <strong>I</strong> · Issue <strong>06</strong> · duplicate PK on UpdatePost</div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="eyebrow">A duplicate key, and how it got there</div>
+    <h1>
+      Update Post →<br>
+      <span class="red">23505</span><br>
+      <span class="italic">a quiet trick</span> of the change tracker.
+    </h1>
+    <p class="lede">
+      The error <code>duplicate key value violates unique constraint "PK_PostTags"</code> isn't actually about duplicated tags or a duplicated <code>SaveChanges</code>. It's about <em>EF Core silently losing the DELETEs</em> because of how <code>PostRepository.UpdateAsync</code> mixes a detached entity graph with an already-tracked Deleted set.
+    </p>
+
+    <div class="verdict">
+      <div class="v user">
+        <div class="lbl">your hypothesis</div>
+        <p><em>"SaveChanges is being called twice — the repo saves, then UoW saves again."</em></p>
+        <p style="margin-top:8px;color:var(--muted);font-size:14.5px">Half-right instinct. The double call exists, but the <em>second</em> save is a harmless no-op (different context, nothing tracked). It is <em>not</em> the bug.</p>
+      </div>
+      <div class="v cause">
+        <div class="lbl">actual cause</div>
+        <p>Inside <code>PostRepository.UpdateAsync</code>, <code>context.Posts.Attach(post)</code> traverses the detached graph and the change tracker quietly drops the pending <em>DELETE</em>s for the <code>PostTags</code>. Only the INSERTs reach the DB.</p>
+      </div>
+      <div class="v fix">
+        <div class="lbl">the fix</div>
+        <p>Stop doing "detached graph + Attach + RemoveRange". Load the post <em>tracked</em>, mutate its <code>PostTags</code> in place to match the new tag set, <code>SaveChanges</code> once. Delete the redundant UoW call.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 01 SYMPTOM ============ -->
+  <section class="chapter reveal">
+    <div class="chap-head">
+      <div class="chap-num">01</div>
+      <div class="chap-titleblock">
+        <div class="chap-tag bad">The symptom</div>
+        <h2>What the database is <em>actually</em> seeing</h2>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>Here's the SQL EF generated, lined up with the error. Read it carefully — there's something <em>missing</em>.</p>
+    </div>
+
+    <div class="errblock">
+      <div class="errblock-head">app-1 — postgres log</div>
+<pre class="errbody"><span class="dim">       </span>INSERT INTO "PostTags" ("PostId", "TagId")
+       VALUES (@p0, @p1);
+       INSERT INTO "PostTags" ("PostId", "TagId")
+       VALUES (@p2, @p3);
+       UPDATE "Posts" SET "Content" = @p4, ... "UpdatedAt" = @p11
+       WHERE "Id" = @p12;
+fail: Microsoft.EntityFrameworkCore.Update[10000]
+      An exception occurred in the database while saving changes for context
+      type 'JoeBlogs.Infrastructure.Data.BlogDbContext'.
+      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred...
+       ---&gt; Npgsql.PostgresException (0x80004005): <span class="em">23505: duplicate key
+       value violates unique constraint "PK_PostTags"</span></pre>
+    </div>
+
+    <div class="annot-row">
+      <div class="annot bad">
+        <div class="lbl">What's missing from this log</div>
+        <p>There is <strong>no <code>DELETE FROM "PostTags"</code></strong> before the INSERTs. The repository <em>asks</em> EF to delete the old PostTags. The SQL says EF never actually generated that DELETE.</p>
+        <p>So when SaveChanges runs, EF tries to insert <em>(PostId=X, TagId=1)</em> into a table that <em>already contains</em> that exact row from before the edit. Postgres rejects it. Boom — 23505.</p>
+      </div>
+      <div class="sticky">
+        <div class="lbl">PostgreSQL 23505</div>
+        <p>SQLSTATE <code>23505</code> = <strong>unique_violation</strong>. The composite primary key <code>(PostId, TagId)</code> on the <code>PostTags</code> join table already has a row with the values you're trying to insert.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 PATH ============ -->
+  <section class="chapter reveal">
+    <div class="chap-head">
+      <div class="chap-num">02</div>
+      <div class="chap-titleblock">
+        <div class="chap-tag">The call path</div>
+        <h2>What's running when you click <em>"Update post"</em></h2>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>Three layers are in play, each with their own <code>DbContext</code> spun up from the factory. Let's walk it.</p>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <div class="code-path">src/JoeBlogs.Core/Services/<span class="dim">PostService.cs · UpdatePostAsync</span></div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre class="code-body"><span class="ln"><span class="t-k">public async</span> Task&lt;PostDto?&gt; <span class="t-d">UpdatePostAsync</span>(UpdatePostDto dto)</span><span class="ln">{</span><span class="ln hl">    <span class="t-k">var</span> post = <span class="t-k">await</span> _postRepository.<span class="t-d">GetByIdAsync</span>(dto.Id);  <span class="t-c">// AsNoTracking — detached</span></span><span class="ln">    <span class="t-k">if</span> (post <span class="t-k">is null</span>) <span class="t-k">return null</span>;</span><span class="ln"></span><span class="ln">    <span class="t-c">// ... copy scalar properties onto the detached `post` ...</span></span><span class="ln"></span><span class="ln">    <span class="t-k">var</span> existingTagIds = post.PostTags.<span class="t-d">Select</span>(pt =&gt; pt.TagId).<span class="t-d">ToList</span>();</span><span class="ln"></span><span class="ln">    <span class="t-k">foreach</span> (<span class="t-k">var</span> tagId <span class="t-k">in</span> dto.TagIds)</span><span class="ln">    {</span><span class="ln">        <span class="t-k">if</span> (existingTagIds.<span class="t-d">Contains</span>(tagId)) <span class="t-k">continue</span>;</span><span class="ln">        <span class="t-k">var</span> tag = <span class="t-k">await</span> _tagRepository.<span class="t-d">GetByIdAsync</span>(tagId);</span><span class="ln">        <span class="t-k">if</span> (tag <span class="t-k">is not null</span>)</span><span class="ln">            post.PostTags.<span class="t-d">Add</span>(<span class="t-k">new</span> PostTag { PostId = post.Id, TagId = tag.Id });</span><span class="ln">    }</span><span class="ln"></span><span class="ln hlbad">    <span class="t-k">await</span> _postRepository.<span class="t-d">UpdateAsync</span>(post);          <span class="t-c">// ← the smoking gun lives here</span></span><span class="ln hlbad">    <span class="t-k">await</span> _unitOfWork.<span class="t-d">SaveChangesAsync</span>();             <span class="t-c">// ← redundant. silent no-op.</span></span><span class="ln">}</span></pre>
+    </div>
+
+    <div class="annot good">
+      <div class="lbl">debunking the SaveChanges-twice theory</div>
+      <p>Open <code>UnitOfWork.cs</code> — its <code>SaveChangesAsync</code> calls <code>_factory.CreateDbContext()</code>, which spins up a <em>brand-new, empty DbContext</em>. That context has <strong>zero tracked changes</strong>, so its <code>SaveChangesAsync()</code> returns <code>0</code> and does nothing. It's misleading code, but it isn't causing the duplicate insert.</p>
+      <p>The real damage is done inside <code>_postRepository.UpdateAsync(post)</code>, which already opens its own context and saves on its own.</p>
+    </div>
+  </section>
+
+  <!-- ============ 03 THE BUG ============ -->
+  <section class="chapter reveal">
+    <div class="chap-head">
+      <div class="chap-num">03</div>
+      <div class="chap-titleblock">
+        <div class="chap-tag bad">The smoking gun</div>
+        <h2>Inside <em>UpdateAsync</em> — a change-tracker trick</h2>
+      </div>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <div class="code-path">src/JoeBlogs.Infrastructure/Repositories/<span class="dim">PostRepository.cs · UpdateAsync</span></div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre class="code-body"><span class="ln"><span class="t-k">public async</span> Task <span class="t-d">UpdateAsync</span>(Post post)</span><span class="ln">{</span><span class="ln">    <span class="t-k">using var</span> context = _factory.<span class="t-d">CreateDbContext</span>();</span><span class="ln"></span><span class="ln hl">    <span class="t-c">// 1. mark old PostTags for deletion</span></span><span class="ln hl">    <span class="t-k">var</span> existingPostTags = <span class="t-k">await</span> context.PostTags</span><span class="ln hl">        .<span class="t-d">Where</span>(pt =&gt; pt.PostId == post.Id).<span class="t-d">ToListAsync</span>();</span><span class="ln hl">    context.PostTags.<span class="t-d">RemoveRange</span>(existingPostTags);   <span class="t-c">// state = Deleted</span></span><span class="ln"></span><span class="ln hlbad">    <span class="t-c">// 2. attach the detached `post` graph — DRAGS PostTags ALONG</span></span><span class="ln hlbad">    context.Posts.<span class="t-d">Attach</span>(post);                        <span class="t-c">// ← the trap</span></span><span class="ln hlbad">    context.<span class="t-d">Entry</span>(post).State = EntityState.Modified;</span><span class="ln"></span><span class="ln hlbad">    <span class="t-c">// 3. flip the (now-tracked) PostTags to Added</span></span><span class="ln hlbad">    <span class="t-k">foreach</span> (<span class="t-k">var</span> pt <span class="t-k">in</span> post.PostTags)</span><span class="ln hlbad">        context.<span class="t-d">Entry</span>(pt).State = EntityState.Added;</span><span class="ln"></span><span class="ln">    <span class="t-k">await</span> context.<span class="t-d">SaveChangesAsync</span>();</span><span class="ln">}</span></pre>
+    </div>
+
+    <div class="prose">
+      <p>The plan looks reasonable: <em>"wipe the join rows, then re-insert them from the incoming graph."</em> But EF Core's change tracker doesn't behave the way the code assumes. Watch what happens to a single tag the user is keeping (say, <code>TagId = 3</code>):</p>
+    </div>
+
+    <div class="diagram-frame">
+      <!-- change tracker state diagram -->
+      <svg viewBox="0 0 760 380" role="img" aria-label="Change tracker state transitions: existing PostTag goes from Unchanged to Deleted, then Attach drops it back to Unchanged via key conflict, then foreach flips it to Added — final state is Added, the DELETE is lost.">
+        <defs>
+          <marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#0f5c5c"/>
+          </marker>
+          <marker id="ay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#b95a3b"/>
+          </marker>
+        </defs>
+
+        <text x="380" y="28" text-anchor="middle" font-size="11" fill="#7a857f" letter-spacing="2.5">CHANGE-TRACKER STATE FOR (PostId=42, TagId=3)</text>
+        <line x1="40" y1="40" x2="720" y2="40" stroke="#d8cdb5"/>
+
+        <!-- 4 nodes in a row -->
+        <g>
+          <rect x="40" y="100" width="140" height="64" rx="2" fill="#e5efed" stroke="#1a7a75" stroke-width="1.4"/>
+          <text x="110" y="125" text-anchor="middle" font-size="10" fill="#0a3f3d" letter-spacing="2">UNCHANGED</text>
+          <text x="110" y="146" text-anchor="middle" font-size="9" fill="#3a4845" font-style="italic">just loaded from DB</text>
+        </g>
+        <g>
+          <rect x="220" y="100" width="140" height="64" rx="2" fill="#f5d4cc" stroke="#9d3b2a" stroke-width="1.4"/>
+          <text x="290" y="125" text-anchor="middle" font-size="10" fill="#9d3b2a" letter-spacing="2">DELETED</text>
+          <text x="290" y="146" text-anchor="middle" font-size="9" fill="#3a4845" font-style="italic">RemoveRange()</text>
+        </g>
+        <g>
+          <rect x="400" y="100" width="140" height="64" rx="2" fill="#e5efed" stroke="#1a7a75" stroke-width="1.4"/>
+          <text x="470" y="125" text-anchor="middle" font-size="10" fill="#0a3f3d" letter-spacing="2">UNCHANGED</text>
+          <text x="470" y="146" text-anchor="middle" font-size="9" fill="#3a4845" font-style="italic">(silently! via Attach)</text>
+        </g>
+        <g>
+          <rect x="580" y="100" width="140" height="64" rx="2" fill="#f1e6c8" stroke="#9b7720" stroke-width="1.4"/>
+          <text x="650" y="125" text-anchor="middle" font-size="10" fill="#7a5a18" letter-spacing="2">ADDED</text>
+          <text x="650" y="146" text-anchor="middle" font-size="9" fill="#3a4845" font-style="italic">foreach loop</text>
+        </g>
+
+        <!-- arrows + labels -->
+        <line x1="180" y1="132" x2="218" y2="132" stroke="#0f5c5c" stroke-width="1.3" marker-end="url(#ax)"/>
+        <text x="199" y="92" text-anchor="middle" font-size="9" fill="#0f5c5c">step 1</text>
+        <line x1="360" y1="132" x2="398" y2="132" stroke="#b95a3b" stroke-width="1.3" marker-end="url(#ay)"/>
+        <text x="379" y="92" text-anchor="middle" font-size="9" fill="#b95a3b">step 2</text>
+        <line x1="540" y1="132" x2="578" y2="132" stroke="#0f5c5c" stroke-width="1.3" marker-end="url(#ax)"/>
+        <text x="559" y="92" text-anchor="middle" font-size="9" fill="#0f5c5c">step 3</text>
+
+        <!-- annotations under each transition -->
+        <text x="199" y="200" text-anchor="middle" font-size="10" fill="#3a4845">context.PostTags.RemoveRange()</text>
+        <text x="199" y="215" text-anchor="middle" font-size="9" fill="#7a857f">"please delete this row"</text>
+
+        <text x="379" y="200" text-anchor="middle" font-size="10" fill="#9d3b2a" font-weight="700">context.Posts.Attach(post)</text>
+        <text x="379" y="215" text-anchor="middle" font-size="9" fill="#9d3b2a" font-style="italic">EF traverses post.PostTags;</text>
+        <text x="379" y="227" text-anchor="middle" font-size="9" fill="#9d3b2a" font-style="italic">key match → state reset</text>
+
+        <text x="559" y="200" text-anchor="middle" font-size="10" fill="#3a4845">context.Entry(pt).State = Added</text>
+        <text x="559" y="215" text-anchor="middle" font-size="9" fill="#7a857f">"insert this row"</text>
+
+        <!-- final state callout -->
+        <rect x="40" y="260" width="680" height="98" fill="#1e0d0a" stroke="#3a1a13" stroke-width="1"/>
+        <text x="60" y="284" font-size="11" fill="#f5b0a3" letter-spacing="2.5">FINAL SAVECHANGES PLAN</text>
+        <text x="60" y="308" font-size="11" fill="#e8d4cf">  DELETE … the original deletion was overwritten in step 2 → never executed</text>
+        <text x="60" y="328" font-size="11" fill="#e8d4cf">  INSERT  (PostId=42, TagId=3)   ← collides with the row STILL sitting in the DB</text>
+        <text x="60" y="348" font-size="11" fill="#f5b0a3" font-weight="700">  ERROR 23505 — duplicate key value violates unique constraint "PK_PostTags"</text>
+      </svg>
+      <div class="fig-cap">FIG 01 — The Deleted state for the existing join row is silently replaced when <code>Attach(post)</code> walks the navigation graph and finds a PostTag with the same composite key. By the time the <code>foreach</code> sets <code>Added</code>, there is no DELETE left in the pipeline.</div>
+    </div>
+
+    <div class="steps">
+      <div class="step bad">
+        <div class="n">1</div>
+        <div class="b">
+          <h4>RemoveRange marks the OLD join rows as Deleted</h4>
+          <p>So far so good — these are <em>tracked</em> entries that, on save, would emit a <code>DELETE FROM "PostTags" WHERE PostId=42 AND TagId=3</code>.</p>
+        </div>
+      </div>
+      <div class="step bad">
+        <div class="n">2</div>
+        <div class="b">
+          <h4>Attach(post) traverses the navigation graph</h4>
+          <p><code>Attach</code> doesn't just track the root — it walks <code>post.PostTags</code> and tries to track every child that "isn't already tracked". Because tracking is keyed by composite PK, EF sees the incoming <code>(42, 3)</code> as <em>the same entity</em> as the Deleted one. The result: the change tracker reconciles the two and the Deleted state is replaced. The pending DELETE is gone.</p>
+        </div>
+      </div>
+      <div class="step bad">
+        <div class="n">3</div>
+        <div class="b">
+          <h4>The foreach flips everything to Added</h4>
+          <p>Now the tracker holds a single entry for <code>(42, 3)</code> in state <code>Added</code>. Save emits an <code>INSERT</code> — but the row was never deleted, because step 2 ate the DELETE.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="annot" style="margin-top:6px">
+      <div class="lbl">why this is so easy to miss</div>
+      <p>It only blows up when at least one tag in the new set <em>also existed before</em>. If you wipe all tags and add brand-new ones, the keys don't collide and it appears to work. That's a classic flaky-bug profile — works in the happy edit, fails the moment someone keeps a tag.</p>
+    </div>
+  </section>
+
+  <!-- ============ 04 FIX ============ -->
+  <section class="chapter reveal">
+    <div class="chap-head">
+      <div class="chap-num">04</div>
+      <div class="chap-titleblock">
+        <div class="chap-tag">The fix</div>
+        <h2>Stop fighting the change tracker — <em>let it do its job</em></h2>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p>The "detached graph + manual Attach + manual states" approach is what's tripping you up. EF Core handles updates beautifully when the entity is <em>tracked from the start</em>. Refactor <code>UpdateAsync</code> like this:</p>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <div class="code-path">src/JoeBlogs.Infrastructure/Repositories/<span class="dim">PostRepository.cs · UpdateAsync (proposed)</span></div>
+        <div class="code-lang">C# · proposed</div>
+      </div>
+<pre class="code-body"><span class="ln"><span class="t-k">public async</span> Task <span class="t-d">UpdateAsync</span>(Post incoming)</span><span class="ln">{</span><span class="ln">    <span class="t-k">using var</span> context = _factory.<span class="t-d">CreateDbContext</span>();</span><span class="ln"></span><span class="ln hlgood">    <span class="t-c">// 1. load the post WITH tracking + its current PostTags</span></span><span class="ln hlgood">    <span class="t-k">var</span> tracked = <span class="t-k">await</span> context.Posts</span><span class="ln hlgood">        .<span class="t-d">Include</span>(p =&gt; p.PostTags)</span><span class="ln hlgood">        .<span class="t-d">FirstOrDefaultAsync</span>(p =&gt; p.Id == incoming.Id);</span><span class="ln hlgood">    <span class="t-k">if</span> (tracked <span class="t-k">is null</span>) <span class="t-k">return</span>;</span><span class="ln"></span><span class="ln hlgood">    <span class="t-c">// 2. copy scalar properties onto the tracked entity</span></span><span class="ln hlgood">    tracked.Title         = incoming.Title;</span><span class="ln hlgood">    tracked.Slug          = incoming.Slug;</span><span class="ln hlgood">    tracked.Content       = incoming.Content;</span><span class="ln hlgood">    tracked.DisplayInFull = incoming.DisplayInFull;</span><span class="ln hlgood">    tracked.IsPublished   = incoming.IsPublished;</span><span class="ln hlgood">    tracked.PublishedAt   = incoming.PublishedAt;</span><span class="ln hlgood">    tracked.UpdatedAt     = incoming.UpdatedAt;</span><span class="ln"></span><span class="ln hlgood">    <span class="t-c">// 3. sync PostTags by diffing in place — EF will issue DELETE/INSERT correctly</span></span><span class="ln hlgood">    <span class="t-k">var</span> desired = incoming.PostTags.<span class="t-d">Select</span>(pt =&gt; pt.TagId).<span class="t-d">ToHashSet</span>();</span><span class="ln hlgood">    <span class="t-k">var</span> current = tracked.PostTags.<span class="t-d">Select</span>(pt =&gt; pt.TagId).<span class="t-d">ToHashSet</span>();</span><span class="ln hlgood"></span><span class="ln hlgood">    <span class="t-c">// remove tags no longer wanted</span></span><span class="ln hlgood">    <span class="t-k">var</span> toRemove = tracked.PostTags.<span class="t-d">Where</span>(pt =&gt; !desired.<span class="t-d">Contains</span>(pt.TagId)).<span class="t-d">ToList</span>();</span><span class="ln hlgood">    <span class="t-k">foreach</span> (<span class="t-k">var</span> pt <span class="t-k">in</span> toRemove) tracked.PostTags.<span class="t-d">Remove</span>(pt);</span><span class="ln hlgood"></span><span class="ln hlgood">    <span class="t-c">// add tags newly chosen</span></span><span class="ln hlgood">    <span class="t-k">foreach</span> (<span class="t-k">var</span> tagId <span class="t-k">in</span> desired.<span class="t-d">Except</span>(current))</span><span class="ln hlgood">        tracked.PostTags.<span class="t-d">Add</span>(<span class="t-k">new</span> PostTag { PostId = tracked.Id, TagId = tagId });</span><span class="ln"></span><span class="ln hlgood">    <span class="t-k">await</span> context.<span class="t-d">SaveChangesAsync</span>();   <span class="t-c">// one batch, ordered correctly by EF</span></span><span class="ln">}</span></pre>
+    </div>
+
+    <div class="annot good">
+      <div class="lbl">why this works</div>
+      <p>Everything in <code>tracked</code> is owned by the change tracker from the moment it's loaded. When you remove a <code>PostTag</code> from <code>tracked.PostTags</code>, EF marks the row <em>Deleted</em>. When you add a new one, EF marks it <em>Added</em>. No <code>Attach</code>, no manual state-setting, no graph traversal weirdness. <code>SaveChangesAsync</code> emits DELETE → INSERT → UPDATE in dependency order and the duplicate-key conflict can't happen.</p>
+    </div>
+
+    <h3 style="font-family:'Fraunces',serif;font-weight:380;font-size:26px;margin:36px 0 14px;color:var(--ink);letter-spacing:-.01em">Two complementary tidy-ups</h3>
+
+    <div class="annot-row">
+      <div class="annot good">
+        <div class="lbl">A · simplify the service</div>
+        <p>Now that the repo handles tag diffing properly, <code>PostService.UpdatePostAsync</code> doesn't need to inspect <code>existingTagIds</code> at all. Build the <code>Post</code> with the new tag set from <code>dto.TagIds</code> and hand it off. Delete the <code>Console.WriteLine</code> debug lines too.</p>
+      </div>
+      <div class="annot good">
+        <div class="lbl">B · remove the redundant UoW call</div>
+        <p>Drop <code>await _unitOfWork.SaveChangesAsync();</code> from <code>CreatePostAsync</code>, <code>UpdatePostAsync</code>, and <code>DeletePostAsync</code>. The repositories already own their own contexts and save themselves. The UoW call only adds a misleading second context creation. Either delete the type entirely, or — if you want to keep the abstraction — refactor the repos to <em>not</em> save and have UoW share a single context across the request.</p>
+      </div>
+    </div>
+
+    <div class="sticky">
+      <div class="lbl">design smell to flag</div>
+      <p>Repositories using <code>IDbContextFactory</code> + saving internally is fine for simple CRUD, but it makes the <code>IUnitOfWork</code> in the service layer cosmetic — each call already commits on its own. If you ever need <em>multi-entity transactions</em> (e.g. "create post + create audit log atomically"), this design can't do it. Worth a separate think when phase 5 lands.</p>
+    </div>
+  </section>
+
+  <!-- ============ 05 VERIFY ============ -->
+  <section class="chapter reveal">
+    <div class="chap-head">
+      <div class="chap-num">05</div>
+      <div class="chap-titleblock">
+        <div class="chap-tag">How to verify</div>
+        <h2>Three checks before you ship the fix</h2>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <div class="b">
+          <h4>Edit-without-changes works</h4>
+          <p>Open a post, change nothing, hit "Update". The SQL log should show <em>one</em> <code>UPDATE "Posts"</code> and <em>no</em> PostTags traffic. (Previously: the duplicate-key explosion.)</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <div class="b">
+          <h4>Removing a tag actually removes it</h4>
+          <p>Uncheck a tag and save. Log should contain a <code>DELETE FROM "PostTags"</code> for that row only. Re-fetch the post — the tag should be gone. (Hidden bonus: the old code never deleted unchecked tags, because the service only ever <em>added</em> to <code>post.PostTags</code>.)</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <div class="b">
+          <h4>Adding a new tag inserts one row</h4>
+          <p>Check a previously-unselected tag and save. Log: exactly one <code>INSERT INTO "PostTags"</code> for the new pair. No duplicate-key error.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Benefact Field Notes · Vol. I · No. 06 · bug autopsy</div>
+    <div>branch <strong>feat/phase4d-post-edit</strong> · PostgreSQL 23505</div>
+  </footer>
+</div>
+
+<script>
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  },{threshold:.08});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
