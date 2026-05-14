@@ -18,6 +18,9 @@
     --link-visited: #6a2a8a;
     --link-hover:   #d04a16;
 
+    /* Accent (rust — derived from --link-hover) */
+    --accent:       #c2461a;
+
     /* Tag pills */
     --pill-bg:      oklch(0.90 0.030 68);
     --pill-bg-hov:  oklch(0.86 0.040 65);
