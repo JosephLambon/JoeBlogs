@@ -1,0 +1,192 @@
+.jb-admin-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-family: var(--font-meta);
+    font-size: 13px;
+    color: var(--ink-soft);
+}
+
+.jb-admin-toolbar ::deep .jb-user {
+    color: var(--ink);
+    margin-right: 4px;
+}
+
+.jb-admin-toolbar ::deep .jb-signout,
+.jb-admin-toolbar ::deep .jb-signin,
+.jb-admin-back {
+    color: var(--ink-soft);
+}
+
+.jb-admin-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.jb-admin-tag-form {
+    margin-top: 16px;
+    margin-bottom: 24px;
+    max-width: 420px;
+    font-family: var(--font-meta);
+    font-size: 14px;
+}
+
+.jb-admin-tag-form-label {
+    display: block;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.jb-admin-tag-form-row {
+    display: flex;
+    gap: 8px;
+}
+
+.jb-admin-tag-input {
+    flex: 1;
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 6px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.jb-admin-tag-create {
+    font-family: var(--font-meta);
+    font-size: 14px;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    background: transparent;
+    padding: 4px 14px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.jb-admin-tag-create:hover {
+    background: var(--paper-2);
+}
+
+.jb-admin-tag-error {
+    color: #b32121;
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.jb-admin-loading,
+.jb-admin-empty {
+    font-family: var(--font-meta);
+    font-size: 14px;
+    color: var(--ink-soft);
+    margin-top: 24px;
+}
+
+.jb-admin-tags {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-family: var(--font-meta);
+    font-size: 14px;
+}
+
+.jb-admin-tags th,
+.jb-admin-tags td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule-soft);
+    vertical-align: middle;
+}
+
+.jb-admin-tags thead th {
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-soft);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 12px;
+}
+
+.jb-admin-tags tbody td:first-child {
+    font-family: var(--font-body);
+    font-size: 16px;
+    color: var(--ink);
+}
+
+.jb-admin-actions-col {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.jb-admin-actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.jb-admin-delete,
+.jb-admin-delete-confirm,
+.jb-admin-delete-cancel {
+    font-family: var(--font-meta);
+    font-size: 13px;
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+.jb-admin-delete:hover,
+.jb-admin-delete-cancel:hover {
+    background: var(--paper-2);
+}
+
+.jb-admin-delete-confirm {
+    background: #b32121;
+    color: white;
+    border-color: #b32121;
+}
+
+.jb-admin-delete-confirm:hover {
+    background: #8a1818;
+    border-color: #8a1818;
+}
+
+.jb-admin-delete-prompt {
+    color: var(--ink-soft);
+    margin-right: 8px;
+}
+
+@media (max-width: 768px) {
+    .jb-admin-tags thead { display: none; }
+
+    .jb-admin-tags,
+    .jb-admin-tags tbody,
+    .jb-admin-tags tr,
+    .jb-admin-tags td {
+        display: block;
+        width: 100%;
+    }
+
+    .jb-admin-tags tr {
+        border-bottom: 1px solid var(--rule);
+        padding: 12px 0;
+    }
+
+    .jb-admin-tags td {
+        border: none;
+        padding: 4px 0;
+    }
+
+    .jb-admin-actions {
+        text-align: left;
+        margin-top: 8px;
+    }
+}
