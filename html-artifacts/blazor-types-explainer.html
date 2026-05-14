@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>A Field Guide to Blazor — the four hosting models, plainly explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..900,0..100,0..1&family=Newsreader:opsz,wght,ital@6..72,200..800,0;6..72,200..800,1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Benefact-inspired palette */
+    --teal-900:#0a3f3d;
+    --teal-700:#0f5c5c;
+    --teal-500:#1a7a75;
+    --teal-300:#4ea49d;
+    --teal-100:#cfe2df;
+
+    --clay-700:#b95a3b;
+    --clay-500:#d97757;
+    --clay-300:#e6a589;
+
+    --gold:#c89b3c;
+    --moss:#6e8b56;
+
+    --cream:#f4ede0;
+    --paper:#faf5ea;
+    --paper-edge:#ebe2cf;
+    --ink:#1c2826;
+    --ink-soft:#3a4845;
+    --muted:#7a857f;
+
+    --rule:#d8cdb5;
+    --shadow: 0 1px 0 #ebe2cf, 0 30px 60px -30px rgba(15,92,92,.18);
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{scroll-behavior:smooth}
+
+  body{
+    background:var(--cream);
+    color:var(--ink);
+    font-family:"Newsreader", Georgia, serif;
+    font-optical-sizing:auto;
+    font-weight:380;
+    font-size:18px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(217,119,87,.06), transparent 40%),
+      radial-gradient(circle at 90% 30%, rgba(15,92,92,.07), transparent 45%),
+      radial-gradient(circle at 50% 100%, rgba(200,155,60,.05), transparent 50%);
+  }
+
+  /* subtle paper grain */
+  body::before{
+    content:"";
+    position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.16 0 0 0 0 0.15 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity:.55;
+    mix-blend-mode:multiply;
+  }
+
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 40px}
+  @media (max-width:720px){ .wrap{padding:0 22px} }
+
+  /* ------- masthead ------- */
+  .masthead{
+    padding:36px 0 18px;
+    border-bottom:1px solid var(--rule);
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+  }
+  .mark{display:flex;align-items:center;gap:14px;color:var(--teal-700)}
+  .mark svg{display:block}
+  .mark-text{
+    font-family:"JetBrains Mono",monospace;font-weight:600;
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal-700);
+  }
+  .meta{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;
+    color:var(--muted);text-transform:uppercase;text-align:right;
+  }
+  .meta strong{color:var(--ink);font-weight:500}
+
+  /* ------- hero ------- */
+  .hero{padding:72px 0 56px;position:relative}
+  .hero .eyebrow{
+    font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.3em;
+    text-transform:uppercase;color:var(--clay-500);margin-bottom:28px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .hero .eyebrow::before{
+    content:"";width:48px;height:1px;background:var(--clay-500);display:inline-block;
+  }
+  .hero h1{
+    font-family:"Fraunces", serif;
+    font-weight:340;
+    font-variation-settings:"opsz" 144,"SOFT" 30,"WONK" 1;
+    font-size:clamp(48px,8vw,108px);
+    line-height:.96;
+    letter-spacing:-.025em;
+    margin:0 0 28px;
+    color:var(--ink);
+  }
+  .hero h1 .italic{
+    font-style:italic;font-weight:300;color:var(--teal-700);
+    font-variation-settings:"opsz" 144,"SOFT" 60,"WONK" 1;
+  }
+  .hero h1 .amp{
+    color:var(--clay-500);font-style:italic;font-weight:300;
+    font-variation-settings:"opsz" 144,"SOFT" 100,"WONK" 1;
+  }
+  .lede{
+    max-width:680px;font-size:21px;line-height:1.6;color:var(--ink-soft);
+    margin:0 0 32px;
+  }
+  .lede em{color:var(--teal-700);font-style:italic}
+  .hero-grid{
+    display:grid;grid-template-columns:1.4fr 1fr;gap:60px;align-items:end;
+    padding-top:32px;border-top:1px dashed var(--rule);
+  }
+  @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:36px}}
+  .hero-toc{display:flex;flex-direction:column;gap:6px}
+  .toc-row{
+    display:grid;grid-template-columns:42px 1fr auto;gap:14px;align-items:baseline;
+    padding:10px 0;border-bottom:1px dotted var(--rule);
+    font-family:"Newsreader",serif;font-size:17px;color:var(--ink);
+    text-decoration:none;transition:transform .25s ease, color .25s ease;
+  }
+  .toc-row:hover{color:var(--teal-700);transform:translateX(4px)}
+  .toc-num{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--clay-500);letter-spacing:.1em}
+  .toc-tag{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+
+  /* ------- section ------- */
+  section.specimen{padding:96px 0;border-top:1px solid var(--rule);position:relative}
+  section.specimen:first-of-type{border-top:none}
+
+  .specimen-head{
+    display:grid;grid-template-columns:140px 1fr;gap:36px;align-items:start;
+    margin-bottom:48px;
+  }
+  @media(max-width:720px){.specimen-head{grid-template-columns:1fr;gap:14px}}
+  .spec-num{
+    font-family:"Fraunces",serif;
+    font-variation-settings:"opsz" 144,"SOFT" 100,"WONK" 1;
+    font-style:italic;font-weight:300;
+    font-size:96px;line-height:.85;color:var(--clay-500);
+  }
+  .spec-titleblock h2{
+    font-family:"Fraunces",serif;font-weight:380;
+    font-variation-settings:"opsz" 144,"SOFT" 30;
+    font-size:clamp(36px,4.6vw,56px);line-height:1.02;letter-spacing:-.015em;
+    margin:0 0 10px;color:var(--ink);
+  }
+  .spec-titleblock h2 em{font-style:italic;color:var(--teal-700);font-weight:340}
+  .spec-tag{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--muted);
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .spec-tag::before{
+    content:"";display:inline-block;width:8px;height:8px;background:var(--teal-500);border-radius:50%;
+  }
+
+  .spec-body{
+    display:grid;grid-template-columns:1.05fr 1fr;gap:60px;align-items:start;
+  }
+  @media(max-width:960px){.spec-body{grid-template-columns:1fr;gap:40px}}
+
+  .copy p{margin:0 0 18px;color:var(--ink-soft);font-size:18.5px}
+  .copy p:first-child::first-letter{
+    font-family:"Fraunces",serif;font-weight:340;
+    font-variation-settings:"opsz" 144,"SOFT" 60,"WONK" 1;
+    float:left;font-size:64px;line-height:.85;
+    padding:8px 12px 0 0;color:var(--teal-700);
+  }
+
+  .callout{
+    margin:24px 0 0;padding:20px 24px;background:var(--paper);
+    border:1px solid var(--paper-edge);
+    border-left:3px solid var(--clay-500);
+    box-shadow:var(--shadow);
+  }
+  .callout .label{
+    font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--clay-500);margin-bottom:6px;
+  }
+  .callout p{margin:0;font-size:16.5px;color:var(--ink)}
+  .callout.industry{border-left-color:var(--teal-500)}
+  .callout.industry .label{color:var(--teal-700)}
+
+  /* pros / cons */
+  .pc{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px}
+  @media(max-width:560px){.pc{grid-template-columns:1fr}}
+  .pc-col{
+    background:var(--paper);border:1px solid var(--paper-edge);
+    padding:20px 22px 22px;box-shadow:var(--shadow);
+  }
+  .pc-col h4{
+    margin:0 0 12px;font-family:"JetBrains Mono",monospace;font-size:10.5px;
+    letter-spacing:.22em;text-transform:uppercase;color:var(--muted);
+    display:flex;align-items:center;gap:10px;
+  }
+  .pc-col.pros h4{color:var(--teal-700)}
+  .pc-col.cons h4{color:var(--clay-700)}
+  .pc-col ul{margin:0;padding:0;list-style:none}
+  .pc-col li{
+    position:relative;padding:6px 0 6px 22px;font-size:16px;line-height:1.5;color:var(--ink);
+    border-bottom:1px dotted var(--rule);
+  }
+  .pc-col li:last-child{border-bottom:none}
+  .pc-col.pros li::before{
+    content:"";position:absolute;left:0;top:14px;width:10px;height:10px;
+    border:1.5px solid var(--teal-500);border-top:none;border-right:none;
+    transform:rotate(-45deg);
+  }
+  .pc-col.cons li::before{
+    content:"×";position:absolute;left:2px;top:4px;font-size:18px;color:var(--clay-700);
+    font-family:"Fraunces",serif;
+  }
+
+  /* diagram frame */
+  .diagram-frame{
+    background:var(--paper);border:1px solid var(--paper-edge);
+    padding:26px 22px 20px;box-shadow:var(--shadow);position:relative;
+  }
+  .diagram-frame::before{
+    content:"FIG.";position:absolute;top:-9px;left:22px;background:var(--cream);
+    padding:0 8px;font-family:"JetBrains Mono",monospace;font-size:10px;
+    letter-spacing:.2em;color:var(--clay-500);
+  }
+  .diagram-frame .fig-cap{
+    margin-top:16px;padding-top:14px;border-top:1px dashed var(--rule);
+    font-family:"Newsreader",serif;font-style:italic;font-size:14.5px;color:var(--muted);
+    line-height:1.5;
+  }
+  .diagram-frame svg{width:100%;height:auto;display:block;font-family:"JetBrains Mono",monospace}
+
+  /* render-mode chips for section 04 */
+  .modes{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:24px}
+  @media(max-width:560px){.modes{grid-template-columns:1fr}}
+  .mode{
+    background:var(--paper);border:1px solid var(--paper-edge);
+    padding:16px 18px;
+  }
+  .mode .name{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:10px;
+  }
+  .mode .dot{width:10px;height:10px;border-radius:50%}
+  .mode .desc{font-size:15.5px;color:var(--ink-soft);line-height:1.5}
+  .mode-ssr .name{color:var(--muted)} .mode-ssr .dot{background:var(--muted)}
+  .mode-server .name{color:var(--teal-700)} .mode-server .dot{background:var(--teal-500)}
+  .mode-wasm .name{color:var(--clay-700)} .mode-wasm .dot{background:var(--clay-500)}
+  .mode-auto .name{color:var(--gold)} .mode-auto .dot{background:var(--gold)}
+
+  /* comparison table */
+  section.compare{padding:96px 0;border-top:1px solid var(--rule)}
+  .compare h2{
+    font-family:"Fraunces",serif;font-weight:340;font-style:italic;
+    font-variation-settings:"opsz" 144,"SOFT" 60,"WONK" 1;
+    font-size:clamp(36px,5vw,64px);margin:0 0 8px;color:var(--ink);letter-spacing:-.015em;
+  }
+  .compare .sub{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--clay-500);margin-bottom:36px;
+  }
+  .table{
+    width:100%;border-collapse:collapse;background:var(--paper);
+    border:1px solid var(--paper-edge);box-shadow:var(--shadow);
+    font-size:15px;
+  }
+  .table th,.table td{
+    padding:16px 18px;text-align:left;vertical-align:top;
+    border-bottom:1px solid var(--paper-edge);
+  }
+  .table th{
+    font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--cream);
+  }
+  .table td:first-child,.table th:first-child{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--ink);
+  }
+  .table tr:last-child td{border-bottom:none}
+  .pill{
+    display:inline-block;padding:2px 8px;border-radius:2px;
+    font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;
+  }
+  .pill-good{background:var(--teal-100);color:var(--teal-900)}
+  .pill-mid{background:#f1e6c8;color:#7a5a18}
+  .pill-bad{background:#f3d4c4;color:#7a3818}
+
+  /* decision guide */
+  section.decide{padding:96px 0 120px;border-top:1px solid var(--rule)}
+  .decide h2{
+    font-family:"Fraunces",serif;font-weight:340;font-style:italic;
+    font-variation-settings:"opsz" 144,"SOFT" 60,"WONK" 1;
+    font-size:clamp(36px,5vw,64px);margin:0 0 32px;color:var(--ink);letter-spacing:-.015em;
+  }
+  .decide-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+  @media(max-width:720px){.decide-grid{grid-template-columns:1fr}}
+  .scenario{
+    background:var(--paper);border:1px solid var(--paper-edge);
+    padding:22px 24px;box-shadow:var(--shadow);
+  }
+  .scenario .q{
+    font-family:"Fraunces",serif;font-style:italic;font-weight:340;
+    font-size:21px;line-height:1.3;color:var(--ink);margin:0 0 10px;
+  }
+  .scenario .a{
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--teal-700);margin-bottom:8px;
+  }
+  .scenario p{margin:0;font-size:15.5px;color:var(--ink-soft);line-height:1.55}
+
+  /* footer */
+  footer{
+    border-top:1px solid var(--rule);padding:36px 0 56px;
+    font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;
+  }
+  footer a{color:var(--teal-700);text-decoration:none;border-bottom:1px dotted var(--teal-300)}
+
+  /* drop-in animations */
+  @media (prefers-reduced-motion: no-preference){
+    .reveal{opacity:0;transform:translateY(14px);transition:opacity .9s ease, transform .9s ease}
+    .reveal.in{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="mark">
+      <!-- mark -->
+      <svg width="34" height="34" viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="19" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M11 24 L20 11 L29 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20" cy="28" r="1.6" fill="currentColor"/>
+      </svg>
+      <div>
+        <div class="mark-text">Benefact · Field Notes</div>
+        <div style="font-family:'Fraunces',serif;font-style:italic;font-weight:340;font-size:16px;color:var(--ink);margin-top:-2px">A guide for the .NET-curious</div>
+      </div>
+    </div>
+    <div class="meta">
+      Volume <strong>I</strong> &nbsp;·&nbsp; Issue <strong>04</strong> &nbsp;·&nbsp; Blazor, mapped
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="eyebrow">An illustrated taxonomy</div>
+    <h1>
+      Four kinds<br>
+      <span class="italic">of Blazor,</span><br>
+      <span class="amp">&amp;</span> when to pick each.
+    </h1>
+    <p class="lede">
+      Blazor is Microsoft's framework for building interactive web UI in <em>C# instead of JavaScript</em>. But "Blazor" isn't one thing — it's a <em>family of hosting models</em>, each shipping your components to the browser in a different way. This guide unpacks all four, with diagrams, trade-offs, and a steer on where each one earns its keep in industry.
+    </p>
+
+    <div class="hero-grid">
+      <div class="hero-toc">
+        <a class="toc-row" href="#server"><span class="toc-num">01</span><span>Blazor Server — the SignalR original</span><span class="toc-tag">Server-rendered</span></a>
+        <a class="toc-row" href="#wasm"><span class="toc-num">02</span><span>Blazor WebAssembly — .NET in the browser</span><span class="toc-tag">Client-side</span></a>
+        <a class="toc-row" href="#hybrid"><span class="toc-num">03</span><span>Blazor Hybrid — native apps via MAUI</span><span class="toc-tag">Native shell</span></a>
+        <a class="toc-row" href="#unified"><span class="toc-num">04</span><span>Blazor Web App — the unified template</span><span class="toc-tag">.NET 8+</span></a>
+      </div>
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:14px">A note for newcomers</div>
+        <p style="margin:0;font-size:16.5px;color:var(--ink-soft);line-height:1.6">
+          Every Blazor app is built from the same ingredient — a <em style="color:var(--teal-700);font-style:italic">Razor component</em> (a <code style="font-family:'JetBrains Mono',monospace;font-size:13.5px;background:var(--paper);padding:1px 6px;border:1px solid var(--paper-edge)">.razor</code> file mixing HTML and C#). What changes between the models is <em style="color:var(--teal-700);font-style:italic">where</em> those components run, and <em style="color:var(--teal-700);font-style:italic">how</em> they reach the user's screen.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 01 BLAZOR SERVER ============ -->
+  <section class="specimen reveal" id="server">
+    <div class="specimen-head">
+      <div class="spec-num">01</div>
+      <div class="spec-titleblock">
+        <div class="spec-tag">Specimen · Hosting model</div>
+        <h2>Blazor <em>Server</em></h2>
+      </div>
+    </div>
+
+    <div class="spec-body">
+      <div class="copy">
+        <p>Your components live <em style="font-style:italic;color:var(--teal-700)">on the server</em>. The browser shows the rendered HTML and opens a persistent <strong>SignalR</strong> connection (a WebSocket, usually). Every click, keypress, and form change is shipped down that wire; the server runs the C# event handler, re-renders the affected components, then sends a tiny DOM diff back.</p>
+
+        <p>The user's browser never sees your .NET code — it just renders the HTML the server tells it to. This is the <em>original</em> Blazor model, shipped in .NET Core 3.0 (2019), and still the most pragmatic choice for line-of-business apps inside a corporate network.</p>
+
+        <div class="pc">
+          <div class="pc-col pros">
+            <h4>Strengths</h4>
+            <ul>
+              <li>Tiny initial download — just HTML</li>
+              <li>Full server power: any NuGet, direct DB, secrets stay on the server</li>
+              <li>Fastest to develop &amp; debug (it's just ASP.NET Core)</li>
+              <li>Code never leaves your data centre</li>
+            </ul>
+          </div>
+          <div class="pc-col cons">
+            <h4>Trade-offs</h4>
+            <ul>
+              <li>Needs a live socket — feels janky on flaky networks</li>
+              <li>Latency = perceived UI lag (a click is a round-trip)</li>
+              <li>Server holds state for every connected user — scaling cost grows with users, not requests</li>
+              <li>Offline? Not happening.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="label">Best for</div>
+          <p>Internal tools, admin portals, dashboards, and LOB apps where users are on a stable corporate network and you want minimum download &amp; maximum dev velocity.</p>
+        </div>
+
+        <div class="callout industry">
+          <div class="label">In the wild</div>
+          <p>By far the most-used Blazor flavour in <em>enterprise .NET shops</em> — insurance, banking, healthcare, government. The Benefact tech stack and most internal Microsoft-house intranets sit squarely here.</p>
+        </div>
+      </div>
+
+      <div class="diagram-frame">
+        <!-- DIAGRAM: BLAZOR SERVER -->
+        <svg viewBox="0 0 540 460" role="img" aria-label="Blazor Server architecture: browser connected to ASP.NET Core via SignalR WebSocket; components run on the server.">
+          <defs>
+            <pattern id="hatch1" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#1a7a75" stroke-width="0.6" opacity=".35"/>
+            </pattern>
+            <marker id="arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#0f5c5c"/>
+            </marker>
+          </defs>
+
+          <!-- Browser -->
+          <g>
+            <rect x="20" y="40" width="200" height="160" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.4"/>
+            <rect x="20" y="40" width="200" height="22" fill="#0f5c5c"/>
+            <circle cx="34" cy="51" r="3" fill="#d97757"/>
+            <circle cx="46" cy="51" r="3" fill="#c89b3c"/>
+            <circle cx="58" cy="51" r="3" fill="#6e8b56"/>
+            <text x="120" y="55" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">BROWSER</text>
+            <!-- rendered UI -->
+            <rect x="38" y="78" width="164" height="10" fill="#cfe2df"/>
+            <rect x="38" y="96" width="120" height="8" fill="#e6a589"/>
+            <rect x="38" y="112" width="140" height="8" fill="#cfe2df"/>
+            <rect x="38" y="128" width="90" height="8" fill="#cfe2df"/>
+            <rect x="38" y="150" width="60" height="22" fill="#0f5c5c"/>
+            <text x="68" y="165" text-anchor="middle" font-size="9" fill="#faf5ea" letter-spacing="1">CLICK</text>
+            <text x="120" y="190" text-anchor="middle" font-size="9" fill="#7a857f" letter-spacing="1.5">just HTML + CSS</text>
+          </g>
+
+          <!-- SignalR pipe -->
+          <g>
+            <path d="M225 120 Q 295 120 295 180" fill="none" stroke="#d97757" stroke-width="1.4" stroke-dasharray="4 4"/>
+            <path d="M295 200 Q 295 260 365 260" fill="none" stroke="#d97757" stroke-width="1.4" stroke-dasharray="4 4"/>
+            <text x="300" y="155" font-size="10" fill="#b95a3b" letter-spacing="2">SignalR</text>
+            <text x="300" y="170" font-size="9" fill="#b95a3b" letter-spacing="1.5">WebSocket</text>
+            <!-- arrows both ways -->
+            <line x1="240" y1="100" x2="280" y2="100" stroke="#0f5c5c" stroke-width="1.3" marker-end="url(#arr1)"/>
+            <text x="245" y="92" font-size="9" fill="#0f5c5c">event</text>
+            <line x1="280" y1="280" x2="240" y2="280" stroke="#0f5c5c" stroke-width="1.3" marker-end="url(#arr1)"/>
+            <text x="240" y="295" font-size="9" fill="#0f5c5c">DOM diff</text>
+          </g>
+
+          <!-- Server -->
+          <g>
+            <rect x="365" y="180" width="155" height="160" fill="url(#hatch1)" stroke="#0f5c5c" stroke-width="1.4"/>
+            <rect x="365" y="180" width="155" height="22" fill="#0f5c5c"/>
+            <text x="442" y="195" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">ASP.NET CORE</text>
+            <rect x="380" y="216" width="125" height="34" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="442" y="232" text-anchor="middle" font-size="9.5" fill="#0a3f3d" letter-spacing="1">Razor components</text>
+            <text x="442" y="244" text-anchor="middle" font-size="8" fill="#7a857f">(running here)</text>
+            <rect x="380" y="260" width="125" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="442" y="278" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1">circuit / state</text>
+            <rect x="380" y="300" width="125" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="442" y="318" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1">your services</text>
+          </g>
+
+          <!-- DB -->
+          <g>
+            <ellipse cx="442" cy="395" rx="50" ry="10" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.2"/>
+            <path d="M392 395 V 420 a50,10 0 0 0 100,0 V 395" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.2"/>
+            <text x="442" y="430" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1.5">DATABASE</text>
+            <line x1="442" y1="340" x2="442" y2="385" stroke="#0f5c5c" stroke-width="1.2" marker-end="url(#arr1)"/>
+          </g>
+
+          <!-- annotation -->
+          <text x="20" y="225" font-size="9" fill="#7a857f" font-style="italic">no .NET</text>
+          <text x="20" y="237" font-size="9" fill="#7a857f" font-style="italic">in the browser</text>
+        </svg>
+        <div class="fig-cap">FIG 01 — Components execute on the server. The browser is a thin client that streams events up the SignalR circuit and patches its DOM with diffs sent back.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 BLAZOR WEBASSEMBLY ============ -->
+  <section class="specimen reveal" id="wasm">
+    <div class="specimen-head">
+      <div class="spec-num">02</div>
+      <div class="spec-titleblock">
+        <div class="spec-tag">Specimen · Hosting model</div>
+        <h2>Blazor <em>WebAssembly</em></h2>
+      </div>
+    </div>
+
+    <div class="spec-body">
+      <div class="diagram-frame">
+        <!-- DIAGRAM: BLAZOR WASM -->
+        <svg viewBox="0 0 540 460" role="img" aria-label="Blazor WebAssembly architecture: a .NET runtime runs inside the browser executing component DLLs; talks to API over HTTPS.">
+          <defs>
+            <pattern id="hatch2" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#d97757" stroke-width="0.6" opacity=".35"/>
+            </pattern>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#0f5c5c"/>
+            </marker>
+          </defs>
+
+          <!-- Big browser containing .NET runtime -->
+          <g>
+            <rect x="20" y="30" width="270" height="380" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.4"/>
+            <rect x="20" y="30" width="270" height="22" fill="#0f5c5c"/>
+            <circle cx="34" cy="41" r="3" fill="#d97757"/>
+            <circle cx="46" cy="41" r="3" fill="#c89b3c"/>
+            <circle cx="58" cy="41" r="3" fill="#6e8b56"/>
+            <text x="155" y="45" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">BROWSER</text>
+
+            <!-- WASM runtime container -->
+            <rect x="40" y="72" width="230" height="200" fill="url(#hatch2)" stroke="#d97757" stroke-width="1.4"/>
+            <text x="155" y="92" text-anchor="middle" font-size="10" fill="#b95a3b" letter-spacing="2.5">.NET ON WEBASSEMBLY</text>
+
+            <!-- inside runtime -->
+            <rect x="58" y="106" width="194" height="42" fill="#faf5ea" stroke="#b95a3b" stroke-width="1"/>
+            <text x="155" y="123" text-anchor="middle" font-size="10" fill="#0a3f3d" letter-spacing="1">Mono / .NET runtime</text>
+            <text x="155" y="137" text-anchor="middle" font-size="8" fill="#7a857f">(downloaded once, cached)</text>
+
+            <rect x="58" y="158" width="92" height="50" fill="#faf5ea" stroke="#b95a3b" stroke-width="1"/>
+            <text x="104" y="178" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1">App.dll</text>
+            <text x="104" y="192" text-anchor="middle" font-size="8" fill="#7a857f">your components</text>
+
+            <rect x="160" y="158" width="92" height="50" fill="#faf5ea" stroke="#b95a3b" stroke-width="1"/>
+            <text x="206" y="178" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1">Lib.dll · etc</text>
+            <text x="206" y="192" text-anchor="middle" font-size="8" fill="#7a857f">NuGet refs</text>
+
+            <rect x="58" y="218" width="194" height="40" fill="#faf5ea" stroke="#b95a3b" stroke-width="1"/>
+            <text x="155" y="234" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1">Renderer → real DOM</text>
+            <text x="155" y="248" text-anchor="middle" font-size="8" fill="#7a857f">JS interop available</text>
+
+            <!-- rendered UI preview -->
+            <rect x="40" y="288" width="230" height="106" fill="#cfe2df" opacity=".4" stroke="#0f5c5c" stroke-width=".8"/>
+            <rect x="56" y="304" width="160" height="9" fill="#0f5c5c" opacity=".6"/>
+            <rect x="56" y="320" width="110" height="7" fill="#d97757" opacity=".8"/>
+            <rect x="56" y="334" width="180" height="7" fill="#0f5c5c" opacity=".3"/>
+            <rect x="56" y="348" width="80" height="22" fill="#0f5c5c"/>
+            <text x="96" y="363" text-anchor="middle" font-size="9" fill="#faf5ea" letter-spacing="1">CLICK</text>
+            <text x="155" y="383" text-anchor="middle" font-size="9" fill="#7a857f" font-style="italic">rendered output</text>
+          </g>
+
+          <!-- HTTP to API -->
+          <g>
+            <path d="M295 200 Q 365 200 365 250" fill="none" stroke="#0f5c5c" stroke-width="1.3" stroke-dasharray="3 3"/>
+            <text x="305" y="180" font-size="9" fill="#0f5c5c" letter-spacing="1.5">HTTPS · JSON</text>
+            <text x="305" y="194" font-size="9" fill="#7a857f">(optional)</text>
+          </g>
+
+          <!-- API server -->
+          <g>
+            <rect x="365" y="250" width="155" height="90" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.4"/>
+            <rect x="365" y="250" width="155" height="22" fill="#0f5c5c"/>
+            <text x="442" y="265" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">API</text>
+            <text x="442" y="295" text-anchor="middle" font-size="9.5" fill="#0a3f3d">Web API · or any</text>
+            <text x="442" y="310" text-anchor="middle" font-size="9.5" fill="#0a3f3d">backend, anywhere</text>
+            <text x="442" y="325" text-anchor="middle" font-size="8" fill="#7a857f" font-style="italic">could be Node, Python…</text>
+          </g>
+
+          <!-- DB -->
+          <g>
+            <ellipse cx="442" cy="375" rx="50" ry="10" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.2"/>
+            <path d="M392 375 V 400 a50,10 0 0 0 100,0 V 375" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.2"/>
+            <text x="442" y="412" text-anchor="middle" font-size="9" fill="#0a3f3d" letter-spacing="1.5">DATABASE</text>
+            <line x1="442" y1="340" x2="442" y2="365" stroke="#0f5c5c" stroke-width="1.2" marker-end="url(#arr2)"/>
+          </g>
+
+          <!-- callout -->
+          <text x="305" y="380" font-size="9" fill="#b95a3b" font-style="italic">app can</text>
+          <text x="305" y="392" font-size="9" fill="#b95a3b" font-style="italic">run offline,</text>
+          <text x="305" y="404" font-size="9" fill="#b95a3b" font-style="italic">PWA-style</text>
+        </svg>
+        <div class="fig-cap">FIG 02 — The whole .NET runtime, plus your DLLs, are downloaded into the browser and executed locally via WebAssembly. The server (if any) becomes a plain API.</div>
+      </div>
+
+      <div class="copy">
+        <p>This is the model that makes .NET developers grin. Your component DLLs <em style="font-style:italic;color:var(--teal-700)">and a stripped-down .NET runtime</em> are downloaded into the browser. From then on, your C# executes <strong>on the user's machine</strong>, inside the WebAssembly sandbox — no server round-trip per click.</p>
+
+        <p>You talk to a backend the same way a React or Vue app would: HTTP calls to a Web API. The server can be ASP.NET Core, or anything else. The app itself is static files, so you can host it on a CDN, S3 bucket, GitHub Pages — anywhere that serves files.</p>
+
+        <div class="pc">
+          <div class="pc-col pros">
+            <h4>Strengths</h4>
+            <ul>
+              <li>Runs offline; deployable as a PWA</li>
+              <li>Zero server compute for the UI — scales like static hosting</li>
+              <li>Works behind a CDN; great for global audiences</li>
+              <li>Backend can be any language, decoupled by API</li>
+            </ul>
+          </div>
+          <div class="pc-col cons">
+            <h4>Trade-offs</h4>
+            <ul>
+              <li>Larger initial download (.NET runtime + your DLLs)</li>
+              <li>Slower cold start than Server — felt on first visit</li>
+              <li>All app code is shipped to clients — no secrets allowed</li>
+              <li>No direct DB access — you must build an API</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="label">Best for</div>
+          <p>Public-facing SaaS, PWAs, offline-capable tools, and apps where you want client-heavy interactivity without paying for server compute per user.</p>
+        </div>
+
+        <div class="callout industry">
+          <div class="label">In the wild</div>
+          <p>Beloved in <em>ISV / product</em> teams that want a single-language stack (C# on the back <em>and</em> front), but a noticeably smaller share of the ecosystem than Server. Often paired with Azure Static Web Apps.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 BLAZOR HYBRID ============ -->
+  <section class="specimen reveal" id="hybrid">
+    <div class="specimen-head">
+      <div class="spec-num">03</div>
+      <div class="spec-titleblock">
+        <div class="spec-tag">Specimen · Hosting model</div>
+        <h2>Blazor <em>Hybrid</em></h2>
+      </div>
+    </div>
+
+    <div class="spec-body">
+      <div class="copy">
+        <p>Same Razor components — but instead of a browser, they render inside an embedded <strong>WebView</strong> hosted by a <em style="font-style:italic;color:var(--teal-700)">native app</em>. The host can be .NET MAUI (iOS, Android, macOS, Windows), WPF, or Windows Forms.</p>
+
+        <p>Crucially, there's no browser sandbox and no HTTP between UI and logic: your components run <strong>in the same process as the host</strong>, with full access to .NET, the file system, sensors, native APIs — everything the platform offers. You ship a real installable app, not a website.</p>
+
+        <div class="pc">
+          <div class="pc-col pros">
+            <h4>Strengths</h4>
+            <ul>
+              <li>Full native API access (camera, GPS, files, BLE…)</li>
+              <li>One UI codebase across iOS, Android, Windows, macOS</li>
+              <li>Reuse existing Razor components from your web app</li>
+              <li>No network needed — everything's in-process</li>
+            </ul>
+          </div>
+          <div class="pc-col cons">
+            <h4>Trade-offs</h4>
+            <ul>
+              <li>Still uses a WebView — not truly native UI controls</li>
+              <li>App-store distribution, signing, update cadence</li>
+              <li>Smaller community vs. .NET MAUI proper or React Native</li>
+              <li>Each platform brings its own quirks</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="label">Best for</div>
+          <p>Teams that already have a Blazor codebase and need a native mobile or desktop app, especially internal/enterprise apps where store distribution isn't a deal-breaker.</p>
+        </div>
+
+        <div class="callout industry">
+          <div class="label">In the wild</div>
+          <p>The <em>youngest</em> and least-adopted family member. Enterprise mobile pilots, kiosk software, and field-engineer tools — niches where reusing a web team's C# pays off more than chasing pixel-perfect native UI.</p>
+        </div>
+      </div>
+
+      <div class="diagram-frame">
+        <!-- DIAGRAM: BLAZOR HYBRID -->
+        <svg viewBox="0 0 540 460" role="img" aria-label="Blazor Hybrid: a native MAUI shell hosts a WebView containing Razor components, all running in-process with full .NET access.">
+          <defs>
+            <pattern id="hatch3" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="#6e8b56" stroke-width="0.6" opacity=".4"/>
+            </pattern>
+            <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#0f5c5c"/>
+            </marker>
+          </defs>
+
+          <!-- Phone-like shell -->
+          <g>
+            <rect x="60" y="30" width="240" height="400" rx="28" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.6"/>
+            <rect x="130" y="40" width="100" height="10" rx="5" fill="#0f5c5c"/>
+            <text x="180" y="78" text-anchor="middle" font-size="10" fill="#0a3f3d" letter-spacing="2.5">NATIVE SHELL (MAUI)</text>
+
+            <!-- WebView region -->
+            <rect x="82" y="92" width="196" height="270" fill="url(#hatch3)" stroke="#6e8b56" stroke-width="1.3"/>
+            <text x="180" y="110" text-anchor="middle" font-size="10" fill="#46603a" letter-spacing="2">WEBVIEW</text>
+
+            <!-- razor components inside -->
+            <rect x="98" y="122" width="164" height="38" fill="#faf5ea" stroke="#6e8b56" stroke-width="1"/>
+            <text x="180" y="138" text-anchor="middle" font-size="9.5" fill="#0a3f3d">Razor component</text>
+            <text x="180" y="150" text-anchor="middle" font-size="8" fill="#7a857f">.razor (same files!)</text>
+
+            <rect x="98" y="168" width="164" height="38" fill="#faf5ea" stroke="#6e8b56" stroke-width="1"/>
+            <text x="180" y="184" text-anchor="middle" font-size="9.5" fill="#0a3f3d">Razor component</text>
+            <text x="180" y="196" text-anchor="middle" font-size="8" fill="#7a857f">renders HTML to WebView</text>
+
+            <!-- rendered UI -->
+            <rect x="98" y="216" width="164" height="138" fill="#cfe2df" opacity=".5" stroke="#0f5c5c" stroke-width=".7"/>
+            <rect x="110" y="232" width="120" height="9" fill="#0f5c5c" opacity=".7"/>
+            <rect x="110" y="248" width="80" height="7" fill="#d97757" opacity=".85"/>
+            <rect x="110" y="264" width="140" height="7" fill="#0f5c5c" opacity=".3"/>
+            <rect x="110" y="280" width="100" height="7" fill="#0f5c5c" opacity=".3"/>
+            <rect x="110" y="305" width="70" height="24" fill="#0f5c5c"/>
+            <text x="145" y="321" text-anchor="middle" font-size="9" fill="#faf5ea" letter-spacing="1">SCAN</text>
+
+            <!-- camera glyph -->
+            <circle cx="218" cy="320" r="14" fill="#faf5ea" stroke="#b95a3b" stroke-width="1.2"/>
+            <circle cx="218" cy="320" r="5" fill="#b95a3b"/>
+          </g>
+
+          <!-- in-process arrow -->
+          <g>
+            <line x1="310" y1="200" x2="370" y2="200" stroke="#0f5c5c" stroke-width="1.3" marker-end="url(#arr3)"/>
+            <text x="340" y="190" text-anchor="middle" font-size="9" fill="#0f5c5c" letter-spacing="1.5">in-process</text>
+            <text x="340" y="220" text-anchor="middle" font-size="9" fill="#7a857f" font-style="italic">no HTTP</text>
+          </g>
+
+          <!-- Native side -->
+          <g>
+            <rect x="370" y="100" width="150" height="240" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.4"/>
+            <rect x="370" y="100" width="150" height="22" fill="#0f5c5c"/>
+            <text x="445" y="115" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">.NET (full)</text>
+
+            <rect x="385" y="134" width="120" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="445" y="153" text-anchor="middle" font-size="9" fill="#0a3f3d">File system</text>
+
+            <rect x="385" y="170" width="120" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="445" y="189" text-anchor="middle" font-size="9" fill="#0a3f3d">Camera · GPS</text>
+
+            <rect x="385" y="206" width="120" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="445" y="225" text-anchor="middle" font-size="9" fill="#0a3f3d">Bluetooth · NFC</text>
+
+            <rect x="385" y="242" width="120" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="445" y="261" text-anchor="middle" font-size="9" fill="#0a3f3d">SQLite (local)</text>
+
+            <rect x="385" y="278" width="120" height="30" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1"/>
+            <text x="445" y="297" text-anchor="middle" font-size="9" fill="#0a3f3d">Any NuGet</text>
+          </g>
+
+          <!-- annotation -->
+          <text x="335" y="370" font-size="9" fill="#7a857f" font-style="italic" text-anchor="middle">no browser · no SignalR · ships as an installable app</text>
+        </svg>
+        <div class="fig-cap">FIG 03 — A native MAUI shell hosts a WebView. Razor components render inside it but share a process with full .NET, so they can call into the camera, GPS, file system, etc.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 UNIFIED BLAZOR WEB APP ============ -->
+  <section class="specimen reveal" id="unified">
+    <div class="specimen-head">
+      <div class="spec-num">04</div>
+      <div class="spec-titleblock">
+        <div class="spec-tag">Specimen · Project template · .NET 8 +</div>
+        <h2>The <em>Blazor Web App</em> — and its render modes</h2>
+      </div>
+    </div>
+
+    <div class="spec-body">
+      <div class="copy">
+        <p>Until .NET 7, you had to pick Server <em>or</em> WebAssembly up front. In <strong>.NET 8</strong>, Microsoft unified them. A single project — the <em style="font-style:italic;color:var(--teal-700)">Blazor Web App</em> template — can render <em>each component</em> in whichever mode suits it best. This is the model you'll meet in any new Blazor project today, and the one this very repo uses.</p>
+
+        <p>You start with fast static HTML rendered on the server, then opt into interactivity — and pick <em>where</em> that interactivity runs — per page or per component, with a one-line attribute.</p>
+
+        <div class="modes">
+          <div class="mode mode-ssr">
+            <div class="name"><span class="dot"></span>Static SSR</div>
+            <div class="desc">Server renders HTML; ships it; done. No interactivity, no SignalR, no WASM. Cheapest and fastest — great for marketing pages, blog posts, list/detail pages.</div>
+          </div>
+          <div class="mode mode-server">
+            <div class="name"><span class="dot"></span>Interactive Server</div>
+            <div class="desc"><code style="font-family:'JetBrains Mono',monospace;font-size:12px">@rendermode InteractiveServer</code> — classic Blazor Server: SignalR circuit, components live server-side.</div>
+          </div>
+          <div class="mode mode-wasm">
+            <div class="name"><span class="dot"></span>Interactive WebAssembly</div>
+            <div class="desc"><code style="font-family:'JetBrains Mono',monospace;font-size:12px">@rendermode InteractiveWebAssembly</code> — components are sent to the browser as WASM and run client-side.</div>
+          </div>
+          <div class="mode mode-auto">
+            <div class="name"><span class="dot"></span>Interactive Auto</div>
+            <div class="desc"><code style="font-family:'JetBrains Mono',monospace;font-size:12px">@rendermode InteractiveAuto</code> — first visit uses Server (fast); WASM downloads in the background; future visits run client-side. Best of both.</div>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top:32px">
+          <div class="label">Best for</div>
+          <p>Nearly every new Blazor project from .NET 8 onward. You don't have to commit to one model — start static, sprinkle interactivity where you need it, and choose Server vs. WASM per feature.</p>
+        </div>
+
+        <div class="callout industry">
+          <div class="label">In the wild</div>
+          <p>This is now Microsoft's <em>default recommendation</em> and the template Visual Studio offers first. New greenfield Blazor work in 2024+ overwhelmingly starts here. <em style="font-style:italic">(The Benefact-flavoured repo around this guide uses Static SSR + Interactive Server.)</em></p>
+        </div>
+      </div>
+
+      <div class="diagram-frame">
+        <!-- DIAGRAM: UNIFIED BLAZOR WEB APP -->
+        <svg viewBox="0 0 540 480" role="img" aria-label="Unified Blazor Web App: one page composed of components with mixed render modes — static, server, wasm, auto.">
+          <defs>
+            <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#0f5c5c"/>
+            </marker>
+          </defs>
+
+          <!-- Browser shell -->
+          <rect x="20" y="30" width="500" height="280" fill="#faf5ea" stroke="#0f5c5c" stroke-width="1.4"/>
+          <rect x="20" y="30" width="500" height="22" fill="#0f5c5c"/>
+          <circle cx="34" cy="41" r="3" fill="#d97757"/>
+          <circle cx="46" cy="41" r="3" fill="#c89b3c"/>
+          <circle cx="58" cy="41" r="3" fill="#6e8b56"/>
+          <text x="270" y="45" text-anchor="middle" font-size="10" fill="#faf5ea" letter-spacing="2">ONE PAGE — MIXED RENDER MODES</text>
+
+          <!-- Header strip (Static) -->
+          <rect x="36" y="68" width="468" height="40" fill="#faf5ea" stroke="#7a857f" stroke-width="1" stroke-dasharray="3 3"/>
+          <text x="50" y="84" font-size="9" fill="#7a857f" letter-spacing="1.5">HEADER · @rendermode = none</text>
+          <text x="50" y="98" font-size="8.5" fill="#7a857f" font-style="italic">Static SSR — plain HTML, no interactivity needed</text>
+          <circle cx="494" cy="88" r="6" fill="#7a857f"/>
+
+          <!-- Article (Static) -->
+          <rect x="36" y="118" width="220" height="120" fill="#faf5ea" stroke="#7a857f" stroke-width="1" stroke-dasharray="3 3"/>
+          <text x="48" y="134" font-size="9" fill="#7a857f" letter-spacing="1.5">ARTICLE BODY</text>
+          <text x="48" y="148" font-size="8.5" fill="#7a857f" font-style="italic">Static SSR</text>
+          <rect x="48" y="160" width="190" height="6" fill="#cfe2df"/>
+          <rect x="48" y="172" width="170" height="6" fill="#cfe2df"/>
+          <rect x="48" y="184" width="180" height="6" fill="#cfe2df"/>
+          <rect x="48" y="196" width="130" height="6" fill="#cfe2df"/>
+          <rect x="48" y="208" width="190" height="6" fill="#cfe2df"/>
+          <rect x="48" y="220" width="100" height="6" fill="#cfe2df"/>
+          <circle cx="246" cy="138" r="6" fill="#7a857f"/>
+
+          <!-- Comments (Server) -->
+          <rect x="266" y="118" width="118" height="120" fill="#faf5ea" stroke="#1a7a75" stroke-width="1.2"/>
+          <text x="276" y="134" font-size="9" fill="#0f5c5c" letter-spacing="1.5">COMMENTS</text>
+          <text x="276" y="148" font-size="8.5" fill="#0f5c5c" font-style="italic">Interactive Server</text>
+          <rect x="276" y="160" width="100" height="40" fill="#cfe2df"/>
+          <rect x="276" y="206" width="56" height="20" fill="#0f5c5c"/>
+          <text x="304" y="220" text-anchor="middle" font-size="8" fill="#faf5ea" letter-spacing="1">POST</text>
+          <circle cx="376" cy="138" r="6" fill="#1a7a75"/>
+
+          <!-- Live chart (WASM) -->
+          <rect x="394" y="118" width="110" height="120" fill="#faf5ea" stroke="#d97757" stroke-width="1.2"/>
+          <text x="402" y="134" font-size="9" fill="#b95a3b" letter-spacing="1.5">LIVE CHART</text>
+          <text x="402" y="148" font-size="8.5" fill="#b95a3b" font-style="italic">Interactive WASM</text>
+          <polyline points="404,220 420,200 436,210 452,180 468,195 484,170 498,178"
+                    fill="none" stroke="#b95a3b" stroke-width="1.5"/>
+          <line x1="404" y1="225" x2="498" y2="225" stroke="#b95a3b" stroke-width=".8"/>
+          <circle cx="494" cy="138" r="6" fill="#d97757"/>
+
+          <!-- Cart widget (Auto) -->
+          <rect x="36" y="248" width="468" height="50" fill="#faf5ea" stroke="#c89b3c" stroke-width="1.2"/>
+          <text x="48" y="266" font-size="9" fill="#9b7720" letter-spacing="1.5">CART WIDGET</text>
+          <text x="48" y="280" font-size="8.5" fill="#9b7720" font-style="italic">Interactive Auto — Server first, then WebAssembly on subsequent visits</text>
+          <circle cx="494" cy="268" r="6" fill="#c89b3c"/>
+
+          <!-- Legend -->
+          <g transform="translate(20,330)">
+            <text x="0" y="0" font-size="10" fill="#0a3f3d" letter-spacing="2">LEGEND</text>
+            <line x1="0" y1="6" x2="500" y2="6" stroke="#d8cdb5" stroke-width="1"/>
+
+            <circle cx="10" cy="28" r="6" fill="#7a857f"/>
+            <text x="24" y="32" font-size="10" fill="#1c2826">Static SSR</text>
+            <text x="24" y="44" font-size="8.5" fill="#7a857f">cheap · no JS · cacheable</text>
+
+            <circle cx="140" cy="28" r="6" fill="#1a7a75"/>
+            <text x="154" y="32" font-size="10" fill="#1c2826">Interactive Server</text>
+            <text x="154" y="44" font-size="8.5" fill="#7a857f">SignalR circuit</text>
+
+            <circle cx="290" cy="28" r="6" fill="#d97757"/>
+            <text x="304" y="32" font-size="10" fill="#1c2826">Interactive WASM</text>
+            <text x="304" y="44" font-size="8.5" fill="#7a857f">runs in the browser</text>
+
+            <circle cx="430" cy="28" r="6" fill="#c89b3c"/>
+            <text x="444" y="32" font-size="10" fill="#1c2826">Interactive Auto</text>
+            <text x="444" y="44" font-size="8.5" fill="#7a857f">Server → WASM</text>
+          </g>
+
+          <!-- caption-ish note -->
+          <text x="270" y="468" text-anchor="middle" font-size="9" fill="#7a857f" font-style="italic">
+            One project. One set of components. Different runtimes, chosen per component.
+          </text>
+        </svg>
+        <div class="fig-cap">FIG 04 — In a Blazor Web App, each component declares its own render mode. The same page can mix static HTML, a SignalR-backed widget, and a WASM-rendered chart.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMPARISON TABLE ============ -->
+  <section class="compare reveal">
+    <div class="sub">A side-by-side</div>
+    <h2>At a glance.</h2>
+    <div style="overflow-x:auto">
+      <table class="table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Blazor Server</th>
+            <th>Blazor WASM</th>
+            <th>Blazor Hybrid</th>
+            <th>Blazor Web App<br><span style="text-transform:none;color:var(--muted);font-weight:400">(mixed modes)</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Where C# runs</td>
+            <td>Server</td>
+            <td>Browser (WASM)</td>
+            <td>Native app process</td>
+            <td>Either / both</td>
+          </tr>
+          <tr>
+            <td>Initial download</td>
+            <td><span class="pill pill-good">Tiny</span></td>
+            <td><span class="pill pill-bad">Large</span></td>
+            <td><span class="pill pill-mid">App install</span></td>
+            <td><span class="pill pill-good">Tiny (SSR)</span></td>
+          </tr>
+          <tr>
+            <td>Needs network</td>
+            <td><span class="pill pill-bad">Always</span></td>
+            <td><span class="pill pill-good">For data only</span></td>
+            <td><span class="pill pill-good">No</span></td>
+            <td>Depends on mode</td>
+          </tr>
+          <tr>
+            <td>Offline-capable</td>
+            <td><span class="pill pill-bad">No</span></td>
+            <td><span class="pill pill-good">Yes (PWA)</span></td>
+            <td><span class="pill pill-good">Yes</span></td>
+            <td>Per component</td>
+          </tr>
+          <tr>
+            <td>Direct DB / secrets</td>
+            <td><span class="pill pill-good">Yes</span></td>
+            <td><span class="pill pill-bad">No — API only</span></td>
+            <td><span class="pill pill-good">Yes (local)</span></td>
+            <td>Yes, in server-mode components</td>
+          </tr>
+          <tr>
+            <td>UI latency</td>
+            <td>Round-trip per event</td>
+            <td>Instant after load</td>
+            <td>Instant</td>
+            <td>Per component</td>
+          </tr>
+          <tr>
+            <td>Scales by…</td>
+            <td>Connected users</td>
+            <td>CDN bandwidth</td>
+            <td>n/a (per-device)</td>
+            <td>Mostly CDN + per-user circuits</td>
+          </tr>
+          <tr>
+            <td>Year shipped</td>
+            <td>.NET Core 3.0 · 2019</td>
+            <td>.NET 5 · 2020</td>
+            <td>.NET 6 · 2021</td>
+            <td>.NET 8 · 2023</td>
+          </tr>
+          <tr>
+            <td>Industry uptake</td>
+            <td><span class="pill pill-good">Dominant in enterprise</span></td>
+            <td><span class="pill pill-mid">Healthy, niche</span></td>
+            <td><span class="pill pill-bad">Small</span></td>
+            <td><span class="pill pill-good">Default for new projects</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ DECISION GUIDE ============ -->
+  <section class="decide reveal">
+    <div class="sub" style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--clay-500);margin-bottom:12px">A short steer</div>
+    <h2>So — which should you reach for?</h2>
+
+    <div class="decide-grid">
+      <div class="scenario">
+        <div class="a">→ Blazor Server (or Web App, Server mode)</div>
+        <div class="q">"It's an internal tool. Users are on the corporate network. I want it shipped this quarter."</div>
+        <p>Cheapest dev experience, smallest payload, direct DB access. The default answer for line-of-business apps in .NET shops.</p>
+      </div>
+
+      <div class="scenario">
+        <div class="a">→ Blazor WebAssembly (or Web App, WASM mode)</div>
+        <div class="q">"It's a public SaaS, possibly offline, and I want to host it on a CDN."</div>
+        <p>Pay for client CPU, not server compute. Scales like a static site. Accept the bigger first-load in exchange for snappy interaction afterwards.</p>
+      </div>
+
+      <div class="scenario">
+        <div class="a">→ Blazor Hybrid (MAUI)</div>
+        <div class="q">"I already have a Blazor app and now I need it on iOS, Android, or as a desktop app."</div>
+        <p>Reuse your components in a native shell. You give up some platform-native feel; you gain full device API access and a single codebase.</p>
+      </div>
+
+      <div class="scenario">
+        <div class="a">→ Blazor Web App, with mixed modes</div>
+        <div class="q">"It's a new project in 2024+ and I'm not sure yet."</div>
+        <p>Start here. Render most things statically, opt into Interactive Server where you need quick wins, reach for WASM (or Auto) on the few components that benefit from running on the client.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Benefact Field Notes · Vol. I · No. 04</div>
+    <div>Set in <a href="https://fonts.google.com/specimen/Fraunces">Fraunces</a>, <a href="https://fonts.google.com/specimen/Newsreader">Newsreader</a> &amp; <a href="https://fonts.google.com/specimen/JetBrains+Mono">JetBrains Mono</a></div>
+  </footer>
+
+</div>
+
+<script>
+  // gentle reveal on scroll
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  },{threshold:.08});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>

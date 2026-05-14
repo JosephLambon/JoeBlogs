@@ -71,6 +71,7 @@ else
                         }
                         else
                         {
+                            <a class="jb-admin-edit" href="@($"/admin/posts/edit/{post.Id}")">Edit</a>
                             <button type="button" class="jb-admin-delete"
                                     @onclick="() => RequestDelete(post.Id)">
                                 Delete

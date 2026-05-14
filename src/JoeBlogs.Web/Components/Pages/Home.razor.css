@@ -2,19 +2,27 @@
     margin-bottom: var(--gap-day);
 }
 
-.jb-day + .jb-day {
-    border-top: 1px solid var(--rule-soft);
-    padding-top: var(--gap-post);
-}
-
 .jb-day-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-top: 14px;
+    border-top: 2px solid var(--accent);
     font-family: var(--font-meta);
     font-size: 18px;
-    font-weight: 500;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: var(--ink-faint);
+    color: var(--ink);
     margin-bottom: 28px;
+}
+
+.jb-day-count {
+    margin-left: auto;
+    color: var(--ink-faint);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
 }
 
 .jb-day-posts ::deep .jb-post + .jb-post {
