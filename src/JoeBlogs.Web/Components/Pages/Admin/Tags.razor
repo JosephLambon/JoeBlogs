@@ -1,0 +1,136 @@
+@page "/admin/tags"
+@layout AdminLayout
+@attribute [Authorize(Policy = "AdminOnly")]
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+
+@inject TagService TagService
+
+<PageTitle>Admin · Tags</PageTitle>
+
+<div class="jb-admin-toolbar">
+    <a class="jb-admin-back" href="/admin/dashboard">← dashboard</a>
+    <LoginDisplay />
+</div>
+
+<div class="jb-admin-heading-row">
+    <h1>Tags</h1>
+</div>
+
+<EditForm Model="_form" OnValidSubmit="CreateAsync" FormName="create-tag" class="jb-admin-tag-form">
+    <DataAnnotationsValidator />
+    <label for="tag-name" class="jb-admin-tag-form-label">New tag</label>
+    <div class="jb-admin-tag-form-row">
+        <InputText id="tag-name" @bind-Value="_form.Name" class="jb-admin-tag-input" placeholder="Tag name" />
+        <button type="submit" class="jb-admin-tag-create">Add</button>
+    </div>
+    <ValidationMessage For="() => _form.Name" class="jb-admin-tag-error" />
+    @if (!string.IsNullOrEmpty(_createError))
+    {
+        <p class="jb-admin-tag-error">@_createError</p>
+    }
+</EditForm>
+
+@if (_tags is null)
+{
+    <p class="jb-admin-loading">Loading…</p>
+}
+else if (_tags.Count == 0)
+{
+    <p class="jb-admin-empty">No tags yet.</p>
+}
+else
+{
+    <table class="jb-admin-tags">
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Slug</th>
+                <th scope="col">Posts</th>
+                <th scope="col" class="jb-admin-actions-col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var tag in _tags)
+            {
+                <tr>
+                    <td>@tag.Name</td>
+                    <td>@tag.Slug</td>
+                    <td>@tag.PostCount</td>
+                    <td class="jb-admin-actions">
+                        @if (_pendingDeleteId == tag.Id)
+                        {
+                            <span class="jb-admin-delete-prompt">Delete this tag?</span>
+                            <button type="button" class="jb-admin-delete-confirm"
+                                    @onclick="() => ConfirmDeleteAsync(tag.Id)">
+                                Confirm
+                            </button>
+                            <button type="button" class="jb-admin-delete-cancel"
+                                    @onclick="CancelDelete">
+                                Cancel
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="jb-admin-delete"
+                                    @onclick="() => RequestDelete(tag.Id)">
+                                Delete
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<TagDto>? _tags;
+    private int? _pendingDeleteId;
+    private string? _createError;
+
+    private CreateTagDto _form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _tags = await TagService.GetAllTagsWithCountsAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        _createError = null;
+        try
+        {
+            await TagService.CreateTagAsync(new CreateTagDto { Name = _form.Name.Trim() });
+            _form.Name = string.Empty;
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _createError = ex.Message;
+        }
+    }
+
+    private void RequestDelete(int id)
+    {
+        _pendingDeleteId = id;
+    }
+
+    private void CancelDelete()
+    {
+        _pendingDeleteId = null;
+    }
+
+    private async Task ConfirmDeleteAsync(int id)
+    {
+        await TagService.DeleteTagAsync(id);
+        _pendingDeleteId = null;
+        await LoadAsync();
+    }
+}
