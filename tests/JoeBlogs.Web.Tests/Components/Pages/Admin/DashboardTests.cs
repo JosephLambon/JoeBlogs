@@ -54,6 +54,20 @@ public class DashboardTests : BunitContext
     }
 
     [Fact]
+    public void Dashboard_renders_link_to_manage_tags_when_authorized()
+    {
+        var authContext = this.AddAuthorization();
+        authContext.SetAuthorized("admin@example.com");
+
+        var cut = Render<Dashboard>();
+
+        var link = cut.FindAll("a")
+            .FirstOrDefault(a => a.GetAttribute("href") == "/admin/tags");
+        link.Should().NotBeNull();
+        link!.TextContent.Should().Be("Manage tags");
+    }
+
+    [Fact]
     public void Dashboard_renders_signout_link_when_authorized()
     {
         var authContext = this.AddAuthorization();
