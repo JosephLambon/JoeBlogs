@@ -1,0 +1,100 @@
+@page "/admin/posts/edit/{Id:int}"
+@layout AdminLayout
+@attribute [Authorize(Policy = "AdminOnly")]
+@rendermode InteractiveServer
+@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Core.Services
+
+@inject PostService PostService
+@inject TagService TagService
+@inject NavigationManager Navigation
+
+<PageTitle>Admin · Edit post</PageTitle>
+
+<div class="jb-admin-toolbar">
+    <a class="jb-admin-back" href="/admin/posts">← posts</a>
+    <LoginDisplay />
+</div>
+
+<h1>Edit post</h1>
+
+@if (_loading)
+{
+    <p class="jb-admin-loading">Loading…</p>
+}
+else if (_notFound)
+{
+    <p class="jb-admin-empty" role="alert">Post not found.</p>
+}
+else
+{
+    <PostEditor Model="@_model"
+                Tags="@_tags"
+                FormName="@($"edit-post-{Id}")"
+                SubmitLabel="Update post"
+                SubmittingLabel="Updating…"
+                IsSubmitting="@_isSubmitting"
+                ErrorMessage="@_errorMessage"
+                OnValidSubmit="HandleValidSubmitAsync" />
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private PostEditorModel _model = new();
+    private IReadOnlyList<TagDto>? _tags;
+    private bool _loading = true;
+    private bool _notFound;
+    private bool _isSubmitting;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var post = await PostService.GetPostByIdAsync(Id);
+        if (post is null)
+        {
+            _notFound = true;
+            _loading = false;
+            return;
+        }
+
+        _tags = await TagService.GetAllTagsAsync();
+        _model = new PostEditorModel
+        {
+            Title = post.Title,
+            Content = post.Content,
+            DisplayInFull = post.DisplayInFull,
+            IsPublished = post.IsPublished,
+            TagIds = post.Tags.Select(t => t.Id).ToList()
+        };
+        _loading = false;
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        if (_isSubmitting) return;
+
+        _isSubmitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            var dto = new UpdatePostDto
+            {
+                Id = Id,
+                Title = _model.Title,
+                Content = _model.Content,
+                DisplayInFull = _model.DisplayInFull,
+                IsPublished = _model.IsPublished,
+                TagIds = _model.TagIds.ToList()
+            };
+            await PostService.UpdatePostAsync(dto);
+            Navigation.NavigateTo("/admin/posts");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Could not update post: {ex.Message}";
+            _isSubmitting = false;
+        }
+    }
+}

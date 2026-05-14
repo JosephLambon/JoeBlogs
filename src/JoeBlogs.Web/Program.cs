@@ -1,6 +1,5 @@
 using JoeBlogs.Core.Interfaces;
 using JoeBlogs.Core.Services;
-using JoeBlogs.Infrastructure;
 using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
 using JoeBlogs.Web.Authorization;
@@ -25,7 +24,6 @@ builder.Services.AddDbContextFactory<BlogDbContext>(options =>
 // Repositories
 builder.Services.AddScoped<IPostRepository, PostRepository>();
 builder.Services.AddScoped<ITagRepository, TagRepository>();
-builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Services
 builder.Services.AddScoped<PostService>();

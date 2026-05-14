@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JoeBlogs — Landing Page Alternatives</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+  /* ─── Mirror of the production design system ─── */
+  :root {
+    --paper:        oklch(0.965 0.018 78);
+    --paper-2:      oklch(0.945 0.022 76);
+    --paper-3:      oklch(0.92  0.025 74);
+    --ink:          oklch(0.28  0.025 50);
+    --ink-soft:     oklch(0.45  0.020 55);
+    --ink-faint:    oklch(0.62  0.015 60);
+    --rule:         oklch(0.82  0.020 65);
+    --rule-soft:    oklch(0.88  0.015 70);
+    --link:         #1a3ec9;
+    --link-visited: #6a2a8a;
+    --link-hover:   #d04a16;
+    --accent:       #c2461a;   /* one accent, drawn from existing hover orange */
+    --pill-bg:      oklch(0.90 0.030 68);
+    --pill-bg-hov:  oklch(0.86 0.040 65);
+    --pill-fg:      oklch(0.32 0.030 55);
+
+    --font-body:    'IBM Plex Serif', Georgia, 'Times New Roman', serif;
+    --font-meta:    'IBM Plex Mono', ui-monospace, Menlo, monospace;
+
+    --gap-day:      48px;
+    --gap-post:     24px;
+    --pad-page:     56px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: var(--link); text-decoration: 1px solid underline; text-underline-offset: 2px; }
+  a:visited { color: var(--link-visited); }
+  a:hover { color: var(--link-hover); }
+  h1, h2, h3, h4 { margin: 0; }
+  p { margin: 0; }
+
+  /* ─── Chrome (tab switcher only — not part of any variant) ─── */
+  .chrome {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    padding: 12px 24px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    font-family: var(--font-meta); font-size: 12px;
+  }
+  .chrome .title { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  .chrome .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chrome button {
+    font: inherit; color: var(--ink-soft); background: transparent;
+    border: 1px solid var(--rule); padding: 5px 10px; cursor: pointer;
+    letter-spacing: 0.04em;
+  }
+  .chrome button:hover { color: var(--ink); border-color: var(--ink-soft); }
+  .chrome button[aria-selected="true"] {
+    background: var(--ink); color: var(--paper); border-color: var(--ink);
+  }
+  .chrome .note { color: var(--ink-faint); margin-left: auto; }
+  .variant { display: none; }
+  .variant[data-active="true"] { display: block; }
+  .variant-meta {
+    max-width: 960px; margin: 18px auto 0; padding: 0 var(--pad-page);
+    font-family: var(--font-meta); font-size: 12px; color: var(--ink-soft);
+    letter-spacing: 0.04em; border-bottom: 1px dotted var(--rule); padding-bottom: 16px;
+  }
+  .variant-meta strong { color: var(--ink); font-weight: 600; letter-spacing: 0.08em; }
+  .variant-meta em { font-style: normal; color: var(--accent); text-transform: uppercase; }
+
+  /* ════════════════════════════════════════════════════════════════
+     SHARED LAYOUT (matches production: masthead, two-col grid, footer)
+     ════════════════════════════════════════════════════════════════ */
+  .page {
+    max-width: 960px; margin: 0 auto;
+    padding: 32px var(--pad-page) 64px;
+  }
+  .jb-header { padding-top: 8px; padding-bottom: 14px; }
+  .jb-mast-link { text-decoration: none; color: var(--ink); display: inline-block; }
+  .jb-mast-big {
+    font-family: var(--font-meta);
+    color: var(--ink);
+    font-size: 10px; line-height: 1.05;
+    margin: 0; white-space: pre;
+  }
+  .jb-subhead {
+    font-family: var(--font-meta);
+    font-size: 12px; color: var(--ink-soft);
+    margin-top: 6px;
+  }
+  .jb-subhead a { color: var(--ink); text-decoration: none; }
+  .jb-subhead a:hover { color: var(--accent); }
+
+  .jb-grid {
+    display: grid;
+    grid-template-columns: 1fr 220px;
+    gap: 56px;
+    margin-top: 36px;
+  }
+
+  /* Day grouping — matches production */
+  .jb-day { margin-bottom: var(--gap-day); }
+  .jb-day + .jb-day { border-top: 1px solid var(--rule-soft); padding-top: var(--gap-post); }
+  .jb-day-heading {
+    font-family: var(--font-meta);
+    font-size: 18px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--ink-faint);
+    margin-bottom: 28px;
+  }
+  .jb-day-posts .jb-post + .jb-post {
+    border-top: 1px solid var(--rule-soft);
+    margin-top: var(--gap-post);
+    padding-top: var(--gap-post);
+  }
+
+  /* Post card — matches production */
+  .jb-time {
+    display: block; font-family: var(--font-meta);
+    font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+    color: var(--ink-faint); margin-bottom: 8px;
+  }
+  .jb-title {
+    font-family: var(--font-body);
+    font-size: 22px; font-weight: 600;
+    line-height: 1.2; margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .jb-title a { text-decoration: 1px solid underline; color: var(--link); }
+  .jb-title a:visited { color: var(--link-visited); }
+  .jb-title a:hover { color: var(--link-hover); }
+  .jb-body { margin: 0 0 10px; max-width: 64ch; }
+  .jb-meta {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    font-family: var(--font-meta); font-size: 12px; color: var(--ink-faint);
+  }
+  .jb-readtime { padding-right: 4px; }
+  .jb-readtime::before { content: '· '; opacity: .6; }
+  .jb-tags { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .jb-pill {
+    display: inline-block;
+    background: var(--pill-bg); color: var(--pill-fg);
+    font-family: var(--font-meta); font-size: 11px;
+    padding: 2px 8px; border-radius: 2px;
+    text-decoration: none; letter-spacing: 0.02em;
+  }
+  .jb-pill:hover { background: var(--pill-bg-hov); color: var(--pill-fg); }
+
+  /* Sidebar */
+  .jb-sidebar {
+    align-self: start; position: sticky; top: 24px;
+    font-family: var(--font-meta); font-size: 13px;
+  }
+  .jb-side-block {
+    margin-bottom: 28px; padding-bottom: 20px;
+    border-bottom: 1px dotted var(--rule);
+  }
+  .jb-side-block-last { border-bottom: 0; }
+  .jb-side-h {
+    font-family: var(--font-meta); font-size: 11px;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--ink-faint); margin: 0 0 12px; font-weight: 600;
+  }
+  .jb-side-text { color: var(--ink); line-height: 1.5; }
+  .jb-side-links { list-style: none; margin: 0; padding: 0; }
+  .jb-side-links li { padding: 2px 0; }
+  .jb-side-tagcloud {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+
+  /* Footer */
+  .jb-footer {
+    margin-top: 64px; padding-top: 18px;
+    border-top: 1px solid var(--rule);
+    font-family: var(--font-meta); font-size: 11px;
+    color: var(--ink-faint);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+  .jb-footer a { color: var(--ink-soft); text-decoration: none; }
+  .jb-footer a:hover { color: var(--accent); }
+
+  /* ════════════════════════════════════════════════════════════════
+     V1 — DAY HEADING EMPHASIS
+     Tweak: day heading gets a rust rule above and a small chip showing
+     post count. First post of the latest day gets a tiny "LATEST" kicker.
+     Everything else unchanged.
+     ════════════════════════════════════════════════════════════════ */
+  .v1 .jb-day-heading {
+    display: flex; align-items: baseline; gap: 14px;
+    padding-top: 14px;
+    border-top: 2px solid var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .v1 .jb-day-heading .count {
+    margin-left: auto;
+    color: var(--ink-faint);
+    font-size: 11px; letter-spacing: 0.12em;
+  }
+  .v1 .jb-day + .jb-day { border-top: 0; padding-top: 0; }
+  .v1 .latest-kicker {
+    display: inline-block;
+    font-family: var(--font-meta); font-size: 10px;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600;
+    margin-right: 10px;
+  }
+
+  /* ════════════════════════════════════════════════════════════════
+     V2 — FEATURED FIRST POST
+     Tweak: the very latest post sits in a soft paper-2 panel with a
+     rust left-rule. Visually anchors "what's new". All other cards
+     unchanged.
+     ════════════════════════════════════════════════════════════════ */
+  .v2 .jb-post.featured {
+    background: var(--paper-2);
+    border-left: 3px solid var(--accent);
+    padding: 18px 22px 18px 22px;
+    margin-bottom: 4px;
+  }
+  .v2 .jb-post.featured .jb-time {
+    color: var(--accent);
+  }
+  .v2 .jb-post.featured .jb-title { font-size: 26px; }
+  .v2 .jb-day-posts .jb-post.featured + .jb-post {
+    border-top: 0; margin-top: var(--gap-post);
+  }
+
+  /* ════════════════════════════════════════════════════════════════
+     V3 — DROPCAP ON HERO POST
+     Tweak: the most recent post gets a serif dropcap and a slightly
+     bigger title. Editorial flourish, otherwise stock layout.
+     ════════════════════════════════════════════════════════════════ */
+  .v3 .jb-post.hero .jb-title { font-size: 28px; line-height: 1.15; }
+  .v3 .jb-post.hero .jb-body { font-size: 17px; line-height: 1.6; }
+  .v3 .jb-post.hero .jb-body > p:first-of-type::first-letter {
+    font-family: var(--font-body);
+    font-size: 58px;
+    line-height: 0.85;
+    font-weight: 600;
+    float: left;
+    padding: 6px 10px 0 0;
+    color: var(--accent);
+  }
+
+  /* ════════════════════════════════════════════════════════════════
+     V4 — DAY-MARKER GUTTER RULE
+     Tweak: a thin vertical rail runs down the left of the main
+     column; each day heading has a small filled disc on it. The day
+     heading also gets the day-of-week pulled out in big serif.
+     ════════════════════════════════════════════════════════════════ */
+  .v4 .jb-main { position: relative; padding-left: 28px; }
+  .v4 .jb-main::before {
+    content: ""; position: absolute;
+    left: 6px; top: 8px; bottom: 8px;
+    width: 1px; background: var(--rule);
+  }
+  .v4 .jb-day { position: relative; }
+  .v4 .jb-day::before {
+    content: "";
+    position: absolute;
+    left: -28px; top: 8px;
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+  .v4 .jb-day.now::before {
+    background: var(--accent); border-color: var(--accent);
+  }
+  .v4 .jb-day-heading {
+    display: flex; align-items: baseline; gap: 14px;
+  }
+  .v4 .jb-day-heading .dow {
+    font-family: var(--font-body);
+    font-size: 22px; font-weight: 600;
+    text-transform: none; letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .v4 .jb-day + .jb-day { border-top: 0; padding-top: var(--gap-post); }
+
+  /* ════════════════════════════════════════════════════════════════
+     V5 — DAY SUMMARY RIBBON
+     Tweak: a quiet mono ribbon sits inline with each day heading,
+     summarising "N posts · M min reading". One rust digit pulls the
+     eye. Nothing else changes.
+     ════════════════════════════════════════════════════════════════ */
+  .v5 .jb-day-heading {
+    display: flex; align-items: baseline;
+    border-bottom: 1px dotted var(--rule);
+    padding-bottom: 10px;
+  }
+  .v5 .jb-day-heading .ribbon {
+    margin-left: auto;
+    font-family: var(--font-meta); font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ink-faint);
+    text-transform: none;
+  }
+  .v5 .jb-day-heading .ribbon b {
+    color: var(--accent); font-weight: 600;
+  }
+
+  /* ─── Mobile ─── */
+  @media (max-width: 768px) {
+    .page { padding: 20px 20px 48px; }
+    .jb-grid { grid-template-columns: 1fr; gap: 36px; }
+    .jb-sidebar { position: static; }
+    .v4 .jb-main { padding-left: 16px; }
+    .v4 .jb-main::before { left: 2px; }
+    .v4 .jb-day::before { left: -16px; }
+    .jb-mast-big { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="chrome" role="tablist" aria-label="Layout variants">
+  <span class="title">JoeBlogs — landing variants</span>
+  <div class="tabs">
+    <button role="tab" aria-selected="true"  data-target="v1">01 · Day Emphasis</button>
+    <button role="tab" aria-selected="false" data-target="v2">02 · Featured First</button>
+    <button role="tab" aria-selected="false" data-target="v3">03 · Hero Dropcap</button>
+    <button role="tab" aria-selected="false" data-target="v4">04 · Timeline Gutter</button>
+    <button role="tab" aria-selected="false" data-target="v5">05 · Day Ribbon</button>
+  </div>
+  <span class="note">stock palette · IBM Plex · one rust accent</span>
+</div>
+
+<!-- ════════════════════ Reusable masthead + sidebar templates inlined per variant ════════════════════ -->
+
+<!-- ─── V1 ─── -->
+<section class="variant v1" id="v1" data-active="true" role="tabpanel">
+  <div class="variant-meta">
+    <strong>01 · DAY EMPHASIS</strong> &nbsp;·&nbsp;
+    <em>Distinctive moment:</em> day heading gains a rust rule above + post-count chip on the right.
+    Top day's first post wears a small <em>LATEST</em> kicker. Otherwise identical to production.
+  </div>
+
+  <div class="page">
+    <header class="jb-header">
+      <a href="/" class="jb-mast-link"><pre class="jb-mast-big">
+                      _                       _                                    _        _
+  (_)  ___    ___    | |   __ _   _ __ ___   | |__     ___    _ __     '  ___    | |__    | |   ___     __ _
+  | | / _ \  / _ \   | |  / _` | | '_ ` _ \  | '_ \   / _ \  | '_ \    /  / __|   | '_ \   | |  / _ \   / _` |
+  | || (_) ||  __/   | | | (_| | | | | | | | | |_) | | (_) | | | | |      \__ \   | |_) |  | | | (_) | | (_| |
+ _/ | \___/  \___|   |_|  \__,_| |_| |_| |_| |_.__/   \___/  |_| |_|      |___/   |_.__/   |_|  \___/   \__, |
+|__/                                                                                                    |___/</pre></a>
+      <p class="jb-subhead">reviews, wonderings and small experiments &mdash; <a href="#">about</a> &middot; <a href="#">tags</a> &middot; <a href="#">contact</a></p>
+    </header>
+
+    <div class="jb-grid">
+      <main class="jb-main">
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Thursday 14 May 2026 <span class="count">2 posts</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T09:42">09:42</time>
+              <h2 class="jb-title"><span class="latest-kicker">Latest</span><a href="#">The audit log was right. The auditors weren't.</a></h2>
+              <div class="jb-body"><p>For three weeks the duplicate-record alerts kept firing on the same six tenants, and we ignored them. By the time legal asked for a clean export, the noise had been the signal for nineteen days.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">11 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T18:04">18:04</time>
+              <h2 class="jb-title"><a href="#">EF Core's split queries are not a free lunch</a></h2>
+              <div class="jb-body"><p>One round-trip becomes three. On a busy connection pool that math doesn't always help.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">4 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Tuesday 12 May 2026 <span class="count">1 post</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-12T22:30">22:30</time>
+              <h2 class="jb-title"><a href="#">A tiny ASCII masthead, regenerated</a></h2>
+              <div class="jb-body"><p>Replacing the figlet output with hand-tuned glyphs. Two evenings, no regrets.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">ascii</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Monday 11 May 2026 <span class="count">2 posts</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T12:15">12:15</time>
+              <h2 class="jb-title"><a href="#">Reading <em>Software Design for Flexibility</em></a></h2>
+              <div class="jb-body"><p>The early chapters underwhelm. By chapter four it has its hooks in you.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">6 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">scheme</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T08:50">08:50</time>
+              <h2 class="jb-title"><a href="#">A defence of the lowly Dictionary&lt;TKey,TValue&gt;</a></h2>
+              <div class="jb-body"><p>Yes, you have Redis. You probably still want one of these.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">dotnet</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="jb-sidebar">
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">About</h3>
+          <p class="jb-side-text">.NET engineer in the UK. Writing about Blazor, EF Core, observability, and the occasional book.</p>
+        </section>
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">Tags</h3>
+          <div class="jb-side-tagcloud">
+            <a class="jb-pill" href="#">blazor</a><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a><a class="jb-pill" href="#">dotnet</a><a class="jb-pill" href="#">scheme</a><a class="jb-pill" href="#">ascii</a>
+          </div>
+        </section>
+        <section class="jb-side-block jb-side-block-last">
+          <h3 class="jb-side-h">Elsewhere</h3>
+          <ul class="jb-side-links">
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+            <li><a href="#">rss</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="jb-footer">
+      <span>&copy; 2026 Joe Lambon</span>
+      <span><a href="#">colophon</a> &middot; <a href="#">back to top</a></span>
+    </footer>
+  </div>
+</section>
+
+<!-- ─── V2 ─── -->
+<section class="variant v2" id="v2" data-active="false" role="tabpanel">
+  <div class="variant-meta">
+    <strong>02 · FEATURED FIRST</strong> &nbsp;·&nbsp;
+    <em>Distinctive moment:</em> the latest post sits in a soft paper panel with a rust left-rule
+    and an enlarged title. Everything below it is the stock card. Anchors "what's new" without shouting.
+  </div>
+
+  <div class="page">
+    <header class="jb-header">
+      <a href="/" class="jb-mast-link"><pre class="jb-mast-big">
+                      _                       _                                    _        _
+  (_)  ___    ___    | |   __ _   _ __ ___   | |__     ___    _ __     '  ___    | |__    | |   ___     __ _
+  | | / _ \  / _ \   | |  / _` | | '_ ` _ \  | '_ \   / _ \  | '_ \    /  / __|   | '_ \   | |  / _ \   / _` |
+  | || (_) ||  __/   | | | (_| | | | | | | | | |_) | | (_) | | | | |      \__ \   | |_) |  | | | (_) | | (_| |
+ _/ | \___/  \___|   |_|  \__,_| |_| |_| |_| |_.__/   \___/  |_| |_|      |___/   |_.__/   |_|  \___/   \__, |
+|__/                                                                                                    |___/</pre></a>
+      <p class="jb-subhead">reviews, wonderings and small experiments &mdash; <a href="#">about</a> &middot; <a href="#">tags</a> &middot; <a href="#">contact</a></p>
+    </header>
+
+    <div class="jb-grid">
+      <main class="jb-main">
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Thursday 14 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post featured">
+              <time class="jb-time" datetime="2026-05-14T09:42">09:42 · latest</time>
+              <h2 class="jb-title"><a href="#">The audit log was right. The auditors weren't.</a></h2>
+              <div class="jb-body"><p>For three weeks the duplicate-record alerts kept firing on the same six tenants, and we ignored them. By the time legal asked for a clean export, the noise had been the signal for nineteen days.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">11 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T18:04">18:04</time>
+              <h2 class="jb-title"><a href="#">EF Core's split queries are not a free lunch</a></h2>
+              <div class="jb-body"><p>One round-trip becomes three. On a busy connection pool that math doesn't always help.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">4 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Tuesday 12 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-12T22:30">22:30</time>
+              <h2 class="jb-title"><a href="#">A tiny ASCII masthead, regenerated</a></h2>
+              <div class="jb-body"><p>Replacing the figlet output with hand-tuned glyphs. Two evenings, no regrets.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">ascii</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Monday 11 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T12:15">12:15</time>
+              <h2 class="jb-title"><a href="#">Reading <em>Software Design for Flexibility</em></a></h2>
+              <div class="jb-body"><p>The early chapters underwhelm. By chapter four it has its hooks in you.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">6 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">scheme</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T08:50">08:50</time>
+              <h2 class="jb-title"><a href="#">A defence of the lowly Dictionary&lt;TKey,TValue&gt;</a></h2>
+              <div class="jb-body"><p>Yes, you have Redis. You probably still want one of these.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">dotnet</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="jb-sidebar">
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">About</h3>
+          <p class="jb-side-text">.NET engineer in the UK. Writing about Blazor, EF Core, observability, and the occasional book.</p>
+        </section>
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">Tags</h3>
+          <div class="jb-side-tagcloud">
+            <a class="jb-pill" href="#">blazor</a><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a><a class="jb-pill" href="#">dotnet</a><a class="jb-pill" href="#">scheme</a><a class="jb-pill" href="#">ascii</a>
+          </div>
+        </section>
+        <section class="jb-side-block jb-side-block-last">
+          <h3 class="jb-side-h">Elsewhere</h3>
+          <ul class="jb-side-links">
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+            <li><a href="#">rss</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="jb-footer">
+      <span>&copy; 2026 Joe Lambon</span>
+      <span><a href="#">colophon</a> &middot; <a href="#">back to top</a></span>
+    </footer>
+  </div>
+</section>
+
+<!-- ─── V3 ─── -->
+<section class="variant v3" id="v3" data-active="false" role="tabpanel">
+  <div class="variant-meta">
+    <strong>03 · HERO DROPCAP</strong> &nbsp;·&nbsp;
+    <em>Distinctive moment:</em> the most recent post gains an editorial dropcap on its first paragraph
+    and a slightly larger title (28px). Pure typographic emphasis — no panels, no colour blocks.
+  </div>
+
+  <div class="page">
+    <header class="jb-header">
+      <a href="/" class="jb-mast-link"><pre class="jb-mast-big">
+                      _                       _                                    _        _
+  (_)  ___    ___    | |   __ _   _ __ ___   | |__     ___    _ __     '  ___    | |__    | |   ___     __ _
+  | | / _ \  / _ \   | |  / _` | | '_ ` _ \  | '_ \   / _ \  | '_ \    /  / __|   | '_ \   | |  / _ \   / _` |
+  | || (_) ||  __/   | | | (_| | | | | | | | | |_) | | (_) | | | | |      \__ \   | |_) |  | | | (_) | | (_| |
+ _/ | \___/  \___|   |_|  \__,_| |_| |_| |_| |_.__/   \___/  |_| |_|      |___/   |_.__/   |_|  \___/   \__, |
+|__/                                                                                                    |___/</pre></a>
+      <p class="jb-subhead">reviews, wonderings and small experiments &mdash; <a href="#">about</a> &middot; <a href="#">tags</a> &middot; <a href="#">contact</a></p>
+    </header>
+
+    <div class="jb-grid">
+      <main class="jb-main">
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Thursday 14 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post hero">
+              <time class="jb-time" datetime="2026-05-14T09:42">09:42</time>
+              <h2 class="jb-title"><a href="#">The audit log was right. The auditors weren't.</a></h2>
+              <div class="jb-body"><p>For three weeks the duplicate-record alerts kept firing on the same six tenants, and we ignored them. The shape was wrong — duplicates on these accounts had been normal since the migration — so on-call muted the page and the runbook quietly grew a paragraph telling future on-call to do the same.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">11 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T18:04">18:04</time>
+              <h2 class="jb-title"><a href="#">EF Core's split queries are not a free lunch</a></h2>
+              <div class="jb-body"><p>One round-trip becomes three. On a busy connection pool that math doesn't always help.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">4 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Tuesday 12 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-12T22:30">22:30</time>
+              <h2 class="jb-title"><a href="#">A tiny ASCII masthead, regenerated</a></h2>
+              <div class="jb-body"><p>Replacing the figlet output with hand-tuned glyphs. Two evenings, no regrets.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">ascii</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Monday 11 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T12:15">12:15</time>
+              <h2 class="jb-title"><a href="#">Reading <em>Software Design for Flexibility</em></a></h2>
+              <div class="jb-body"><p>The early chapters underwhelm. By chapter four it has its hooks in you.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">6 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">scheme</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T08:50">08:50</time>
+              <h2 class="jb-title"><a href="#">A defence of the lowly Dictionary&lt;TKey,TValue&gt;</a></h2>
+              <div class="jb-body"><p>Yes, you have Redis. You probably still want one of these.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">dotnet</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="jb-sidebar">
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">About</h3>
+          <p class="jb-side-text">.NET engineer in the UK. Writing about Blazor, EF Core, observability, and the occasional book.</p>
+        </section>
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">Tags</h3>
+          <div class="jb-side-tagcloud">
+            <a class="jb-pill" href="#">blazor</a><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a><a class="jb-pill" href="#">dotnet</a><a class="jb-pill" href="#">scheme</a><a class="jb-pill" href="#">ascii</a>
+          </div>
+        </section>
+        <section class="jb-side-block jb-side-block-last">
+          <h3 class="jb-side-h">Elsewhere</h3>
+          <ul class="jb-side-links">
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+            <li><a href="#">rss</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="jb-footer">
+      <span>&copy; 2026 Joe Lambon</span>
+      <span><a href="#">colophon</a> &middot; <a href="#">back to top</a></span>
+    </footer>
+  </div>
+</section>
+
+<!-- ─── V4 ─── -->
+<section class="variant v4" id="v4" data-active="false" role="tabpanel">
+  <div class="variant-meta">
+    <strong>04 · TIMELINE GUTTER</strong> &nbsp;·&nbsp;
+    <em>Distinctive moment:</em> a thin rail runs down the main column's left edge with a small disc
+    for each day group. Today's disc is rust-filled. The day heading gains a serif day-of-week pull.
+    Posts and sidebar untouched.
+  </div>
+
+  <div class="page">
+    <header class="jb-header">
+      <a href="/" class="jb-mast-link"><pre class="jb-mast-big">
+                      _                       _                                    _        _
+  (_)  ___    ___    | |   __ _   _ __ ___   | |__     ___    _ __     '  ___    | |__    | |   ___     __ _
+  | | / _ \  / _ \   | |  / _` | | '_ ` _ \  | '_ \   / _ \  | '_ \    /  / __|   | '_ \   | |  / _ \   / _` |
+  | || (_) ||  __/   | | | (_| | | | | | | | | |_) | | (_) | | | | |      \__ \   | |_) |  | | | (_) | | (_| |
+ _/ | \___/  \___|   |_|  \__,_| |_| |_| |_| |_.__/   \___/  |_| |_|      |___/   |_.__/   |_|  \___/   \__, |
+|__/                                                                                                    |___/</pre></a>
+      <p class="jb-subhead">reviews, wonderings and small experiments &mdash; <a href="#">about</a> &middot; <a href="#">tags</a> &middot; <a href="#">contact</a></p>
+    </header>
+
+    <div class="jb-grid">
+      <main class="jb-main">
+
+        <section class="jb-day now">
+          <h2 class="jb-day-heading"><span class="dow">Thursday</span> 14 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T09:42">09:42</time>
+              <h2 class="jb-title"><a href="#">The audit log was right. The auditors weren't.</a></h2>
+              <div class="jb-body"><p>For three weeks the duplicate-record alerts kept firing on the same six tenants, and we ignored them. By the time legal asked for a clean export, the noise had been the signal for nineteen days.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">11 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T18:04">18:04</time>
+              <h2 class="jb-title"><a href="#">EF Core's split queries are not a free lunch</a></h2>
+              <div class="jb-body"><p>One round-trip becomes three. On a busy connection pool that math doesn't always help.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">4 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading"><span class="dow">Tuesday</span> 12 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-12T22:30">22:30</time>
+              <h2 class="jb-title"><a href="#">A tiny ASCII masthead, regenerated</a></h2>
+              <div class="jb-body"><p>Replacing the figlet output with hand-tuned glyphs. Two evenings, no regrets.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">ascii</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading"><span class="dow">Monday</span> 11 May 2026</h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T12:15">12:15</time>
+              <h2 class="jb-title"><a href="#">Reading <em>Software Design for Flexibility</em></a></h2>
+              <div class="jb-body"><p>The early chapters underwhelm. By chapter four it has its hooks in you.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">6 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">scheme</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T08:50">08:50</time>
+              <h2 class="jb-title"><a href="#">A defence of the lowly Dictionary&lt;TKey,TValue&gt;</a></h2>
+              <div class="jb-body"><p>Yes, you have Redis. You probably still want one of these.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">dotnet</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="jb-sidebar">
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">About</h3>
+          <p class="jb-side-text">.NET engineer in the UK. Writing about Blazor, EF Core, observability, and the occasional book.</p>
+        </section>
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">Tags</h3>
+          <div class="jb-side-tagcloud">
+            <a class="jb-pill" href="#">blazor</a><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a><a class="jb-pill" href="#">dotnet</a><a class="jb-pill" href="#">scheme</a><a class="jb-pill" href="#">ascii</a>
+          </div>
+        </section>
+        <section class="jb-side-block jb-side-block-last">
+          <h3 class="jb-side-h">Elsewhere</h3>
+          <ul class="jb-side-links">
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+            <li><a href="#">rss</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="jb-footer">
+      <span>&copy; 2026 Joe Lambon</span>
+      <span><a href="#">colophon</a> &middot; <a href="#">back to top</a></span>
+    </footer>
+  </div>
+</section>
+
+<!-- ─── V5 ─── -->
+<section class="variant v5" id="v5" data-active="false" role="tabpanel">
+  <div class="variant-meta">
+    <strong>05 · DAY RIBBON</strong> &nbsp;·&nbsp;
+    <em>Distinctive moment:</em> each day heading carries a quiet mono ribbon on the right
+    summarising <b>N posts · M min reading</b> — one rust digit pulls the eye. Underlined by
+    a dotted rule. Cards untouched.
+  </div>
+
+  <div class="page">
+    <header class="jb-header">
+      <a href="/" class="jb-mast-link"><pre class="jb-mast-big">
+                      _                       _                                    _        _
+  (_)  ___    ___    | |   __ _   _ __ ___   | |__     ___    _ __     '  ___    | |__    | |   ___     __ _
+  | | / _ \  / _ \   | |  / _` | | '_ ` _ \  | '_ \   / _ \  | '_ \    /  / __|   | '_ \   | |  / _ \   / _` |
+  | || (_) ||  __/   | | | (_| | | | | | | | | |_) | | (_) | | | | |      \__ \   | |_) |  | | | (_) | | (_| |
+ _/ | \___/  \___|   |_|  \__,_| |_| |_| |_| |_.__/   \___/  |_| |_|      |___/   |_.__/   |_|  \___/   \__, |
+|__/                                                                                                    |___/</pre></a>
+      <p class="jb-subhead">reviews, wonderings and small experiments &mdash; <a href="#">about</a> &middot; <a href="#">tags</a> &middot; <a href="#">contact</a></p>
+    </header>
+
+    <div class="jb-grid">
+      <main class="jb-main">
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Thursday 14 May 2026 <span class="ribbon"><b>2</b> posts · <b>15</b> min reading</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T09:42">09:42</time>
+              <h2 class="jb-title"><a href="#">The audit log was right. The auditors weren't.</a></h2>
+              <div class="jb-body"><p>For three weeks the duplicate-record alerts kept firing on the same six tenants, and we ignored them. By the time legal asked for a clean export, the noise had been the signal for nineteen days.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">11 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-14T18:04">18:04</time>
+              <h2 class="jb-title"><a href="#">EF Core's split queries are not a free lunch</a></h2>
+              <div class="jb-body"><p>One round-trip becomes three. On a busy connection pool that math doesn't always help.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">4 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Tuesday 12 May 2026 <span class="ribbon"><b>1</b> post · note</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-12T22:30">22:30</time>
+              <h2 class="jb-title"><a href="#">A tiny ASCII masthead, regenerated</a></h2>
+              <div class="jb-body"><p>Replacing the figlet output with hand-tuned glyphs. Two evenings, no regrets.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">ascii</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="jb-day">
+          <h2 class="jb-day-heading">Monday 11 May 2026 <span class="ribbon"><b>2</b> posts · <b>6</b> min reading</span></h2>
+          <div class="jb-day-posts">
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T12:15">12:15</time>
+              <h2 class="jb-title"><a href="#">Reading <em>Software Design for Flexibility</em></a></h2>
+              <div class="jb-body"><p>The early chapters underwhelm. By chapter four it has its hooks in you.</p></div>
+              <div class="jb-meta">
+                <span class="jb-readtime">6 min read</span>
+                <span class="jb-tags"><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">scheme</a></span>
+              </div>
+            </article>
+            <article class="jb-post">
+              <time class="jb-time" datetime="2026-05-11T08:50">08:50</time>
+              <h2 class="jb-title"><a href="#">A defence of the lowly Dictionary&lt;TKey,TValue&gt;</a></h2>
+              <div class="jb-body"><p>Yes, you have Redis. You probably still want one of these.</p></div>
+              <div class="jb-meta">
+                <span class="jb-tags"><a class="jb-pill" href="#">dotnet</a></span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+      <aside class="jb-sidebar">
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">About</h3>
+          <p class="jb-side-text">.NET engineer in the UK. Writing about Blazor, EF Core, observability, and the occasional book.</p>
+        </section>
+        <section class="jb-side-block">
+          <h3 class="jb-side-h">Tags</h3>
+          <div class="jb-side-tagcloud">
+            <a class="jb-pill" href="#">blazor</a><a class="jb-pill" href="#">ef-core</a><a class="jb-pill" href="#">perf</a><a class="jb-pill" href="#">books</a><a class="jb-pill" href="#">design</a><a class="jb-pill" href="#">postmortem</a><a class="jb-pill" href="#">observability</a><a class="jb-pill" href="#">dotnet</a><a class="jb-pill" href="#">scheme</a><a class="jb-pill" href="#">ascii</a>
+          </div>
+        </section>
+        <section class="jb-side-block jb-side-block-last">
+          <h3 class="jb-side-h">Elsewhere</h3>
+          <ul class="jb-side-links">
+            <li><a href="#">github</a></li>
+            <li><a href="#">email</a></li>
+            <li><a href="#">rss</a></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="jb-footer">
+      <span>&copy; 2026 Joe Lambon</span>
+      <span><a href="#">colophon</a> &middot; <a href="#">back to top</a></span>
+    </footer>
+  </div>
+</section>
+
+<script>
+  const tabs = document.querySelectorAll('.chrome [role="tab"]');
+  const panels = document.querySelectorAll('.variant');
+  tabs.forEach(t => {
+    t.addEventListener('click', () => {
+      tabs.forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+      const target = t.dataset.target;
+      panels.forEach(p => p.setAttribute('data-active', p.id === target ? 'true' : 'false'));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+</script>
+
+</body>
+</html>
