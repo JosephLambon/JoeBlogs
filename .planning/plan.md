@@ -10,7 +10,7 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 |-----------------------|---------------------------------------------|
 | Framework             | Blazor Web App (Interactive Server)         |
 | .NET Version          | .NET 10 (LTS)                               |
-| Database              | Azure Database for PostgreSQL Flexible Server + EF Core |
+| Database              | Neon Postgres (free tier, external) + EF Core |
 | Authentication        | Microsoft Entra ID (Azure AD)               |
 | Content Format        | Markdown (Markdig library for rendering)    |
 | Hosting               | Azure App Service (Free F1 tier → upgrade later) |
@@ -23,16 +23,17 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 
 | Resource                                  | Estimated Cost   |
 |-------------------------------------------|------------------|
-| Azure App Service (F1 Free tier)          | **$0** (dev/test) |
-| Azure PostgreSQL Flexible Server (B1MS)   | ~$6–$12 (auto-stop reduces this) |
+| Azure App Service (F1 Free tier)          | **$0**           |
+| Neon Postgres (Free tier, external)       | **$0**           |
 | Microsoft Entra ID (Free tier)            | **$0**           |
-| **Total (development)**                   | **~$6–$12/mo**  |
-| **Total (production, B1 App Service)**    | **~$19–$25/mo** |
+| **Total (v1 hosting)**                    | **$0/mo**        |
+| **Total (production, B1 App Service + custom domain/TLS)** | **~$13/mo** |
 
 > **Cost optimisation notes:**
-> - PostgreSQL Flexible Server supports **auto-stop** — the server pauses when idle, so you only pay for compute when it's running
-> - App Service F1 is free for dev/testing; upgrade to B1 (~$13/mo) for production with custom domain + SSL
-> - Entra ID free tier covers single-tenant admin auth at no cost
+> - Neon free tier: 0.5 GB storage, 191 compute-hours/month, auto-suspends after 5 min idle (cold-start <1s). No card required.
+> - App Service F1 is free; upgrade to B1 (~$13/mo) only when custom domain + SSL is needed.
+> - Entra ID free tier covers single-tenant admin auth at no cost (up to 50k MAU).
+> - Blazor Server requires persistent SignalR — rules out edge/serverless (Vercel, Netlify). App Service F1 is the cheapest viable host.
 
 ## High-Level Architecture
 
@@ -70,16 +71,20 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 │                         │  - Admin role enforcement          │      │
 │                         └────────────────────────────────────┘      │
 │                                                                     │
-│  ┌──────────────────────────────────────────────────────────────┐   │
-│  │          Azure PostgreSQL Flexible Server (auto-stop)       │   │
-│  │                                                              │   │
-│  │   ┌──────────┐  ┌──────────┐  ┌──────────────────────────┐  │   │
-│  │   │  Posts    │  │   Tags   │  │      PostTags (join)     │  │   │
-│  │   └──────────┘  └──────────┘  └──────────────────────────┘  │   │
-│  │                                                              │   │
-│  └──────────────────────────────────────────────────────────────┘   │
 │                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
+└────────────────────────────────────┬────────────────────────────────┘
+                                     │ pooled connection (PgBouncer)
+                                     │ SSL Mode=Require
+                                     ▼
+   ┌──────────────────────────────────────────────────────────────┐
+   │          Neon Postgres (external, free tier, EU)            │
+   │          auto-suspend after 5 min idle, cold-start <1s      │
+   │                                                              │
+   │   ┌──────────┐  ┌──────────┐  ┌──────────────────────────┐  │
+   │   │  Posts    │  │   Tags   │  │      PostTags (join)     │  │
+   │   └──────────┘  └──────────┘  └──────────────────────────┘  │
+   │                                                              │
+   └──────────────────────────────────────────────────────────────┘
 
          ┌──────────────┐                ┌──────────────┐
          │   Reader     │ ── HTTPS ──▶   │  Public Blog │
@@ -195,7 +200,7 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
                  ▼
 ┌─────────────────────────────────────────┐
 │      PostRepository (Infrastructure)    │
-│      EF Core → Azure PostgreSQL                │
+│      EF Core → Neon Postgres (Npgsql)   │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -320,11 +325,80 @@ behind the auth boundary established in 4a.
 - `/admin/tags` page with create + delete (with confirmation)
 - bUnit tests
 
-### Phase 5: Azure Deployment
-- Create Azure infrastructure (App Service F1 + PostgreSQL Flexible Server)
-- Configure GitHub Actions CI/CD pipeline
-- Environment configuration (appsettings for Azure)
-- Deploy and verify
+### Phase 5: Azure Deployment (Free-Tier — App Service F1 + Neon)
+
+**Goal:** ship to fully-free infrastructure. App Service F1 + Neon Postgres + Entra ID Free = $0/mo. No code changes beyond connection string.
+
+**Free-tier constraints (accept these):**
+- *App Service F1*: 60 min CPU/day, 1 GB RAM, no custom-domain TLS (use `*.azurewebsites.net`), no Always-On (cold-start ~5–10s after ~20 min idle), single instance.
+- *Neon Free*: 0.5 GB storage, 191 compute-hours/month, auto-suspend after 5 min idle (cold-start <1s), 1 project, 10 branches, no card.
+
+**Critical files to modify:**
+
+| File | Change |
+|------|--------|
+| `src/JoeBlogs.Web/appsettings.json` | No structural change — `ConnectionStrings:BlogDb` stays as the single config key |
+| App Service config (Azure portal / IaC) | Set `ConnectionStrings__BlogDb` env var to Neon **pooled** URI (`?sslmode=require&Trust Server Certificate=true`) |
+| `.github/workflows/ci.yml` (new) | Build + test on PR |
+| `.github/workflows/deploy.yml` (new) | Build, test, `dotnet publish`, deploy to App Service via publish profile (`AZURE_WEBAPP_PUBLISH_PROFILE` secret) or OIDC, on push to `main` |
+| `src/JoeBlogs.Infrastructure/Data/BlogDbContext.cs` | No change — `UseNpgsql` works identically against Neon |
+| `src/JoeBlogs.Web/Program.cs` | Verify migration path uses `await context.Database.MigrateAsync()` (not `EnsureCreatedAsync`) so schema versioning works against Neon |
+| `README.md` | Add "Deploying to Azure F1 + Neon" section |
+
+**Implementation steps:**
+
+1. **Provision Neon**
+   - Sign up at neon.tech (GitHub SSO, no card)
+   - Create project `joeblogs` in `eu-west-2` (London — co-located with App Service UK South; ~1-3ms DB RTT vs ~15-20ms from Frankfurt, multiplied per EF query/request)
+   - Copy **pooled** connection string (PgBouncer required — Neon free has connection limits and Blazor Server `IDbContextFactory` opens many short-lived connections)
+   - Format: `Host=ep-xxx-pooler.eu-west-2.aws.neon.tech;Database=neondb;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true;Pooling=true;Maximum Pool Size=10`
+
+2. **Provision Azure App Service F1**
+   - Resource group `rg-joeblogs` in **UK South** (London — must match Neon `eu-west-2` for low DB RTT)
+   - App Service Plan: F1 (Free), Linux, .NET 10, region **UK South**
+   - Web App: `joeblogs-<unique>`
+   - Configuration → set:
+     - `ConnectionStrings__BlogDb` = Neon pooled URI
+     - `AzureAd__TenantId`, `AzureAd__ClientId`, `AzureAd__Domain` (from Entra app registration)
+     - `AzureAd__ClientSecret` (from Entra)
+     - `Admin__AllowedEmails__0` = `joe.lambon@ecclesiastical.com`
+     - `ASPNETCORE_ENVIRONMENT` = `Production`
+   - Enable HTTPS only
+
+3. **Entra ID app registration**
+   - Tenant: personal Microsoft account tenant (free)
+   - Redirect URI: `https://joeblogs-<unique>.azurewebsites.net/signin-oidc`
+   - Front-channel logout URL: `https://joeblogs-<unique>.azurewebsites.net/signout-callback-oidc`
+   - Single tenant
+   - Client secret → store in App Service config as `AzureAd__ClientSecret`
+
+4. **EF Core migration on first boot**
+   - Confirm `Program.cs` calls `MigrateAsync()` then `DatabaseSeeder.SeedAsync` against Neon
+   - First deploy creates schema + seeds initial tags/posts
+
+5. **GitHub Actions CI/CD**
+   - `ci.yml` (PR): `dotnet restore` → `dotnet test`
+   - `deploy.yml` (push to `main`): `dotnet restore` → `dotnet test` → `dotnet publish -c Release` → `azure/webapps-deploy@v3`
+
+6. **Update README**
+   - Document Neon signup → create project → copy pooled URI → set App Service env var
+   - Note free-tier limits (cold-start, compute-hours)
+
+**Verification:**
+
+1. **Local sanity** — `dotnet run --project src/JoeBlogs.Web` with `ConnectionStrings__BlogDb` env var pointed at Neon → home page loads, tags render
+2. **Migration** — fresh Neon DB → first request triggers schema creation + seeding → `/blog` shows seeded posts
+3. **Auth** — visit `https://joeblogs-<unique>.azurewebsites.net/admin/posts` → Entra redirect → sign in → allow-list check passes → admin renders
+4. **Cold start** — wait 20 min idle, hit home page, confirm app warms within ~10s
+5. **Neon auto-suspend** — leave idle 10 min, refresh, confirm DB resumes (<1s) and posts still load
+6. **CI** — open PR, confirm `ci.yml` runs tests; merge to `main`, confirm `deploy.yml` ships and `/` returns 200
+7. **Cost check** — Azure Cost Management shows $0; Neon dashboard shows usage well under free quotas
+
+**Out of scope (future):**
+- Custom domain + TLS → requires App Service B1 (~$13/mo); revisit if blog goes public
+- Application Insights → free tier exists (5 GB/mo) but optional for v1
+- CDN / static asset offload → not needed at F1 traffic levels
+- Backup strategy → Neon has 7-day point-in-time restore on free tier (document, no action)
 
 ### Phase 6: About & Contact Pages
 - Add `/about` page (`Components/Pages/About.razor`) with hardcoded Razor markup — short bio, what the blog is, links into the blog
@@ -367,10 +441,10 @@ behind the auth boundary established in 4a.
 
 ## Notes & Considerations
 
-- **Local development**: Use in-memory SQLite for tests; PostgreSQL in Docker or local install for dev; Azure PostgreSQL in staging/prod
+- **Local development**: Use in-memory SQLite for tests; PostgreSQL in Docker or local install for dev; Neon Postgres (free, external) in staging/prod
 - **Markdown security**: Sanitise rendered HTML to prevent XSS
 - **Admin isolation**: The `/admin` route group is entirely behind `[Authorize(Roles = "Admin")]`
 - **AGENTS.md**: Must be updated with every significant change — describes project structure, conventions, and agent instructions
 - **README.md**: Must include disclaimer: code is AI-generated and human-reviewed, built with GitHub Copilot + Claude Opus 4.6
 - **.NET 10**: Verify SDK availability; if not yet released, fall back to .NET 9 (current)
-- **Cost control**: PostgreSQL Flexible Server auto-stop keeps DB costs low; F1 App Service is free for dev
+- **Cost control**: Phase 5 hosting is $0 — Neon free tier + App Service F1 + Entra ID Free. Upgrade only when custom domain/TLS needed (~$13/mo for B1).

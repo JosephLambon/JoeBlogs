@@ -1,0 +1,14 @@
+# Per-env config is now committed in:
+#   common.tfvars            — shared non-secret (admin email, domain)
+#   env/dev.tfvars           — dev non-secret (app_name, sku, rg)
+#   env/prod.tfvars          — prod non-secret
+#
+# Local run (auth via `az login`, state via workspace):
+#   terraform workspace select dev || terraform workspace new dev
+#   terraform plan -var-file=common.tfvars -var-file=env/dev.tfvars
+#
+# SECRETS are never in any tfvars file. Export as env vars before running:
+#   export TF_VAR_neon_connection_string='Host=ep-...-pooler.eu-west-2.aws.neon.tech;Database=neondb;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true;Pooling=true;Maximum Pool Size=10'
+#   export TF_VAR_azuread_tenant_id='00000000-0000-0000-0000-000000000000'
+#   export TF_VAR_azuread_client_id='00000000-0000-0000-0000-000000000000'
+#   export TF_VAR_azuread_client_secret='...'

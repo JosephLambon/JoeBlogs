@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JoeBlogs · Infrastructure as Code — Terraform Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=JetBrains+Mono:wght@400;600&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#0f1620; --panel-2:#121c28;
+    --ink:#cdd9e5; --dim:#6b7d92; --line:#1e2b3a;
+    --cyan:#46e0c8; --cyan-deep:#0f8f7e; --amber:#f5b14c;
+    --grid:rgba(70,224,200,.045);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:'Spectral',Georgia,serif; line-height:1.65;
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:46px 46px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px 120px}
+  code,.mono{font-family:'JetBrains Mono',monospace}
+
+  header{padding:90px 0 54px;position:relative}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.42em;
+    text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:14px}
+  .kicker::before{content:"";width:46px;height:1px;background:var(--cyan)}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(2.8rem,7vw,5.4rem);
+    line-height:.96;letter-spacing:-.02em;margin:22px 0 18px;color:#fff}
+  h1 em{font-style:normal;color:var(--cyan)}
+  .lede{font-size:1.22rem;color:var(--dim);max-width:60ch;font-style:italic}
+  .meta{display:flex;gap:30px;flex-wrap:wrap;margin-top:40px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--dim)}
+  .meta b{color:var(--ink);font-weight:600}
+
+  section{padding:54px 0;border-top:1px solid var(--line)}
+  h2{font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;color:#fff;
+    letter-spacing:-.01em;display:flex;align-items:baseline;gap:16px}
+  h2 .n{font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--cyan);
+    font-weight:600;border:1px solid var(--cyan-deep);padding:4px 9px;border-radius:2px}
+  .sub{color:var(--dim);margin:14px 0 30px;max-width:66ch}
+
+  .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:12px;margin:34px 0}
+  .node{background:var(--panel);border:1px solid var(--line);border-radius:4px;
+    padding:18px 16px;position:relative;transition:.25s}
+  .node:hover{border-color:var(--cyan-deep);transform:translateY(-3px)}
+  .node .s{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan);
+    letter-spacing:.2em}
+  .node h4{font-family:'Syne',sans-serif;font-size:1.02rem;margin:8px 0 6px;color:#fff}
+  .node p{font-size:.84rem;color:var(--dim);line-height:1.5}
+  .node::after{content:"▸";position:absolute;right:-11px;top:50%;transform:translateY(-50%);
+    color:var(--cyan-deep);font-size:14px;z-index:2}
+  .node:last-child::after{display:none}
+
+  .files{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:26px}
+  .file{background:var(--panel);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+  .file .bar{background:var(--panel-2);padding:11px 16px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;
+    font-size:13px;color:var(--ink)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan)}
+  .file .body{padding:16px 18px}
+  .file .body p{font-size:.9rem;color:var(--dim);margin-bottom:10px}
+  .file ul{list-style:none;font-size:.84rem}
+  .file li{padding:5px 0 5px 18px;position:relative;color:var(--ink)}
+  .file li::before{content:"›";position:absolute;left:0;color:var(--cyan)}
+
+  pre{background:#070a0f;border:1px solid var(--line);border-left:3px solid var(--cyan);
+    border-radius:4px;padding:20px 22px;overflow-x:auto;margin:24px 0;
+    font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.7;color:#9fb3c8}
+  pre .k{color:var(--cyan)} pre .s{color:var(--amber)} pre .c{color:#4a5a6e;font-style:italic}
+
+  .note{border:1px solid var(--cyan-deep);background:rgba(70,224,200,.05);
+    border-radius:4px;padding:20px 24px;margin:26px 0;display:flex;gap:16px}
+  .note .tag{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;
+    color:var(--cyan);writing-mode:vertical-rl;transform:rotate(180deg)}
+  .note p{font-size:.94rem;color:var(--ink)}
+  .note.warn{border-color:var(--amber);background:rgba(245,177,76,.06)}
+  .note.warn .tag{color:var(--amber)}
+
+  table.kv{width:100%;border-collapse:collapse;margin:22px 0;font-size:.9rem}
+  table.kv th,table.kv td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.kv th{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--cyan)}
+  table.kv td code{color:var(--amber);font-size:.82rem}
+  table.kv td.t{color:var(--dim);font-size:.84rem}
+
+  .setup{background:var(--panel);border:1px solid var(--cyan-deep);border-radius:6px;
+    padding:30px 32px;margin-top:30px}
+  .setup h3{font-family:'Syne',sans-serif;color:var(--cyan);font-size:1.3rem;margin-bottom:6px}
+  .setup .lvl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;
+    color:var(--dim);text-transform:uppercase;margin:24px 0 8px}
+
+  .reveal{opacity:0;transform:translateY(22px);animation:rise .8s forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--dim);
+    font-family:'JetBrains Mono',monospace;font-size:12px;display:flex;
+    justify-content:space-between;flex-wrap:wrap;gap:14px}
+  @media(max-width:620px){.node::after{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="reveal">
+    <div class="kicker">Infrastructure as Code · Manual</div>
+    <h1>Terraform<br>provisions the<br><em>Azure floor</em>.</h1>
+    <p class="lede">One workflow, run by hand, carves the resource group, the free App Service plan, and the wired-up web app — per environment, isolated state.</p>
+    <div class="meta">
+      <span><b>provider</b> hashicorp/azurerm ~&gt;4.0</span>
+      <span><b>workflow</b> .github/workflows/infra.yml</span>
+      <span><b>trigger</b> workflow_dispatch ONLY</span>
+      <span><b>envs</b> dev · prod (matrix + workspace)</span>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">01</span> Manual trigger only</h2>
+    <p class="sub">No push or PR triggers. The workflow runs <b>only</b> when you press <b>Run workflow</b> in the GitHub Actions tab. Nothing touches Azure automatically.</p>
+<pre><span class="k">on:</span>
+  <span class="k">workflow_dispatch:</span>            <span class="c"># the ONLY trigger — you, by hand</span>
+
+<span class="k">concurrency:</span>
+  <span class="k">group:</span> infra-terraform-${{ github.ref }}
+  <span class="k">cancel-in-progress:</span> <span class="k">false</span>     <span class="c"># queue, never abort mid-apply</span></pre>
+    <div class="note">
+      <span class="tag">GATE</span>
+      <p><b>You are the trigger.</b> Apply auto-approves the saved plan once dispatched — manual launch is the safety gate. The job is a 2-cell matrix: every dispatch runs <code>dev</code> and <code>prod</code> in parallel, each in its own GitHub Environment (add an approval rule there if you want a second gate before prod applies).</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span> What it does, per environment</h2>
+    <p class="sub">Matrix <code>env: [dev, prod]</code>. Each leg selects its own Terraform workspace so state never collides, then plans with layered var-files.</p>
+    <div class="flow">
+      <div class="node"><div class="s">STEP 1</div><h4>OIDC Login</h4><p>Federated token to Azure. No stored client secret.</p></div>
+      <div class="node"><div class="s">STEP 2</div><h4>fmt + init</h4><p>Style gate, provider download, backend.</p></div>
+      <div class="node"><div class="s">STEP 3</div><h4>workspace</h4><p><code>select|new dev</code> / <code>prod</code> — state isolation.</p></div>
+      <div class="node"><div class="s">STEP 4</div><h4>validate</h4><p>HCL type-check before any cloud call.</p></div>
+      <div class="node"><div class="s">STEP 5</div><h4>plan</h4><p>common + env tfvars → saved <code>tfplan</code>.</p></div>
+      <div class="node"><div class="s">STEP 6</div><h4>apply</h4><p>Executes the exact saved plan.</p></div>
+    </div>
+<pre><span class="c"># the layered plan — later -var-file overrides earlier</span>
+terraform workspace select dev || terraform workspace new dev
+terraform plan -var-file=<span class="s">common.tfvars</span> \
+               -var-file=<span class="s">env/dev.tfvars</span> -out=tfplan</pre>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span> The Terraform files</h2>
+    <p class="sub">Config is split by sensitivity. Non-secret values are committed tfvars; secrets never are.</p>
+    <div class="files">
+      <div class="file">
+        <div class="bar"><span class="dot"></span>providers.tf</div>
+        <div class="body"><p>Pins Terraform ≥1.7 + azurerm 4.x. Holds the (commented) remote-state backend.</p>
+        <ul><li>version + provider pins</li><li>azurerm backend stub</li></ul></div>
+      </div>
+      <div class="file">
+        <div class="bar"><span class="dot"></span>variables.tf</div>
+        <div class="body"><p>All inputs. Secrets carry <code>sensitive = true</code> — never printed.</p>
+        <ul><li>app_name, location, sku</li><li>neon_connection_string (sensitive)</li><li>azuread_* (sensitive)</li></ul></div>
+      </div>
+      <div class="file">
+        <div class="bar"><span class="dot"></span>main.tf</div>
+        <div class="body"><p>Resource group → F1 service plan → linux web app, all settings wired.</p>
+        <ul><li>F1, always_on=false</li><li>app_settings inject config</li><li>https_only=true</li></ul></div>
+      </div>
+      <div class="file">
+        <div class="bar"><span class="dot"></span>outputs.tf</div>
+        <div class="body"><p>Post-apply: live URL + app name for the deploy pipeline.</p>
+        <ul><li>app_url</li><li>app_name → AZURE_WEBAPP_NAME</li></ul></div>
+      </div>
+      <div class="file">
+        <div class="bar"><span class="dot"></span>common.tfvars</div>
+        <div class="body"><p><b>Committed.</b> Shared non-secret across envs.</p>
+        <ul><li>admin_allowed_email</li><li>azuread_domain</li></ul></div>
+      </div>
+      <div class="file">
+        <div class="bar"><span class="dot"></span>env/dev.tfvars · env/prod.tfvars</div>
+        <div class="body"><p><b>Committed.</b> Per-env non-secret.</p>
+        <ul><li>app_name (joeblogs-dev / -prod)</li><li>resource_group_name, sku</li></ul></div>
+      </div>
+    </div>
+    <div class="note warn">
+      <span class="tag">SECRET</span>
+      <p><b>Neon string = one secret, whole.</b> host+db+user+password joined by <code>;</code>. Splitting adds reassembly failure surface, zero security gain. Single <code>sensitive</code> var, one GitHub secret, written straight into <code>app_settings["ConnectionStrings__BlogDb"]</code>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span> Prefix rules — read before naming anything</h2>
+    <p class="sub">Three naming systems collide here. Get the prefix wrong and the value is silently ignored.</p>
+    <table class="kv">
+      <tr><th>Prefix</th><th>Belongs to</th><th>Rule</th></tr>
+      <tr><td><code>ARM_</code></td><td class="t">azurerm provider (Azure auth)</td><td class="t">Fixed names the provider looks for: <code>ARM_CLIENT_ID</code>, <code>ARM_TENANT_ID</code>, <code>ARM_SUBSCRIPTION_ID</code>, <code>ARM_USE_OIDC</code>. Set as workflow env, fed from GitHub secrets.</td></tr>
+      <tr><td><code>TF_VAR_</code></td><td class="t">Terraform input variables</td><td class="t">Must be <code>TF_VAR_</code> + the <em>exact lowercase variable name</em> from variables.tf. <code>TF_VAR_neon_connection_string</code> → <code>var.neon_connection_string</code>. Case matters.</td></tr>
+      <tr><td><code>app_settings</code></td><td class="t">.NET app config in Azure</td><td class="t">Terraform writes keys like <code>ConnectionStrings__BlogDb</code>, <code>AzureAd__ClientSecret</code>. Double-underscore <code>__</code> = config section nesting in .NET. Set in main.tf, not by you.</td></tr>
+    </table>
+    <p class="sub">The GitHub <b>secret name</b> is your choice; the <b>prefix on the consuming side</b> is fixed. The workflow bridges them: <code>ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}</code> maps secret <code>AZURE_CLIENT_ID</code> → env <code>ARM_CLIENT_ID</code>.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span> What you must add in GitHub — infra.yml</h2>
+    <p class="sub">Settings → Environments → create <b>two</b>: <code>dev</code> and <code>prod</code>. Add the items below <em>to each environment</em> (values differ per env; names identical). The workflow's <code>environment: ${{ matrix.env }}</code> picks the right set automatically.</p>
+
+    <div class="setup">
+      <h3>GitHub setup — infra.yml</h3>
+
+      <div class="lvl">■ Environments to create (Settings → Environments)</div>
+      <table class="kv">
+        <tr><th>Environment</th><th>Purpose</th></tr>
+        <tr><td><code>dev</code></td><td class="t">Holds dev-scoped secrets. Optional: no approval.</td></tr>
+        <tr><td><code>prod</code></td><td class="t">Holds prod-scoped secrets. Recommend: add a required reviewer (you) as an approval gate before prod apply.</td></tr>
+      </table>
+
+      <div class="lvl">▲ Secrets — add to BOTH dev and prod environments</div>
+      <table class="kv">
+        <tr><th>GitHub secret name</th><th>Maps to (in workflow)</th><th>Value</th></tr>
+        <tr><td><code>AZURE_CLIENT_ID</code></td><td><code>ARM_CLIENT_ID</code></td><td class="t">App registration (service principal) client ID used for OIDC.</td></tr>
+        <tr><td><code>AZURE_TENANT_ID</code></td><td><code>ARM_TENANT_ID</code></td><td class="t">Azure AD tenant GUID.</td></tr>
+        <tr><td><code>AZURE_SUBSCRIPTION_ID</code></td><td><code>ARM_SUBSCRIPTION_ID</code></td><td class="t">Target subscription (can differ dev vs prod).</td></tr>
+        <tr><td><code>NEON_CONNECTION_STRING</code></td><td><code>TF_VAR_neon_connection_string</code></td><td class="t">Full Neon pooled string for that env's branch/db. Whole, unsplit.</td></tr>
+        <tr><td><code>AZUREAD_TENANT_ID</code></td><td><code>TF_VAR_azuread_tenant_id</code></td><td class="t">Entra tenant the blog signs users into.</td></tr>
+        <tr><td><code>AZUREAD_CLIENT_ID</code></td><td><code>TF_VAR_azuread_client_id</code></td><td class="t">Blog's Entra app-registration client ID.</td></tr>
+        <tr><td><code>AZUREAD_CLIENT_SECRET</code></td><td><code>TF_VAR_azuread_client_secret</code></td><td class="t">Blog's Entra client secret.</td></tr>
+      </table>
+
+      <div class="lvl">○ NOT in GitHub — already committed in repo</div>
+      <table class="kv">
+        <tr><th>Value</th><th>Where it lives</th></tr>
+        <tr><td><code>app_name</code>, <code>resource_group_name</code>, <code>service_plan_sku</code>, <code>location</code></td><td class="t"><code>infra/env/dev.tfvars</code> · <code>infra/env/prod.tfvars</code></td></tr>
+        <tr><td><code>admin_allowed_email</code>, <code>azuread_domain</code></td><td class="t"><code>infra/common.tfvars</code></td></tr>
+      </table>
+
+      <div class="lvl">✱ One-time Azure side (outside GitHub)</div>
+      <table class="kv">
+        <tr><th>Action</th><th>Why</th></tr>
+        <tr><td class="t">On the <code>AZURE_CLIENT_ID</code> app registration, add a <b>federated credential</b>: subject <code>repo:&lt;owner&gt;/JoeBlogs:environment:dev</code> (and one for <code>:environment:prod</code>)</td><td class="t">OIDC login (<code>ARM_USE_OIDC=true</code>) trades the GitHub token for an Azure token — no secret. Subject must match the GitHub Environment name.</td></tr>
+        <tr><td class="t">Grant that service principal <b>Contributor</b> on each target subscription/RG</td><td class="t">Terraform creates the RG, plan and web app.</td></tr>
+        <tr><td class="t">Bootstrap a storage account, then uncomment the azurerm backend in <code>providers.tf</code></td><td class="t">CI runners are ephemeral — workspace state must be remote to survive between manual runs.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>JoeBlogs · Phase 5 · Terraform IaC · manual</span>
+    <span>azurerm ~&gt;4.0 · OIDC · dev+prod</span>
+  </footer>
+</div>
+<script>
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('reveal');io.unobserve(e.target)}}),{threshold:.1});
+  document.querySelectorAll('section').forEach(s=>io.observe(s));
+</script>
+</body>
+</html>

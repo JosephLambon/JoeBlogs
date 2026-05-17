@@ -81,6 +81,65 @@ The Docker stack runs the Blazor app (HTTPS on `8001`, HTTP redirect on `8080`) 
 
 In production these values come from Azure App Service Configuration / Key Vault, again referenced via environment variables — never committed.
 
+## Deploying to Azure F1 + Neon
+
+Target infra is **$0/mo**: Azure App Service F1 (Free) + Neon Postgres (Free) + Entra ID (Free). No code changes beyond the connection string.
+
+### 1. Provision Neon
+
+1. Sign up at [neon.tech](https://neon.tech) (GitHub SSO, no card).
+2. Create project `joeblogs` in **`eu-west-2`** (London — co-located with App Service UK South for low DB RTT).
+3. Copy the **pooled** connection string (PgBouncer — Neon Free has connection limits and Blazor Server's `IDbContextFactory` opens many short-lived connections):
+
+   ```
+   Host=ep-xxx-pooler.eu-west-2.aws.neon.tech;Database=neondb;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true;Pooling=true;Maximum Pool Size=10
+   ```
+
+### 2. Provision Azure App Service F1
+
+1. Resource group `rg-joeblogs` in **UK South** (must match Neon `eu-west-2`).
+2. App Service Plan: **F1 (Free)**, Linux, .NET 10, UK South.
+3. Web App: `joeblogs-<unique>`. Enable **HTTPS Only**.
+4. Configuration → Application settings (env vars):
+
+   | Key | Value |
+   |-----|-------|
+   | `ConnectionStrings__BlogDb` | Neon pooled URI (above) |
+   | `AzureAd__TenantId` | from Entra app registration |
+   | `AzureAd__ClientId` | from Entra app registration |
+   | `AzureAd__Domain` | tenant domain |
+   | `AzureAd__ClientSecret` | from Entra (client secret) |
+   | `Admin__AllowedEmails__0` | `joe.lambon@ecclesiastical.com` |
+   | `ASPNETCORE_ENVIRONMENT` | `Production` |
+
+### 3. Entra ID app registration (production)
+
+- Single tenant. Redirect URI: `https://joeblogs-<unique>.azurewebsites.net/signin-oidc`
+- Front-channel logout: `https://joeblogs-<unique>.azurewebsites.net/signout-callback-oidc`
+- Create a client secret → store as `AzureAd__ClientSecret` in App Service config (never committed).
+
+### 4. Schema & seeding
+
+On startup the app runs `Database.MigrateAsync()` in **all** environments, so the first deploy creates the Neon schema. **Seeding is skipped when `ASPNETCORE_ENVIRONMENT=Production`** — production starts with an empty blog; the owner authors posts via `/admin`. (The dev seeder wipes-and-reseeds when counts drop, which would destroy owner posts on an F1 cold start.)
+
+### 5. CI/CD (GitHub Actions)
+
+- `.github/workflows/ci.yml` — restore → build → test on every PR and push to `main`.
+- `.github/workflows/deploy.yml` — on push to `main`: test → `dotnet publish` → `azure/webapps-deploy@v3`.
+
+Required GitHub config:
+
+- Secret `AZURE_WEBAPP_PUBLISH_PROFILE` — download the publish profile from the App Service overview blade and paste its full XML.
+- Variable `AZURE_WEBAPP_NAME` — the Web App name (`joeblogs-<unique>`).
+- A `production` environment (Settings → Environments) — optional approval gate; the deploy job references it.
+
+### Free-tier limits (accept these)
+
+- **App Service F1**: 60 min CPU/day, 1 GB RAM, no custom-domain TLS (`*.azurewebsites.net` only), no Always-On (cold start ~5–10s after ~20 min idle), single instance.
+- **Neon Free**: 0.5 GB storage, 191 compute-hours/mo, auto-suspend after 5 min idle (resume <1s), no card.
+
+Custom domain + TLS needs App Service B1 (~$13/mo) — out of scope for v1.
+
 ## Architecture
 
 Clean Architecture with three layers:

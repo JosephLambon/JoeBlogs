@@ -60,13 +60,17 @@ builder.Services.AddCascadingAuthenticationState();
 
 var app = builder.Build();
 
-// Auto-migrate in development
-if (app.Environment.IsDevelopment())
+// Apply EF Core migrations on every startup (all environments) so the first
+// Azure/Neon deploy creates the schema. MigrateAsync (not EnsureCreated) keeps
+// the schema versioned. Seeding is dev-only: DatabaseSeeder wipes-and-reseeds
+// when counts drop below expected, which would destroy owner-authored posts on
+// a production cold start.
 {
     var factory = app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
     using var db = factory.CreateDbContext();
     await db.Database.MigrateAsync();
-    await DatabaseSeeder.SeedAsync(db);
+    if (!app.Environment.IsProduction())
+        await DatabaseSeeder.SeedAsync(db);
 }
 
 // Configure the HTTP request pipeline.
