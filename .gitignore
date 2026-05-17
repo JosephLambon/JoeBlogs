@@ -423,3 +423,11 @@ FodyWeavers.xsd
 # Local-only auth/config; remote keeps empty placeholders.
 # Use `git update-index --skip-worktree` to also stop git noticing local edits.
 src/JoeBlogs.Web/appsettings.Development.json
+
+# Terraform
+infra/.terraform/
+infra/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+infra/terraform.tfvars
+crash.log
