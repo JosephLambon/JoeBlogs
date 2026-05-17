@@ -1,0 +1,60 @@
+name: Infra (Terraform)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write      # OIDC federated login to Azure
+  contents: read
+
+concurrency:
+  group: infra-terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
+    # GitHub Environment of the same name supplies per-env secrets + approval gate
+    environment: ${{ matrix.env }}
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      ARM_USE_OIDC: true
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Secrets only — non-secret inputs live in common.tfvars / env/<env>.tfvars.
+      # Values differ per GitHub Environment; names stay the same.
+      TF_VAR_neon_connection_string: ${{ secrets.NEON_CONNECTION_STRING }}
+      TF_VAR_azuread_tenant_id: ${{ secrets.AZUREAD_TENANT_ID }}
+      TF_VAR_azuread_client_id: ${{ secrets.AZUREAD_CLIENT_ID }}
+      TF_VAR_azuread_client_secret: ${{ secrets.AZUREAD_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init
+
+      - name: Select workspace (state isolation per env)
+        run: terraform workspace select "${{ matrix.env }}" || terraform workspace new "${{ matrix.env }}"
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan
+        run: terraform plan -input=false -var-file=common.tfvars -var-file="env/${{ matrix.env }}.tfvars" -out=tfplan
+
+      - name: Apply
+        run: terraform apply -input=false -auto-approve tfplan

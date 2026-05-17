@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JoeBlogs · Deployment Pipeline — deploy.yml</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=JetBrains+Mono:wght@400;600&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0a07; --panel:#161109; --panel-2:#1c1610;
+    --ink:#e6dccb; --dim:#9a8a6e; --line:#2c2316;
+    --amber:#f5b14c; --amber-deep:#a8741e; --cyan:#46e0c8;
+    --grid:rgba(245,177,76,.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:'Spectral',Georgia,serif;line-height:1.65;
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:46px 46px;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px 120px}
+  code,.mono{font-family:'JetBrains Mono',monospace}
+
+  header{padding:90px 0 54px}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.42em;
+    text-transform:uppercase;color:var(--amber);display:flex;align-items:center;gap:14px}
+  .kicker::before{content:"";width:46px;height:1px;background:var(--amber)}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(2.8rem,7vw,5.4rem);
+    line-height:.96;letter-spacing:-.02em;margin:22px 0 18px;color:#fff}
+  h1 em{font-style:normal;color:var(--amber)}
+  .lede{font-size:1.22rem;color:var(--dim);max-width:60ch;font-style:italic}
+  .meta{display:flex;gap:30px;flex-wrap:wrap;margin-top:40px;
+    font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--dim)}
+  .meta b{color:var(--ink);font-weight:600}
+
+  section{padding:54px 0;border-top:1px solid var(--line)}
+  h2{font-family:'Syne',sans-serif;font-weight:800;font-size:2rem;color:#fff;
+    letter-spacing:-.01em;display:flex;align-items:baseline;gap:16px}
+  h2 .n{font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--amber);
+    font-weight:600;border:1px solid var(--amber-deep);padding:4px 9px;border-radius:2px}
+  .sub{color:var(--dim);margin:14px 0 30px;max-width:66ch}
+
+  .steps{position:relative;margin:36px 0 10px;padding-left:34px}
+  .steps::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;
+    background:linear-gradient(var(--amber),var(--amber-deep))}
+  .step{position:relative;padding:0 0 30px}
+  .step::before{content:"";position:absolute;left:-30px;top:4px;width:14px;height:14px;
+    border-radius:50%;background:var(--bg);border:2px solid var(--amber)}
+  .step h4{font-family:'Syne',sans-serif;font-size:1.18rem;color:#fff;margin-bottom:4px}
+  .step .cmd{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--amber);
+    margin:6px 0}
+  .step p{font-size:.95rem;color:var(--dim);max-width:64ch}
+
+  pre{background:#070502;border:1px solid var(--line);border-left:3px solid var(--amber);
+    border-radius:4px;padding:20px 22px;overflow-x:auto;margin:24px 0;
+    font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.7;color:#c4b596}
+  pre .k{color:var(--amber)} pre .s{color:var(--cyan)} pre .c{color:#6b5b3e;font-style:italic}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:20px 22px}
+  .card h4{font-family:'Syne',sans-serif;color:#fff;font-size:1.05rem;margin-bottom:8px}
+  .card p{font-size:.9rem;color:var(--dim)}
+  .card code{color:var(--amber);font-size:.84rem}
+
+  .note{border:1px solid var(--amber-deep);background:rgba(245,177,76,.05);
+    border-radius:4px;padding:20px 24px;margin:26px 0;display:flex;gap:16px}
+  .note .tag{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.18em;
+    color:var(--amber);writing-mode:vertical-rl;transform:rotate(180deg)}
+  .note p{font-size:.94rem;color:var(--ink)}
+
+  table.kv{width:100%;border-collapse:collapse;margin:22px 0;font-size:.9rem}
+  table.kv th,table.kv td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.kv th{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--amber)}
+  table.kv td code{color:var(--amber);font-size:.82rem}
+  table.kv td.t{color:var(--dim);font-size:.84rem}
+
+  .setup{background:var(--panel);border:1px solid var(--amber-deep);border-radius:6px;
+    padding:30px 32px;margin-top:30px}
+  .setup h3{font-family:'Syne',sans-serif;color:var(--amber);font-size:1.3rem;margin-bottom:6px}
+  .setup .lvl{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;
+    color:var(--dim);text-transform:uppercase;margin:24px 0 8px}
+
+  .reveal{opacity:0;transform:translateY(22px);animation:rise .8s forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--dim);
+    font-family:'JetBrains Mono',monospace;font-size:12px;display:flex;
+    justify-content:space-between;flex-wrap:wrap;gap:14px}
+  @media(max-width:620px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="reveal">
+    <div class="kicker">Deployment · Manual</div>
+    <h1>One file.<br>You press run,<br><em>blog ships</em>.</h1>
+    <p class="lede">No CI workflow, no push trigger. A single hand-run pipeline tests, publishes and pushes the Blazor app onto the Terraform-built App Service.</p>
+    <div class="meta">
+      <span><b>file</b> .github/workflows/deploy.yml</span>
+      <span><b>trigger</b> workflow_dispatch ONLY</span>
+      <span><b>runtime</b> .NET 10 · ubuntu-latest</span>
+      <span><b>target</b> Azure App Service F1</span>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">01</span> Manual trigger only</h2>
+    <p class="sub">Push-to-main is gone. The job runs <b>only</b> when you click <b>Run workflow</b> in the Actions tab and pick a branch. A concurrency lock serialises releases so two manual runs can't overwrite each other mid-flight.</p>
+<pre><span class="k">on:</span>
+  <span class="k">workflow_dispatch:</span>          <span class="c"># the ONLY trigger — you, by hand</span>
+
+<span class="k">concurrency:</span>
+  <span class="k">group:</span> deploy-production
+  <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span>
+
+<span class="k">jobs:</span>
+  <span class="k">deploy:</span>
+    <span class="k">runs-on:</span> ubuntu-latest
+    <span class="k">environment:</span> production   <span class="c"># scoped secrets + optional approval gate</span></pre>
+    <div class="note">
+      <span class="tag">WHY</span>
+      <p><b>One pipeline, test-gated.</b> The removed CI workflow's job is absorbed here — the deploy run executes the full test suite itself and refuses to publish if a test fails. Nothing ships untested, and nothing ships unless you launch it.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span> The five steps</h2>
+    <p class="sub">Each step gates the next. A red test never reaches <code>publish</code>; a failed publish never reaches Azure.</p>
+    <div class="steps">
+      <div class="step">
+        <h4>Checkout</h4>
+        <div class="cmd">actions/checkout@v4</div>
+        <p>Pulls the branch you selected on dispatch onto the runner.</p>
+      </div>
+      <div class="step">
+        <h4>Setup .NET</h4>
+        <div class="cmd">actions/setup-dotnet@v4 · 10.0.x</div>
+        <p>Installs the .NET 10 SDK — matches the project's <code>net10.0</code> target.</p>
+      </div>
+      <div class="step">
+        <h4>Restore</h4>
+        <div class="cmd">dotnet restore JoeBlogs.slnx</div>
+        <p>Resolves NuGet packages for the whole solution.</p>
+      </div>
+      <div class="step">
+        <h4>Test</h4>
+        <div class="cmd">dotnet test --configuration Release</div>
+        <p>All xUnit + bUnit suites in Release. Non-zero exit = job fails here, no deploy.</p>
+      </div>
+      <div class="step">
+        <h4>Publish</h4>
+        <div class="cmd">dotnet publish JoeBlogs.Web → ./publish</div>
+        <p>Framework-dependent release bundle of the Blazor web app only.</p>
+      </div>
+      <div class="step" style="padding-bottom:0">
+        <h4>Deploy to Azure</h4>
+        <div class="cmd">azure/webapps-deploy@v3</div>
+        <p>Pushes <code>./publish</code> to the App Service named by <code>vars.AZURE_WEBAPP_NAME</code>, authenticating with the publish-profile secret.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span> Prefix rules — vars vs secrets</h2>
+    <p class="sub">This pipeline uses no <code>ARM_</code> / <code>TF_VAR_</code> prefixes — that's Terraform/Azure-provider territory, not here. It needs exactly two GitHub-side values, and the prefix that matters is which <em>store</em> they live in.</p>
+    <table class="kv">
+      <tr><th>Workflow expression</th><th>GitHub store</th><th>Sensitive?</th></tr>
+      <tr><td><code>${{ vars.AZURE_WEBAPP_NAME }}</code></td><td class="t"><b>Variables</b> (Settings → Secrets and variables → Actions → <em>Variables</em>)</td><td class="t">No — just the app name. Plain variable, visible in logs.</td></tr>
+      <tr><td><code>${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}</code></td><td class="t"><b>Secrets</b> (same screen → <em>Secrets</em> tab)</td><td class="t">Yes — carries the deploy credential. Masked in logs.</td></tr>
+    </table>
+    <div class="note">
+      <span class="tag">NOTE</span>
+      <p><code>vars.</code> and <code>secrets.</code> are different namespaces. A publish profile put in <em>Variables</em> would leak in logs; the app name put in <em>Secrets</em> just works but needlessly masks. Put each in the correct store.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span> What you must add in GitHub — deploy.yml</h2>
+    <p class="sub">The workflow declares <code>environment: production</code>, so the values can live at repo level <b>or</b> scoped to a <code>production</code> Environment (preferred — lets you add an approval gate).</p>
+
+    <div class="setup">
+      <h3>GitHub setup — deploy.yml</h3>
+
+      <div class="lvl">■ Environment to create (Settings → Environments)</div>
+      <table class="kv">
+        <tr><th>Environment</th><th>Purpose</th></tr>
+        <tr><td><code>production</code></td><td class="t">Matches <code>environment: production</code> in the job. Add yourself as a required reviewer for a manual approval gate before the App Service push.</td></tr>
+      </table>
+
+      <div class="lvl">◆ Variable (NOT a secret)</div>
+      <table class="kv">
+        <tr><th>Name</th><th>Value</th><th>Source</th></tr>
+        <tr><td><code>AZURE_WEBAPP_NAME</code></td><td class="t">The globally-unique web app name, e.g. <code>joeblogs-prod</code></td><td class="t">The <code>app_name</code> output from the Terraform infra run (prod env / <code>env/prod.tfvars</code>).</td></tr>
+      </table>
+
+      <div class="lvl">▲ Secret</div>
+      <table class="kv">
+        <tr><th>Name</th><th>Value</th><th>Source</th></tr>
+        <tr><td><code>AZURE_WEBAPP_PUBLISH_PROFILE</code></td><td class="t">Full publish-profile XML, pasted whole</td><td class="t">Azure Portal → the App Service → Overview → <b>Download publish profile</b>. Open the file, paste entire contents as the secret value.</td></tr>
+      </table>
+
+      <div class="lvl">⟳ Order of operations</div>
+      <table class="kv">
+        <tr><th>Step</th><th>Why</th></tr>
+        <tr><td class="t">1. Run <code>infra.yml</code> first</td><td class="t">Creates the App Service. Until it exists there is no publish profile and no app name.</td></tr>
+        <tr><td class="t">2. Set <code>AZURE_WEBAPP_NAME</code> variable + <code>AZURE_WEBAPP_PUBLISH_PROFILE</code> secret</td><td class="t">From the now-existing App Service.</td></tr>
+        <tr><td class="t">3. Run <code>deploy.yml</code></td><td class="t">Ships the code; first request runs EF migration against Neon.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span> First request after deploy</h2>
+    <p class="sub">On cold start the shipped app runs <code>Database.MigrateAsync()</code> against Neon — creating the schema on the first production boot. Seeding is skipped because Terraform set <code>ASPNETCORE_ENVIRONMENT=Production</code>, so the dev seeder can never wipe owner-authored posts on an F1 cold start.</p>
+<pre><span class="c">// Program.cs — runs on every startup, all environments</span>
+<span class="k">await</span> db.Database.MigrateAsync();              <span class="c">// schema, versioned</span>
+<span class="k">if</span> (!app.Environment.IsProduction())
+    <span class="k">await</span> DatabaseSeeder.SeedAsync(db);        <span class="c">// dev only</span></pre>
+  </section>
+
+  <footer>
+    <span>JoeBlogs · Phase 5 · deploy.yml · manual</span>
+    <span>single pipeline · test-gated · F1</span>
+  </footer>
+</div>
+<script>
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('reveal');io.unobserve(e.target)}}),{threshold:.1});
+  document.querySelectorAll('section').forEach(s=>io.observe(s));
+</script>
+</body>
+</html>
