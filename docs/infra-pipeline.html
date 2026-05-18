@@ -170,7 +170,7 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <div class="file">
         <div class="bar"><span class="dot"></span>main.tf</div>
         <div class="body"><p>RG → Log Analytics → Container App Env → Container App, all wired.</p>
-        <ul><li>min_replicas per env (dev=0, prod=1)</li><li>sticky sessions, max=1</li><li>secrets + env inject config</li></ul></div>
+        <ul><li>min_replicas per env (dev=0, prod=1)</li><li>max=1 (circuit pinned, no backplane)</li><li>secrets + env inject config</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>outputs.tf</div>
