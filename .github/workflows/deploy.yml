@@ -18,7 +18,9 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: production
+    # Same GitHub Environment names as infra.yml (dev/prod) so deploy reuses
+    # the per-env OIDC federated credential — no extra Azure setup. Dev first.
+    environment: dev
     steps:
       - uses: actions/checkout@v4
 

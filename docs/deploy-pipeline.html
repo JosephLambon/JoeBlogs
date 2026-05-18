@@ -190,7 +190,7 @@
 
   <section>
     <h2><span class="n">04</span> What you must add in GitHub — deploy.yml</h2>
-    <p class="sub">Job declares <code>environment: production</code> — scope these to a <code>production</code> Environment (preferred — adds an approval gate) or repo level.</p>
+    <p class="sub">Job declares <code>environment: dev</code> — same Environment names as <code>infra.yml</code> (dev/prod), so deploy reuses the per-env OIDC federated credential. No extra Azure setup.</p>
 
     <div class="setup">
       <h3>GitHub setup — deploy.yml</h3>
@@ -198,7 +198,7 @@
       <div class="lvl">■ Environment (Settings → Environments)</div>
       <table class="kv">
         <tr><th>Environment</th><th>Purpose</th></tr>
-        <tr><td><code>production</code></td><td class="t">Matches <code>environment: production</code>. Add yourself as required reviewer for a manual gate before the revision rolls.</td></tr>
+        <tr><td><code>dev</code> (and <code>prod</code> later)</td><td class="t">Reuses the same Environments <code>infra.yml</code> created. Optional: add yourself as required reviewer for a manual gate before the revision rolls.</td></tr>
       </table>
 
       <div class="lvl">◆ Variables (NOT secrets)</div>
@@ -211,7 +211,7 @@
       <div class="lvl">▲ Secrets</div>
       <table class="kv">
         <tr><th>Name</th><th>Source</th></tr>
-        <tr><td><code>AZURE_CLIENT_ID</code> · <code>AZURE_TENANT_ID</code> · <code>AZURE_SUBSCRIPTION_ID</code></td><td class="t">Same OIDC deploy SP as <code>infra.yml</code>. Federated credential subject must cover the <code>production</code> environment.</td></tr>
+        <tr><td><code>AZURE_CLIENT_ID</code> · <code>AZURE_TENANT_ID</code> · <code>AZURE_SUBSCRIPTION_ID</code></td><td class="t">Same OIDC deploy SP as <code>infra.yml</code>. Reuses the existing <code>environment:dev</code> federated credential — no new credential needed.</td></tr>
       </table>
 
       <div class="lvl">◎ GHCR package visibility</div>
@@ -224,7 +224,7 @@
       <table class="kv">
         <tr><th>Step</th><th>Why</th></tr>
         <tr><td class="t">1. Run <code>infra.yml</code></td><td class="t">Creates the Container App (placeholder image). Yields <code>app_name</code> + <code>resource_group_name</code> outputs.</td></tr>
-        <tr><td class="t">2. Set the two variables; add federated cred for <code>production</code></td><td class="t">From the Terraform outputs / deploy SP.</td></tr>
+        <tr><td class="t">2. Set the two variables in the <code>dev</code> Environment</td><td class="t">From the Terraform outputs. Federated cred already exists (infra's <code>dev</code>).</td></tr>
         <tr><td class="t">3. Make GHCR package public (after first <code>deploy.yml</code> push creates it)</td><td class="t">Container App can then pull.</td></tr>
         <tr><td class="t">4. Run <code>deploy.yml</code></td><td class="t">Builds, pushes, rolls revision; first request runs EF migration against Neon.</td></tr>
       </table>
