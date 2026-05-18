@@ -7,6 +7,7 @@ using JoeBlogs.Web.Components;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
@@ -58,6 +59,19 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddCascadingAuthenticationState();
 
+// Behind Azure Container Apps the ingress terminates TLS and forwards the
+// request as HTTP with X-Forwarded-Proto: https. Honour those headers so the
+// app knows the original scheme — otherwise UseHttpsRedirection loops, OIDC
+// builds http:// redirect URIs, and SignalR negotiates the wrong scheme.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // The Container Apps proxy is not in the default known-proxy list.
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 // Apply EF Core migrations on every startup (all environments) so the first
@@ -72,6 +86,10 @@ var app = builder.Build();
     if (!app.Environment.IsProduction())
         await DatabaseSeeder.SeedAsync(db);
 }
+
+// Must run before any middleware that inspects scheme/host (HTTPS redirect,
+// auth, SignalR). Sets HttpContext.Request.Scheme from X-Forwarded-Proto.
+app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

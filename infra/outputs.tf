@@ -1,11 +1,11 @@
 output "app_url" {
   description = "Public URL of the deployed blog."
-  value       = "https://${azurerm_linux_web_app.joeblogs.default_hostname}"
+  value       = "https://${azurerm_container_app.joeblogs.ingress[0].fqdn}"
 }
 
 output "app_name" {
-  description = "Web App name — set this as the AZURE_WEBAPP_NAME GitHub variable for deploy.yml."
-  value       = azurerm_linux_web_app.joeblogs.name
+  description = "Container App name — set this as the AZURE_CONTAINERAPP_NAME GitHub variable for deploy.yml."
+  value       = azurerm_container_app.joeblogs.name
 }
 
 output "resource_group_name" {

@@ -3,49 +3,113 @@ resource "azurerm_resource_group" "joeblogs" {
   location = var.location
 }
 
-resource "azurerm_service_plan" "joeblogs" {
-  name                = "asp-joeblogs"
+# Container App Environment requires a Log Analytics workspace for logs.
+# PerGB2018 + the 5 GB/mo free grant keeps this at ~$0 for this traffic.
+resource "azurerm_log_analytics_workspace" "joeblogs" {
+  name                = "log-joeblogs"
   resource_group_name = azurerm_resource_group.joeblogs.name
   location            = azurerm_resource_group.joeblogs.location
-  os_type             = "Linux"
-  sku_name            = var.service_plan_sku
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
 }
 
-resource "azurerm_linux_web_app" "joeblogs" {
-  name                = var.app_name
-  resource_group_name = azurerm_resource_group.joeblogs.name
-  location            = azurerm_service_plan.joeblogs.location
-  service_plan_id     = azurerm_service_plan.joeblogs.id
+resource "azurerm_container_app_environment" "joeblogs" {
+  name                       = "cae-joeblogs"
+  resource_group_name        = azurerm_resource_group.joeblogs.name
+  location                   = azurerm_resource_group.joeblogs.location
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.joeblogs.id
+}
 
-  https_only = true
+resource "azurerm_container_app" "joeblogs" {
+  name                         = var.app_name
+  resource_group_name          = azurerm_resource_group.joeblogs.name
+  container_app_environment_id = azurerm_container_app_environment.joeblogs.id
+  revision_mode                = "Single"
 
-  site_config {
-    # F1 (Free) does not support Always On; must be false or apply fails.
-    always_on = false
+  # Sensitive values live as secrets, referenced by env via secret_name.
+  secret {
+    name  = "connectionstrings-blogdb"
+    value = var.neon_connection_string
+  }
+  secret {
+    name  = "azuread-clientsecret"
+    value = var.azuread_client_secret
+  }
 
-    application_stack {
-      dotnet_version = "10.0"
+  ingress {
+    external_enabled = true
+    target_port      = 8080 # matches ASPNETCORE_URLS in the Dockerfile
+    transport        = "auto"
+
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+
+    # Blazor Server circuit is a stateful WebSocket pinned to one replica.
+    sticky_sessions {
+      affinity = "sticky"
     }
   }
 
-  app_settings = {
-    "ConnectionStrings__BlogDb"      = var.neon_connection_string
-    "AzureAd__Instance"              = "https://login.microsoftonline.com/"
-    "AzureAd__TenantId"              = var.azuread_tenant_id
-    "AzureAd__ClientId"              = var.azuread_client_id
-    "AzureAd__Domain"                = var.azuread_domain
-    "AzureAd__ClientSecret"          = var.azuread_client_secret
-    "AzureAd__CallbackPath"          = "/signin-oidc"
-    "AzureAd__SignedOutCallbackPath" = "/signout-callback-oidc"
-    "Admin__AllowedEmails__0"        = var.admin_allowed_email
-    "ASPNETCORE_ENVIRONMENT"         = "Production"
+  template {
+    min_replicas = var.min_replicas
+    max_replicas = 1
+
+    container {
+      name   = "joeblogs"
+      image  = var.container_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name        = "ConnectionStrings__BlogDb"
+        secret_name = "connectionstrings-blogdb"
+      }
+      env {
+        name        = "AzureAd__ClientSecret"
+        secret_name = "azuread-clientsecret"
+      }
+      env {
+        name  = "AzureAd__Instance"
+        value = "https://login.microsoftonline.com/"
+      }
+      env {
+        name  = "AzureAd__TenantId"
+        value = var.azuread_tenant_id
+      }
+      env {
+        name  = "AzureAd__ClientId"
+        value = var.azuread_client_id
+      }
+      env {
+        name  = "AzureAd__Domain"
+        value = var.azuread_domain
+      }
+      env {
+        name  = "AzureAd__CallbackPath"
+        value = "/signin-oidc"
+      }
+      env {
+        name  = "AzureAd__SignedOutCallbackPath"
+        value = "/signout-callback-oidc"
+      }
+      env {
+        name  = "Admin__AllowedEmails__0"
+        value = var.admin_allowed_email
+      }
+      env {
+        name  = "ASPNETCORE_ENVIRONMENT"
+        value = "Production"
+      }
+    }
   }
 
   lifecycle {
-    # App code is deployed by the separate deploy.yml pipeline; don't let
-    # Terraform fight it over the running package.
+    # The running image is owned by deploy.yml (it pushes a SHA-tagged image
+    # and updates the revision). Terraform must not revert it on the next plan.
     ignore_changes = [
-      app_settings["WEBSITE_RUN_FROM_PACKAGE"],
+      template[0].container[0].image,
     ]
   }
 }
