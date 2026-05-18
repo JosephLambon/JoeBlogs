@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [dev, prod]
+        env: [dev]
     # GitHub Environment of the same name supplies per-env secrets + approval gate
     environment: ${{ matrix.env }}
     defaults:
