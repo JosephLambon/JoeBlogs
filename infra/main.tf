@@ -45,11 +45,6 @@ resource "azurerm_container_app" "joeblogs" {
       latest_revision = true
       percentage      = 100
     }
-
-    # Blazor Server circuit is a stateful WebSocket pinned to one replica.
-    sticky_sessions {
-      affinity = "sticky"
-    }
   }
 
   template {
