@@ -29,16 +29,16 @@ resource "azurerm_linux_web_app" "joeblogs" {
   }
 
   app_settings = {
-    "ConnectionStrings__BlogDb" = var.neon_connection_string
-    "AzureAd__Instance"         = "https://login.microsoftonline.com/"
-    "AzureAd__TenantId"         = var.azuread_tenant_id
-    "AzureAd__ClientId"         = var.azuread_client_id
-    "AzureAd__Domain"           = var.azuread_domain
-    "AzureAd__ClientSecret"     = var.azuread_client_secret
-    "AzureAd__CallbackPath"     = "/signin-oidc"
+    "ConnectionStrings__BlogDb"      = var.neon_connection_string
+    "AzureAd__Instance"              = "https://login.microsoftonline.com/"
+    "AzureAd__TenantId"              = var.azuread_tenant_id
+    "AzureAd__ClientId"              = var.azuread_client_id
+    "AzureAd__Domain"                = var.azuread_domain
+    "AzureAd__ClientSecret"          = var.azuread_client_secret
+    "AzureAd__CallbackPath"          = "/signin-oidc"
     "AzureAd__SignedOutCallbackPath" = "/signout-callback-oidc"
-    "Admin__AllowedEmails__0"   = var.admin_allowed_email
-    "ASPNETCORE_ENVIRONMENT"    = "Production"
+    "Admin__AllowedEmails__0"        = var.admin_allowed_email
+    "ASPNETCORE_ENVIRONMENT"         = "Production"
   }
 
   lifecycle {
