@@ -53,10 +53,7 @@ resource "azurerm_container_app" "joeblogs" {
   }
 
   template {
-    # min=max=1: always-on single replica. Scale-to-zero would drop live
-    # SignalR circuits (public pages are Interactive Server too); >1 would
-    # need a backplane. One replica is right for this workload.
-    min_replicas = 1
+    min_replicas = var.min_replicas
     max_replicas = 1
 
     container {

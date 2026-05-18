@@ -153,7 +153,7 @@ make GHCR package public → run `deploy.yml`.
 
 ### Notes / limits
 
-- **Always-on single replica.** Scale-to-zero disabled (Blazor Server SignalR circuits drop on replica shutdown; public pages are Interactive Server too). Sticky sessions pin the circuit to one replica.
+- **Replicas per env (`min_replicas`).** **prod = 1** always-on so Blazor Server SignalR circuits survive (sticky sessions pin the circuit). **dev = 0** scale-to-zero when idle → ~$0 cost, no scheduler needed; circuits drop on scale-down and the next request cold-starts (acceptable for dev). `max=1` always — >1 needs a SignalR backplane.
 - **TLS** terminates at Container Apps ingress; the app honours `X-Forwarded-Proto` (see `Program.cs` forwarded-headers config) so HTTPS redirect / OIDC redirect URIs / SignalR use the right scheme.
 - **Neon Free**: 0.5 GB storage, 191 compute-hours/mo, auto-suspend after 5 min idle (resume <1s), no card.
 - Custom domain + managed TLS on Container Apps is available (free managed cert) if the blog goes public — out of scope for v1.
