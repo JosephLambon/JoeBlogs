@@ -12,12 +12,12 @@ terraform {
   # separate one-off config), then uncomment. Until then state is local —
   # do NOT commit terraform.tfstate (see .gitignore).
   #
-  # backend "azurerm" {
-  #   resource_group_name  = "rg-tfstate"
-  #   storage_account_name = "stjoeblogstfstate"
-  #   container_name       = "tfstate"
-  #   key                  = "joeblogs.tfstate"
-  # }
+  backend "azurerm" {
+    resource_group_name  = "rg-terraform-state"
+    storage_account_name = "stjoeblogstfstate"
+    container_name       = "tfstate"
+    key                  = "joeblogs.tfstate"
+  }
 }
 
 provider "azurerm" {
