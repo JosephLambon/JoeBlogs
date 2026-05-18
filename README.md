@@ -137,7 +137,7 @@ On startup the app runs `Database.MigrateAsync()` in **all** environments, so th
 - **`infra.yml`** — Terraform fmt/init/workspace/validate/plan/apply, matrix `dev`+`prod`, OIDC Azure login.
 - **`deploy.yml`** — test → docker build → push GHCR → `az containerapp update`.
 
-Required GitHub config (per-env GitHub Environment: `dev`, `prod`, `production`):
+Required GitHub config (per-env GitHub Environment: `dev`, `prod` — `deploy.yml` reuses the same names as `infra.yml`, so one federated credential per env covers both):
 
 | GitHub item | Used by | Notes |
 |---|---|---|
