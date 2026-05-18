@@ -100,13 +100,13 @@
 
   <header class="reveal">
     <div class="kicker">Deployment · Manual</div>
-    <h1>One file.<br>You press run,<br><em>blog ships</em>.</h1>
-    <p class="lede">No CI workflow, no push trigger. A single hand-run pipeline tests, publishes and pushes the Blazor app onto the Terraform-built App Service.</p>
+    <h1>Build image.<br>Push GHCR.<br><em>Roll revision</em>.</h1>
+    <p class="lede">No CI workflow, no push trigger. A single hand-run pipeline tests, containerises the Blazor app, ships it to GHCR, and rolls a new Azure Container App revision.</p>
     <div class="meta">
       <span><b>file</b> .github/workflows/deploy.yml</span>
       <span><b>trigger</b> workflow_dispatch ONLY</span>
-      <span><b>runtime</b> .NET 10 · ubuntu-latest</span>
-      <span><b>target</b> Azure App Service F1</span>
+      <span><b>registry</b> ghcr.io/&lt;owner&gt;/joeblogs</span>
+      <span><b>target</b> Azure Container App</span>
     </div>
   </header>
 
@@ -116,109 +116,124 @@
 <pre><span class="k">on:</span>
   <span class="k">workflow_dispatch:</span>          <span class="c"># the ONLY trigger — you, by hand</span>
 
+<span class="k">permissions:</span>
+  <span class="k">id-token:</span> write             <span class="c"># OIDC login to Azure</span>
+  <span class="k">contents:</span> read
+  <span class="k">packages:</span> write             <span class="c"># push image to GHCR</span>
+
 <span class="k">concurrency:</span>
   <span class="k">group:</span> deploy-production
-  <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span>
-
-<span class="k">jobs:</span>
-  <span class="k">deploy:</span>
-    <span class="k">runs-on:</span> ubuntu-latest
-    <span class="k">environment:</span> production   <span class="c"># scoped secrets + optional approval gate</span></pre>
+  <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span></pre>
     <div class="note">
       <span class="tag">WHY</span>
-      <p><b>One pipeline, test-gated.</b> The removed CI workflow's job is absorbed here — the deploy run executes the full test suite itself and refuses to publish if a test fails. Nothing ships untested, and nothing ships unless you launch it.</p>
+      <p><b>One pipeline, test-gated.</b> No standalone CI workflow — the deploy run executes the full test suite itself and refuses to build/push if a test fails. Nothing ships untested, and nothing ships unless you launch it.</p>
     </div>
   </section>
 
   <section>
-    <h2><span class="n">02</span> The five steps</h2>
-    <p class="sub">Each step gates the next. A red test never reaches <code>publish</code>; a failed publish never reaches Azure.</p>
+    <h2><span class="n">02</span> The steps</h2>
+    <p class="sub">Each step gates the next. A red test never reaches <code>build</code>; a failed push never reaches the Container App.</p>
     <div class="steps">
       <div class="step">
-        <h4>Checkout</h4>
-        <div class="cmd">actions/checkout@v4</div>
-        <p>Pulls the branch you selected on dispatch onto the runner.</p>
-      </div>
-      <div class="step">
-        <h4>Setup .NET</h4>
-        <div class="cmd">actions/setup-dotnet@v4 · 10.0.x</div>
-        <p>Installs the .NET 10 SDK — matches the project's <code>net10.0</code> target.</p>
-      </div>
-      <div class="step">
-        <h4>Restore</h4>
-        <div class="cmd">dotnet restore JoeBlogs.slnx</div>
-        <p>Resolves NuGet packages for the whole solution.</p>
+        <h4>Checkout + Setup .NET</h4>
+        <div class="cmd">actions/checkout@v4 · setup-dotnet@v4 (10.0.x)</div>
+        <p>Pulls the dispatched branch; installs the .NET 10 SDK (matches <code>net10.0</code>).</p>
       </div>
       <div class="step">
         <h4>Test</h4>
         <div class="cmd">dotnet test --configuration Release</div>
-        <p>All xUnit + bUnit suites in Release. Non-zero exit = job fails here, no deploy.</p>
+        <p>All xUnit + bUnit suites in Release. Non-zero exit = job fails here, nothing is built.</p>
       </div>
       <div class="step">
-        <h4>Publish</h4>
-        <div class="cmd">dotnet publish JoeBlogs.Web → ./publish</div>
-        <p>Framework-dependent release bundle of the Blazor web app only.</p>
+        <h4>Tag image</h4>
+        <div class="cmd">ghcr.io/&lt;owner&gt;/joeblogs:&lt;sha12&gt;</div>
+        <p>Lowercases the owner (GHCR requirement) and tags the image with the 12-char commit SHA — every deploy is a traceable, immutable tag.</p>
+      </div>
+      <div class="step">
+        <h4>Log in to GHCR</h4>
+        <div class="cmd">docker/login-action@v3 · GITHUB_TOKEN</div>
+        <p>The auto-issued <code>GITHUB_TOKEN</code> + <code>packages: write</code> authenticates the push. No PAT needed.</p>
+      </div>
+      <div class="step">
+        <h4>Build &amp; push</h4>
+        <div class="cmd">docker/build-push-action@v6 · ./Dockerfile</div>
+        <p>Multi-stage .NET 10 build (existing root <code>Dockerfile</code>), pushed to GHCR under the SHA tag.</p>
+      </div>
+      <div class="step">
+        <h4>Azure login (OIDC)</h4>
+        <div class="cmd">azure/login@v2 · federated</div>
+        <p>Same OIDC service principal as <code>infra.yml</code> — no stored Azure secret.</p>
       </div>
       <div class="step" style="padding-bottom:0">
-        <h4>Deploy to Azure</h4>
-        <div class="cmd">azure/webapps-deploy@v3</div>
-        <p>Pushes <code>./publish</code> to the App Service named by <code>vars.AZURE_WEBAPP_NAME</code>, authenticating with the publish-profile secret.</p>
+        <h4>Roll revision</h4>
+        <div class="cmd">az containerapp update --image &lt;sha&gt;</div>
+        <p>Points the Container App at the new image → a fresh revision starts, traffic shifts to it.</p>
       </div>
     </div>
   </section>
 
   <section>
     <h2><span class="n">03</span> Prefix rules — vars vs secrets</h2>
-    <p class="sub">This pipeline uses no <code>ARM_</code> / <code>TF_VAR_</code> prefixes — that's Terraform/Azure-provider territory, not here. It needs exactly two GitHub-side values, and the prefix that matters is which <em>store</em> they live in.</p>
+    <p class="sub">No <code>ARM_</code> / <code>TF_VAR_</code> prefixes here — that's Terraform territory. What matters is which <em>store</em> each value lives in: <code>vars.</code> (plain, log-visible) vs <code>secrets.</code> (masked).</p>
     <table class="kv">
       <tr><th>Workflow expression</th><th>GitHub store</th><th>Sensitive?</th></tr>
-      <tr><td><code>${{ vars.AZURE_WEBAPP_NAME }}</code></td><td class="t"><b>Variables</b> (Settings → Secrets and variables → Actions → <em>Variables</em>)</td><td class="t">No — just the app name. Plain variable, visible in logs.</td></tr>
-      <tr><td><code>${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}</code></td><td class="t"><b>Secrets</b> (same screen → <em>Secrets</em> tab)</td><td class="t">Yes — carries the deploy credential. Masked in logs.</td></tr>
+      <tr><td><code>${{ vars.AZURE_CONTAINERAPP_NAME }}</code></td><td class="t"><b>Variables</b></td><td class="t">No — Container App name. Plain.</td></tr>
+      <tr><td><code>${{ vars.AZURE_RESOURCE_GROUP }}</code></td><td class="t"><b>Variables</b></td><td class="t">No — resource group name. Plain.</td></tr>
+      <tr><td><code>${{ secrets.AZURE_CLIENT_ID / TENANT_ID / SUBSCRIPTION_ID }}</code></td><td class="t"><b>Secrets</b></td><td class="t">OIDC SP identifiers — masked.</td></tr>
+      <tr><td><code>${{ secrets.GITHUB_TOKEN }}</code></td><td class="t">Auto-provided</td><td class="t">GHCR push auth — never set it yourself.</td></tr>
     </table>
     <div class="note">
       <span class="tag">NOTE</span>
-      <p><code>vars.</code> and <code>secrets.</code> are different namespaces. A publish profile put in <em>Variables</em> would leak in logs; the app name put in <em>Secrets</em> just works but needlessly masks. Put each in the correct store.</p>
+      <p>No publish profile anymore. Deploy auth is OIDC (Azure) + <code>GITHUB_TOKEN</code> (GHCR) — zero long-lived deploy secrets to rotate.</p>
     </div>
   </section>
 
   <section>
     <h2><span class="n">04</span> What you must add in GitHub — deploy.yml</h2>
-    <p class="sub">The workflow declares <code>environment: production</code>, so the values can live at repo level <b>or</b> scoped to a <code>production</code> Environment (preferred — lets you add an approval gate).</p>
+    <p class="sub">Job declares <code>environment: production</code> — scope these to a <code>production</code> Environment (preferred — adds an approval gate) or repo level.</p>
 
     <div class="setup">
       <h3>GitHub setup — deploy.yml</h3>
 
-      <div class="lvl">■ Environment to create (Settings → Environments)</div>
+      <div class="lvl">■ Environment (Settings → Environments)</div>
       <table class="kv">
         <tr><th>Environment</th><th>Purpose</th></tr>
-        <tr><td><code>production</code></td><td class="t">Matches <code>environment: production</code> in the job. Add yourself as a required reviewer for a manual approval gate before the App Service push.</td></tr>
+        <tr><td><code>production</code></td><td class="t">Matches <code>environment: production</code>. Add yourself as required reviewer for a manual gate before the revision rolls.</td></tr>
       </table>
 
-      <div class="lvl">◆ Variable (NOT a secret)</div>
+      <div class="lvl">◆ Variables (NOT secrets)</div>
       <table class="kv">
         <tr><th>Name</th><th>Value</th><th>Source</th></tr>
-        <tr><td><code>AZURE_WEBAPP_NAME</code></td><td class="t">The globally-unique web app name, e.g. <code>joeblogs-prod</code></td><td class="t">The <code>app_name</code> output from the Terraform infra run (prod env / <code>env/prod.tfvars</code>).</td></tr>
+        <tr><td><code>AZURE_CONTAINERAPP_NAME</code></td><td class="t">e.g. <code>joeblogs-prod</code></td><td class="t">Terraform <code>app_name</code> output.</td></tr>
+        <tr><td><code>AZURE_RESOURCE_GROUP</code></td><td class="t">e.g. <code>rg-joeblogs-prod</code></td><td class="t">Terraform <code>resource_group_name</code> output.</td></tr>
       </table>
 
-      <div class="lvl">▲ Secret</div>
+      <div class="lvl">▲ Secrets</div>
       <table class="kv">
-        <tr><th>Name</th><th>Value</th><th>Source</th></tr>
-        <tr><td><code>AZURE_WEBAPP_PUBLISH_PROFILE</code></td><td class="t">Full publish-profile XML, pasted whole</td><td class="t">Azure Portal → the App Service → Overview → <b>Download publish profile</b>. Open the file, paste entire contents as the secret value.</td></tr>
+        <tr><th>Name</th><th>Source</th></tr>
+        <tr><td><code>AZURE_CLIENT_ID</code> · <code>AZURE_TENANT_ID</code> · <code>AZURE_SUBSCRIPTION_ID</code></td><td class="t">Same OIDC deploy SP as <code>infra.yml</code>. Federated credential subject must cover the <code>production</code> environment.</td></tr>
+      </table>
+
+      <div class="lvl">◎ GHCR package visibility</div>
+      <table class="kv">
+        <tr><th>Action</th><th>Why</th></tr>
+        <tr><td class="t">Make the <code>joeblogs</code> GHCR package <b>Public</b> (Packages → joeblogs → settings → change visibility)</td><td class="t">Container App pulls the image anonymously. Private GHCR would need a registry credential + PAT secret on the <code>azurerm_container_app</code>.</td></tr>
       </table>
 
       <div class="lvl">⟳ Order of operations</div>
       <table class="kv">
         <tr><th>Step</th><th>Why</th></tr>
-        <tr><td class="t">1. Run <code>infra.yml</code> first</td><td class="t">Creates the App Service. Until it exists there is no publish profile and no app name.</td></tr>
-        <tr><td class="t">2. Set <code>AZURE_WEBAPP_NAME</code> variable + <code>AZURE_WEBAPP_PUBLISH_PROFILE</code> secret</td><td class="t">From the now-existing App Service.</td></tr>
-        <tr><td class="t">3. Run <code>deploy.yml</code></td><td class="t">Ships the code; first request runs EF migration against Neon.</td></tr>
+        <tr><td class="t">1. Run <code>infra.yml</code></td><td class="t">Creates the Container App (placeholder image). Yields <code>app_name</code> + <code>resource_group_name</code> outputs.</td></tr>
+        <tr><td class="t">2. Set the two variables; add federated cred for <code>production</code></td><td class="t">From the Terraform outputs / deploy SP.</td></tr>
+        <tr><td class="t">3. Make GHCR package public (after first <code>deploy.yml</code> push creates it)</td><td class="t">Container App can then pull.</td></tr>
+        <tr><td class="t">4. Run <code>deploy.yml</code></td><td class="t">Builds, pushes, rolls revision; first request runs EF migration against Neon.</td></tr>
       </table>
     </div>
   </section>
 
   <section>
     <h2><span class="n">05</span> First request after deploy</h2>
-    <p class="sub">On cold start the shipped app runs <code>Database.MigrateAsync()</code> against Neon — creating the schema on the first production boot. Seeding is skipped because Terraform set <code>ASPNETCORE_ENVIRONMENT=Production</code>, so the dev seeder can never wipe owner-authored posts on an F1 cold start.</p>
+    <p class="sub">On startup the shipped app runs <code>Database.MigrateAsync()</code> against Neon — creating the schema on the first production boot. Seeding is skipped because Terraform set <code>ASPNETCORE_ENVIRONMENT=Production</code>, so the dev seeder can never wipe owner-authored posts. Ingress terminates TLS; the app honours <code>X-Forwarded-Proto</code> so HTTPS redirect, OIDC redirect URIs and SignalR negotiate the right scheme.</p>
 <pre><span class="c">// Program.cs — runs on every startup, all environments</span>
 <span class="k">await</span> db.Database.MigrateAsync();              <span class="c">// schema, versioned</span>
 <span class="k">if</span> (!app.Environment.IsProduction())
@@ -227,7 +242,7 @@
 
   <footer>
     <span>JoeBlogs · Phase 5 · deploy.yml · manual</span>
-    <span>single pipeline · test-gated · F1</span>
+    <span>GHCR image · OIDC · Container Apps</span>
   </footer>
 </div>
 <script>

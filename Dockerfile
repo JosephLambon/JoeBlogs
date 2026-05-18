@@ -27,6 +27,11 @@ WORKDIR /app
 EXPOSE 8080
 EXPOSE 8443
 
+# Azure Container Apps ingress terminates TLS and forwards to a single HTTP
+# port. Bind Kestrel to 8080 so the container listens where ingress expects.
+# (docker-compose can still override ASPNETCORE_URLS for the local HTTPS setup.)
+ENV ASPNETCORE_URLS=http://+:8080
+
 COPY --from=build /app/publish .
 
 ENTRYPOINT ["dotnet", "JoeBlogs.Web.dll"]

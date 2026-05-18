@@ -11,14 +11,14 @@ variable "resource_group_name" {
 }
 
 variable "app_name" {
-  description = "Globally-unique Web App name -> https://<app_name>.azurewebsites.net"
+  description = "Container App name (also the ingress subdomain)."
   type        = string
 }
 
-variable "service_plan_sku" {
-  description = "App Service Plan SKU. F1 = Free tier."
+variable "container_image" {
+  description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision; this default is the initial/placeholder image for the first apply."
   type        = string
-  default     = "F1"
+  default     = "ghcr.io/josephlambon/joeblogs:latest"
 }
 
 # --- Secrets (passed via TF_VAR_* from pipeline secrets, never committed) ---

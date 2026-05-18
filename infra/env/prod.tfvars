@@ -4,5 +4,4 @@
 
 app_name            = "joeblogs-prod"
 location            = "uksouth"
-service_plan_sku    = "F1"
 resource_group_name = "rg-joeblogs-prod"

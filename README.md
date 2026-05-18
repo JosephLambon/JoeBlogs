@@ -81,64 +81,82 @@ The Docker stack runs the Blazor app (HTTPS on `8001`, HTTP redirect on `8080`) 
 
 In production these values come from Azure App Service Configuration / Key Vault, again referenced via environment variables — never committed.
 
-## Deploying to Azure F1 + Neon
+## Deploying to Azure Container Apps + Neon
 
-Target infra is **$0/mo**: Azure App Service F1 (Free) + Neon Postgres (Free) + Entra ID (Free). No code changes beyond the connection string.
+Hosting is **Azure Container Apps** (App Service F1 was abandoned — new
+subscriptions ship with 0 App Service VM quota; Container Apps uses a separate
+serverless quota that is available by default). Neon Postgres (Free) + Entra ID
+(Free) unchanged. Cost: a single always-on `0.25 vCPU / 0.5 GiB` replica is
+roughly the Container Apps free grant — expect ~$0 to low single digits/mo,
+not a hard $0 (scale-to-zero is disabled because Blazor Server circuits are
+stateful WebSockets).
+
+Provisioned by Terraform (`infra/`), shipped by `deploy.yml`. The app is
+containerised via the existing root `Dockerfile`.
 
 ### 1. Provision Neon
 
 1. Sign up at [neon.tech](https://neon.tech) (GitHub SSO, no card).
-2. Create project `joeblogs` in **`eu-west-2`** (London — co-located with App Service UK South for low DB RTT).
+2. Create project `joeblogs` in **`eu-west-2`** (London — co-located with UK South for low DB RTT).
 3. Copy the **pooled** connection string (PgBouncer — Neon Free has connection limits and Blazor Server's `IDbContextFactory` opens many short-lived connections):
 
    ```
    Host=ep-xxx-pooler.eu-west-2.aws.neon.tech;Database=neondb;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true;Pooling=true;Maximum Pool Size=10
    ```
 
-### 2. Provision Azure App Service F1
+### 2. Provision infra (Terraform — `infra.yml`)
 
-1. Resource group `rg-joeblogs` in **UK South** (must match Neon `eu-west-2`).
-2. App Service Plan: **F1 (Free)**, Linux, .NET 10, UK South.
-3. Web App: `joeblogs-<unique>`. Enable **HTTPS Only**.
-4. Configuration → Application settings (env vars):
-
-   | Key | Value |
-   |-----|-------|
-   | `ConnectionStrings__BlogDb` | Neon pooled URI (above) |
-   | `AzureAd__TenantId` | from Entra app registration |
-   | `AzureAd__ClientId` | from Entra app registration |
-   | `AzureAd__Domain` | tenant domain |
-   | `AzureAd__ClientSecret` | from Entra (client secret) |
-   | `Admin__AllowedEmails__0` | `joe.lambon@ecclesiastical.com` |
-   | `ASPNETCORE_ENVIRONMENT` | `Production` |
+`terraform/main.tf` creates: resource group → Log Analytics workspace →
+Container App Environment → Container App (external ingress on port 8080,
+sticky sessions, `min=max=1` replica). Secrets (`ConnectionStrings__BlogDb`,
+`AzureAd__ClientSecret`) become Container App secrets; the rest are plain env
+vars. Run the **Infra (Terraform)** workflow manually (matrix `dev`+`prod`).
 
 ### 3. Entra ID app registration (production)
 
-- Single tenant. Redirect URI: `https://joeblogs-<unique>.azurewebsites.net/signin-oidc`
-- Front-channel logout: `https://joeblogs-<unique>.azurewebsites.net/signout-callback-oidc`
-- Create a client secret → store as `AzureAd__ClientSecret` in App Service config (never committed).
+- Single tenant. Redirect URI: `https://<app_name>.<region>.azurecontainerapps.io/signin-oidc`
+- Front-channel logout: `https://<app_name>.<region>.azurecontainerapps.io/signout-callback-oidc`
+- (Exact FQDN is the `app_url` Terraform output after the first apply.)
+- Create a client secret → supplied as `TF_VAR_azuread_client_secret`, never committed.
 
-### 4. Schema & seeding
+### 4. Container image (GHCR)
 
-On startup the app runs `Database.MigrateAsync()` in **all** environments, so the first deploy creates the Neon schema. **Seeding is skipped when `ASPNETCORE_ENVIRONMENT=Production`** — production starts with an empty blog; the owner authors posts via `/admin`. (The dev seeder wipes-and-reseeds when counts drop, which would destroy owner posts on an F1 cold start.)
+`deploy.yml` builds the `Dockerfile`, pushes `ghcr.io/<owner>/joeblogs:<sha>`
+to GitHub Container Registry, then `az containerapp update --image` rolls a
+new revision. **Make the GHCR package public** (Packages → joeblogs → Package
+settings → Change visibility → Public) so the Container App can pull without
+registry credentials — otherwise add a registry credential + PAT secret to the
+`azurerm_container_app`.
 
-### 5. CI/CD (GitHub Actions)
+### 5. Schema & seeding
 
-- `.github/workflows/ci.yml` — restore → build → test on every PR and push to `main`.
-- `.github/workflows/deploy.yml` — on push to `main`: test → `dotnet publish` → `azure/webapps-deploy@v3`.
+On startup the app runs `Database.MigrateAsync()` in **all** environments, so the first deploy creates the Neon schema. **Seeding is skipped when `ASPNETCORE_ENVIRONMENT=Production`** — production starts with an empty blog; the owner authors posts via `/admin`. (The dev seeder wipes-and-reseeds when counts drop, which would destroy owner posts.)
 
-Required GitHub config:
+### 6. Pipelines (manual only — `workflow_dispatch`)
 
-- Secret `AZURE_WEBAPP_PUBLISH_PROFILE` — download the publish profile from the App Service overview blade and paste its full XML.
-- Variable `AZURE_WEBAPP_NAME` — the Web App name (`joeblogs-<unique>`).
-- A `production` environment (Settings → Environments) — optional approval gate; the deploy job references it.
+- **`infra.yml`** — Terraform fmt/init/workspace/validate/plan/apply, matrix `dev`+`prod`, OIDC Azure login.
+- **`deploy.yml`** — test → docker build → push GHCR → `az containerapp update`.
 
-### Free-tier limits (accept these)
+Required GitHub config (per-env GitHub Environment: `dev`, `prod`, `production`):
 
-- **App Service F1**: 60 min CPU/day, 1 GB RAM, no custom-domain TLS (`*.azurewebsites.net` only), no Always-On (cold start ~5–10s after ~20 min idle), single instance.
+| GitHub item | Used by | Notes |
+|---|---|---|
+| Secret `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` | both | OIDC deploy SP |
+| Secret `NEON_CONNECTION_STRING` | infra | → `TF_VAR_neon_connection_string` |
+| Secret `AZUREAD_TENANT_ID` / `AZUREAD_CLIENT_ID` / `AZUREAD_CLIENT_SECRET` | infra | blog Entra app reg |
+| Variable `AZURE_CONTAINERAPP_NAME` | deploy | = Terraform `app_name` output |
+| Variable `AZURE_RESOURCE_GROUP` | deploy | = Terraform `resource_group_name` output |
+| `GITHUB_TOKEN` (auto) | deploy | GHCR push |
+
+Order: run `infra.yml` → set the two `deploy.yml` variables from its outputs →
+make GHCR package public → run `deploy.yml`.
+
+### Notes / limits
+
+- **Always-on single replica.** Scale-to-zero disabled (Blazor Server SignalR circuits drop on replica shutdown; public pages are Interactive Server too). Sticky sessions pin the circuit to one replica.
+- **TLS** terminates at Container Apps ingress; the app honours `X-Forwarded-Proto` (see `Program.cs` forwarded-headers config) so HTTPS redirect / OIDC redirect URIs / SignalR use the right scheme.
 - **Neon Free**: 0.5 GB storage, 191 compute-hours/mo, auto-suspend after 5 min idle (resume <1s), no card.
-
-Custom domain + TLS needs App Service B1 (~$13/mo) — out of scope for v1.
+- Custom domain + managed TLS on Container Apps is available (free managed cert) if the blog goes public — out of scope for v1.
 
 ## Architecture
 
