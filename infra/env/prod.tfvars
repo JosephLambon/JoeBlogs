@@ -5,3 +5,4 @@
 app_name            = "joeblogs-prod"
 location            = "uksouth"
 resource_group_name = "rg-joeblogs-prod"
+min_replicas        = 1 # always-on so Blazor Server SignalR circuits survive

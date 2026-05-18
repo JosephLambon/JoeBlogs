@@ -15,6 +15,12 @@ variable "app_name" {
   type        = string
 }
 
+variable "min_replicas" {
+  description = "Minimum Container App replicas. prod=1 (always-on so Blazor Server SignalR circuits survive). dev=0 (scale-to-zero when idle -> ~$0; circuits drop on scale-down, cold start on next request)."
+  type        = number
+  default     = 1
+}
+
 variable "container_image" {
   description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision; this default is the initial/placeholder image for the first apply."
   type        = string
