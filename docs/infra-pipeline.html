@@ -112,7 +112,7 @@
   <header class="reveal">
     <div class="kicker">Infrastructure as Code · Manual</div>
     <h1>Terraform<br>provisions the<br><em>Azure floor</em>.</h1>
-    <p class="lede">One workflow, run by hand, carves the resource group, the free App Service plan, and the wired-up web app — per environment, isolated state.</p>
+    <p class="lede">One workflow, run by hand, carves the resource group, Log Analytics, the Container App Environment, and the wired-up Container App — per environment, isolated state.</p>
     <div class="meta">
       <span><b>provider</b> hashicorp/azurerm ~&gt;4.0</span>
       <span><b>workflow</b> .github/workflows/infra.yml</span>
@@ -165,17 +165,17 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <div class="file">
         <div class="bar"><span class="dot"></span>variables.tf</div>
         <div class="body"><p>All inputs. Secrets carry <code>sensitive = true</code> — never printed.</p>
-        <ul><li>app_name, location, sku</li><li>neon_connection_string (sensitive)</li><li>azuread_* (sensitive)</li></ul></div>
+        <ul><li>app_name, location, container_image</li><li>neon_connection_string (sensitive)</li><li>azuread_* (sensitive)</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>main.tf</div>
-        <div class="body"><p>Resource group → F1 service plan → linux web app, all settings wired.</p>
-        <ul><li>F1, always_on=false</li><li>app_settings inject config</li><li>https_only=true</li></ul></div>
+        <div class="body"><p>RG → Log Analytics → Container App Env → Container App, all wired.</p>
+        <ul><li>min_replicas per env (dev=0, prod=1)</li><li>sticky sessions, max=1</li><li>secrets + env inject config</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>outputs.tf</div>
-        <div class="body"><p>Post-apply: live URL + app name for the deploy pipeline.</p>
-        <ul><li>app_url</li><li>app_name → AZURE_WEBAPP_NAME</li></ul></div>
+        <div class="body"><p>Post-apply: live URL + names for the deploy pipeline.</p>
+        <ul><li>app_url (ingress FQDN)</li><li>app_name → AZURE_CONTAINERAPP_NAME</li><li>resource_group_name → AZURE_RESOURCE_GROUP</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>common.tfvars</div>
@@ -185,12 +185,12 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <div class="file">
         <div class="bar"><span class="dot"></span>env/dev.tfvars · env/prod.tfvars</div>
         <div class="body"><p><b>Committed.</b> Per-env non-secret.</p>
-        <ul><li>app_name (joeblogs-dev / -prod)</li><li>resource_group_name, sku</li></ul></div>
+        <ul><li>app_name (joeblogs-dev / -prod)</li><li>resource_group_name, location</li></ul></div>
       </div>
     </div>
     <div class="note warn">
       <span class="tag">SECRET</span>
-      <p><b>Neon string = one secret, whole.</b> host+db+user+password joined by <code>;</code>. Splitting adds reassembly failure surface, zero security gain. Single <code>sensitive</code> var, one GitHub secret, written straight into <code>app_settings["ConnectionStrings__BlogDb"]</code>.</p>
+      <p><b>Neon string = one secret, whole.</b> host+db+user+password joined by <code>;</code>. Splitting adds reassembly failure surface, zero security gain. Single <code>sensitive</code> var, one GitHub secret, written into a Container App <code>secret</code> and referenced by the <code>ConnectionStrings__BlogDb</code> env var.</p>
     </div>
   </section>
 
@@ -201,7 +201,7 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <tr><th>Prefix</th><th>Belongs to</th><th>Rule</th></tr>
       <tr><td><code>ARM_</code></td><td class="t">azurerm provider (Azure auth)</td><td class="t">Fixed names the provider looks for: <code>ARM_CLIENT_ID</code>, <code>ARM_TENANT_ID</code>, <code>ARM_SUBSCRIPTION_ID</code>, <code>ARM_USE_OIDC</code>. Set as workflow env, fed from GitHub secrets.</td></tr>
       <tr><td><code>TF_VAR_</code></td><td class="t">Terraform input variables</td><td class="t">Must be <code>TF_VAR_</code> + the <em>exact lowercase variable name</em> from variables.tf. <code>TF_VAR_neon_connection_string</code> → <code>var.neon_connection_string</code>. Case matters.</td></tr>
-      <tr><td><code>app_settings</code></td><td class="t">.NET app config in Azure</td><td class="t">Terraform writes keys like <code>ConnectionStrings__BlogDb</code>, <code>AzureAd__ClientSecret</code>. Double-underscore <code>__</code> = config section nesting in .NET. Set in main.tf, not by you.</td></tr>
+      <tr><td><code>env</code> / <code>secret</code></td><td class="t">.NET app config in the Container App</td><td class="t">Terraform writes env keys like <code>ConnectionStrings__BlogDb</code>, <code>AzureAd__ClientSecret</code> (secrets) on the container template. Double-underscore <code>__</code> = config section nesting in .NET. Set in main.tf, not by you.</td></tr>
     </table>
     <p class="sub">The GitHub <b>secret name</b> is your choice; the <b>prefix on the consuming side</b> is fixed. The workflow bridges them: <code>ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}</code> maps secret <code>AZURE_CLIENT_ID</code> → env <code>ARM_CLIENT_ID</code>.</p>
   </section>
@@ -235,7 +235,7 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <div class="lvl">○ NOT in GitHub — already committed in repo</div>
       <table class="kv">
         <tr><th>Value</th><th>Where it lives</th></tr>
-        <tr><td><code>app_name</code>, <code>resource_group_name</code>, <code>service_plan_sku</code>, <code>location</code></td><td class="t"><code>infra/env/dev.tfvars</code> · <code>infra/env/prod.tfvars</code></td></tr>
+        <tr><td><code>app_name</code>, <code>resource_group_name</code>, <code>location</code>, <code>container_image</code></td><td class="t"><code>infra/env/dev.tfvars</code> · <code>infra/env/prod.tfvars</code></td></tr>
         <tr><td><code>admin_allowed_email</code>, <code>azuread_domain</code></td><td class="t"><code>infra/common.tfvars</code></td></tr>
       </table>
 
@@ -243,7 +243,7 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <table class="kv">
         <tr><th>Action</th><th>Why</th></tr>
         <tr><td class="t">On the <code>AZURE_CLIENT_ID</code> app registration, add a <b>federated credential</b>: subject <code>repo:&lt;owner&gt;/JoeBlogs:environment:dev</code> (and one for <code>:environment:prod</code>)</td><td class="t">OIDC login (<code>ARM_USE_OIDC=true</code>) trades the GitHub token for an Azure token — no secret. Subject must match the GitHub Environment name.</td></tr>
-        <tr><td class="t">Grant that service principal <b>Contributor</b> on each target subscription/RG</td><td class="t">Terraform creates the RG, plan and web app.</td></tr>
+        <tr><td class="t">Grant that service principal <b>Contributor</b> on each target subscription/RG</td><td class="t">Terraform creates the RG, Log Analytics, Container App Env and Container App.</td></tr>
         <tr><td class="t">Bootstrap a storage account, then uncomment the azurerm backend in <code>providers.tf</code></td><td class="t">CI runners are ephemeral — workspace state must be remote to survive between manual runs.</td></tr>
       </table>
     </div>
