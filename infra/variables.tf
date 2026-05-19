@@ -22,9 +22,9 @@ variable "min_replicas" {
 }
 
 variable "container_image" {
-  description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision; this default is the initial/placeholder image for the first apply."
+  description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision (terraform ignores that drift via lifecycle.ignore_changes). This default is only the bootstrap image for the first apply: a public Microsoft quickstart image so the first apply needs no GHCR auth and no pre-pushed :latest tag."
   type        = string
-  default     = "ghcr.io/josephlambon/joeblogs:latest"
+  default     = "mcr.microsoft.com/k8se/quickstart:latest"
 }
 
 # --- Secrets (passed via TF_VAR_* from pipeline secrets, never committed) ---
