@@ -22,9 +22,9 @@ variable "min_replicas" {
 }
 
 variable "container_image" {
-  description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision (terraform ignores that drift via lifecycle.ignore_changes). This default is only the bootstrap image for the first apply: a public Microsoft quickstart image so the first apply needs no GHCR auth and no pre-pushed :latest tag."
+  description = "Container image the app runs. deploy.yml pushes a SHA-tagged image to GHCR and updates the revision (terraform ignores that drift via lifecycle.ignore_changes). This default is only the bootstrap image for the first apply: a public image that needs no GHCR auth AND listens on 8080 to match ingress.target_port (the real app's ASPNETCORE_URLS). nginx-unprivileged listens on 8080 by default; the MS quickstart image listens on 80 and fails revision activation against target_port 8080."
   type        = string
-  default     = "mcr.microsoft.com/k8se/quickstart:latest"
+  default     = "nginxinc/nginx-unprivileged:latest"
 }
 
 # --- Secrets (passed via TF_VAR_* from pipeline secrets, never committed) ---
