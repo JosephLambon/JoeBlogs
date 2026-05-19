@@ -8,10 +8,10 @@ terraform {
     }
   }
 
-  # Remote state. Bootstrap the storage account once (manually or via a
-  # separate one-off config), then uncomment. Until then state is local —
-  # do NOT commit terraform.tfstate (see .gitignore).
-  #
+  # Remote state in Azure Storage (RG/account bootstrapped once, out of band).
+  # State holds secret values in plaintext — keep the storage account locked
+  # down (no public blob access, RBAC-only, soft-delete on). Never commit
+  # terraform.tfstate (see .gitignore).
   backend "azurerm" {
     resource_group_name  = "rg-terraform-state"
     storage_account_name = "stjoeblogstfstate"
