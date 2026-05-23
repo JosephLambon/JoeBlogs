@@ -1,4 +1,4 @@
-@* Sidebar — about, tags, elsewhere *@
+@* Sidebar — tags, elsewhere *@
 @using JoeBlogs.Core.DTOs
 @using JoeBlogs.Core.Services
 @using JoeBlogs.Web.Components.Blog
@@ -6,11 +6,6 @@
 @inject TagService TagService
 
 <aside class="jb-sidebar">
-    <div class="jb-side-block">
-        <h3 class="jb-side-h">about</h3>
-        <p class="jb-side-text">I&rsquo;m Joe. I write scattered thoughts on tech, food, coffee, books... whatever's tickling my brain.
-        </p>
-    </div>
     <div class="jb-side-block">
         <h3 class="jb-side-h">tags</h3>
         @if (_tags is not null)
