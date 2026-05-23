@@ -48,7 +48,7 @@
 .card.tilt { transform: rotate(-1deg); }
 
 .card.cc1 {
-    border: 0.42cqi solid var(--ink);
+    border: 0.12cqi solid var(--ink);
     padding: 5.42cqi 5.83cqi;
     display: grid;
     grid-template-rows: auto 1fr;
