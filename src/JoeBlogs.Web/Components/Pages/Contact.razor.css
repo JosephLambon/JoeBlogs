@@ -20,6 +20,11 @@
     .card-stage { padding: 32px 16px; }
 }
 
+/* Laptop (14"–16"): tighten padding so the card reads larger. */
+@media (min-width: 1100px) and (max-width: 1919px) {
+    .card-stage { padding: 40px 24px; }
+}
+
 /* XL+: cap the stage so the card doesn't drown in gray. */
 @media (min-width: 1920px) {
     .card-stage { max-width: 1500px; padding: 72px 56px; }
@@ -42,13 +47,14 @@
     container-type: inline-size;
 }
 
+@media (min-width: 1100px) and (max-width: 1919px) { .card { max-width: 620px; } }
 @media (min-width: 1920px) { .card { max-width: 820px; } }
 @media (min-width: 2400px) { .card { max-width: 1100px; } }
 
 .card.tilt { transform: rotate(-1deg); }
 
 .card.cc1 {
-    border: 0.42cqi solid var(--ink);
+    border: 0.12cqi solid var(--ink);
     padding: 5.42cqi 5.83cqi;
     display: grid;
     grid-template-rows: auto 1fr;
