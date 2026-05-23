@@ -2,7 +2,7 @@
 @using JoeBlogs.Core.DTOs
 
 <div class="jb-tagcloud">
-    @foreach (var tag in Tags)
+    @foreach (var tag in Tags.Where(t => t.PostCount > 0))
     {
         var fontSize = CalculateFontSize(tag.PostCount);
         <a href="/tag/@tag.Slug" class="jb-tag-link" style="font-size: @fontSize">
