@@ -36,6 +36,10 @@
     margin: 14px 0 0;
 }
 
+.jb-desktop-only {
+    display: inline;
+}
+
 @media (max-width: 768px) {
     .jb-header {
         padding: 24px var(--pad-page) 20px;
@@ -47,7 +51,7 @@
 
     .jb-mast-mobile {
         display: block;
-        font-size: 8px;
+        font-size: 6px;
     }
 
     .jb-subhead {
@@ -58,5 +62,9 @@
     .jb-subhead-links {
         display: block;
         margin-top: 6px;
+    }
+
+    .jb-desktop-only {
+        display: none;
     }
 }
