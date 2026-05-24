@@ -5,4 +5,3 @@
 app_name            = "joeblogs-dev"
 location            = "uksouth"
 resource_group_name = "rg-joeblogs-dev"
-min_replicas        = 0 # scale-to-zero when idle

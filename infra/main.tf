@@ -48,8 +48,8 @@ resource "azurerm_container_app" "joeblogs" {
   }
 
   template {
-    min_replicas = var.min_replicas
-    max_replicas = 1
+    min_replicas = 1
+    max_replicas = 2
 
     container {
       name   = "joeblogs"
