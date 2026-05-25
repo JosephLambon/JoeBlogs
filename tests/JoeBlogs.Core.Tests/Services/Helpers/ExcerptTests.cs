@@ -72,4 +72,60 @@ public class ExcerptTests
         result.DisplayContent.Should().Be(string.Empty);
         result.IsTruncated.Should().BeFalse();
     }
+
+    [Fact]
+    public void Generate_backs_off_when_cut_falls_inside_html_tag()
+    {
+        var prefix = new string('a', 1900) + " ";
+        var openIframe = "<iframe width=\"315\" height=\"560\" src=\"https://www.youtube.com/embed/XYZ\" frameborder=\"0\" allowfullscreen>";
+        var content = prefix + openIframe + "video</iframe> more content after the iframe close tag";
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.IsTruncated.Should().BeTrue();
+        result.DisplayContent.Should().NotContain("<iframe");
+        result.DisplayContent.Should().EndWith(" …");
+    }
+
+    [Fact]
+    public void Generate_backs_off_before_unclosed_block_tag_straddling_boundary()
+    {
+        var content =
+            new string('a', 1800) + " <div>"
+            + new string('b', 100) + " "
+            + new string('c', 100)
+            + " </div> trailing content after the closing div tag";
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.IsTruncated.Should().BeTrue();
+        result.DisplayContent.Should().NotContain("<div");
+        result.DisplayContent.Should().EndWith(" …");
+    }
+
+    [Fact]
+    public void Generate_preserves_fully_closed_tag_pair_within_prefix()
+    {
+        var openClose = "<iframe src=\"https://example.com\"></iframe> ";
+        var content = openClose + new string('a', 3000);
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.IsTruncated.Should().BeTrue();
+        result.DisplayContent.Should().Contain("<iframe");
+        result.DisplayContent.Should().Contain("</iframe>");
+        result.DisplayContent.Should().EndWith(" …");
+    }
+
+    [Fact]
+    public void Generate_treats_void_elements_as_self_closed()
+    {
+        var content = new string('a', 1900) + " <br/> " + new string('b', 200);
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.IsTruncated.Should().BeTrue();
+        result.DisplayContent.Should().Contain("<br/>");
+        result.DisplayContent.Should().EndWith(" …");
+    }
 }

@@ -431,3 +431,6 @@ infra/.terraform.lock.hcl
 *.tfstate.*
 infra/terraform.tfvars
 crash.log
+
+# Local HTML explainers / one-off artifacts — not for remote.
+html-artifacts/
