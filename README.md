@@ -77,4 +77,4 @@ See `docs/` for the pipeline diagrams.
 
 ## License
 
-Private — All rights reserved.
+MIT — see [LICENSE](LICENSE).
