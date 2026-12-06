@@ -419,12 +419,12 @@ behind the auth boundary established in 4a.
 > Implemented in `tests/JoeBlogs.E2E.Tests`. Instead of a deployed app or the Docker stack, the tests host the real `Program.cs` on Kestrel (`WebApplicationFactory`) over a Testcontainers PostgreSQL, which keeps them hermetic in CI. Entra ID is stubbed at its edges (fake IdP metadata + a test-only cookie sign-in); there is no About page, so only Contact is covered. CI: `.github/workflows/tests.yml`, called by `deploy.yml`.
 
 - Add `JoeBlogs.E2E.Tests` project using **Playwright for .NET** (`Microsoft.Playwright`)
-- Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)
+- ~~Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)~~ — hosts the app in-process on Kestrel instead (see note above)
 - Write E2E tests for:
   - **Public blog**: home page loads, post list renders, individual post renders with Markdown content
-  - **Navigation**: clicking between pages, tag filtering works, About + Contact reachable from header
-  - **Admin**: login flow via Entra ID (mocked or test tenant), create/edit/delete post round-trip
-  - **Responsive**: basic viewport checks (mobile, tablet, desktop)
+  - **Navigation**: clicking between pages, tag filtering works, ~~About +~~ Contact reachable from header (no About page exists)
+  - **Admin**: login flow via Entra ID (mocked at its edges), create/edit/publish/unpublish/delete post round-trip, tags, sign-out
+  - **Responsive**: basic viewport checks (mobile, desktop; no tablet-specific layout exists — the only breakpoint is 768px)
 - Add Playwright test run to GitHub Actions CI pipeline (headless Chromium)
 - Document how to run Playwright tests locally in README
 

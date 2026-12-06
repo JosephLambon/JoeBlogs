@@ -4,9 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write      # OIDC login to Azure
   contents: read
-  packages: write      # push image to GHCR
 
 concurrency:
   group: deploy-production
@@ -19,10 +17,16 @@ jobs:
   # Full suite — unit, integration, architecture and Playwright E2E — must pass first.
   test:
     uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
 
   deploy:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write    # OIDC login to Azure
+      contents: read
+      packages: write    # push image to GHCR
     # Same GitHub Environment names as infra.yml (dev/prod) so deploy reuses
     # the per-env OIDC federated credential — no extra Azure setup. Dev first.
     environment: dev

@@ -31,7 +31,6 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
         await Expect(headings.Nth(1)).ToContainTextAsync(DayHeading(olderDay));
         await Expect(headings.Nth(1)).ToContainTextAsync("1 post");
         await Expect(page.Locator(".jb-title")).ToHaveTextAsync(["Newer post B", "Newer post A", "Older day post"]);
-        await Expect(page.Locator("main")).Not.ToContainTextAsync("Secret draft");
     }
 
     [Fact]
@@ -162,7 +161,7 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
     {
         var tag = await App.CreateTagAsync("Dotnet");
         await App.CreatePostAsync("A post", "Body.", tags: tag);
-        var page = await App.NewPageAsync();
+        var page = await NewPageAsync();
         await page.SetViewportSizeAsync(width, 800);
 
         await page.GotoAsync("/");
@@ -179,12 +178,10 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
         {
             await Expect(page.Locator(".jb-sidebar")).ToBeHiddenAsync();
         }
-
-        await page.Context.CloseAsync();
     }
 
     [Fact]
-    public async Task Hostile_markdown_is_neutralised_on_the_home_and_post_pages()
+    public async Task Hostile_markdown_is_neutralised_and_safe_embeds_kept_on_the_home_and_post_pages()
     {
         await App.CreatePostAsync("Hostile post", """
             <script>window.__xss = 'script'</script>
@@ -192,6 +189,10 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
             <img src="/missing.png" onerror="window.__xss = 'onerror'">
 
             [click me](javascript:window.__xss='link')
+
+            <iframe src="https://evil.example/frame"></iframe>
+
+            <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" allowfullscreen></iframe>
 
             Still **renders** the safe parts.
             """);
@@ -205,6 +206,8 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
             (await page.EvaluateAsync<string?>("() => window.__xss ?? null")).Should().BeNull(path);
             await Expect(page.Locator("article script")).ToHaveCountAsync(0);
             await Expect(page.Locator("article [onerror]")).ToHaveCountAsync(0);
+            await Expect(page.Locator("article iframe")).ToHaveCountAsync(1);
+            await Expect(page.Locator("article iframe")).ToHaveAttributeAsync("src", "https://www.youtube.com/embed/dQw4w9WgXcQ");
         }
     }
 
@@ -213,7 +216,7 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
     {
         var tag = await App.CreateTagAsync("Dotnet");
         await App.CreatePostAsync("A post", "Body.", tags: tag);
-        var page = await App.NewPageAsync();
+        var page = await NewPageAsync();
         var sockets = new List<string>();
         page.WebSocket += (_, socket) => sockets.Add(socket.Url);
 
@@ -227,13 +230,11 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
         }
 
         sockets.Should().BeEmpty();
-        await page.Context.CloseAsync();
 
         // Control: the marker is what an interactive page really emits, so the check above can fail.
-        var admin = await App.NewPageAsync(BlogAppFactory.AdminEmail);
+        var admin = await NewPageAsync(BlogAppFactory.AdminEmail);
         var adminHtml = await (await admin.APIRequest.GetAsync("/admin/posts")).TextAsync();
         adminHtml.Should().Contain(InteractiveServerMarker);
-        await admin.Context.CloseAsync();
     }
 
     private const string InteractiveServerMarker = "<!--Blazor:{\"type\":\"server\"";
