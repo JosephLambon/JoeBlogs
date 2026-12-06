@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Application.Services;
 using JoeBlogs.Application.Validation;
@@ -171,6 +172,39 @@ public class PostServiceTests
     }
 
     [Fact]
+    public async Task CreatePostAsync_retries_with_a_new_slug_when_a_concurrent_save_took_it()
+    {
+        var attempts = 0;
+        _posts.Setup(p => p.AddAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync((Post p, IReadOnlyCollection<int> _) =>
+            {
+                if (attempts++ == 0)
+                {
+                    // Simulate another request inserting "hello" between check and insert.
+                    _posts.Setup(r => r.SlugExistsAsync("hello", null)).ReturnsAsync(true);
+                    throw new DuplicateSlugException("hello");
+                }
+                return p;
+            });
+
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "Hello", Content = "Body" });
+
+        result.Value!.Slug.Should().Be("hello-2");
+        attempts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CreatePostAsync_returns_a_title_error_if_slug_keeps_clashing()
+    {
+        _posts.Setup(p => p.AddAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()))
+            .ThrowsAsync(new DuplicateSlugException("hello"));
+
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "Hello", Content = "Body" });
+
+        result.Errors.Should().ContainKey("Title");
+    }
+
+    [Fact]
     public async Task CreatePostAsync_returns_errors_and_saves_nothing_when_invalid()
     {
         var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "!!!", Content = "" });
@@ -214,6 +248,27 @@ public class PostServiceTests
 
         result.Value!.Slug.Should().Be("new-title");
         _posts.Verify(p => p.SlugExistsAsync("new-title", 5), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_retries_renamed_draft_when_a_concurrent_save_took_the_slug()
+    {
+        _posts.Setup(p => p.GetByIdAsync(5)).ReturnsAsync(() => Draft(5, "Old title"));
+        var attempts = 0;
+        _posts.Setup(p => p.UpdateAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync((Post p, IReadOnlyCollection<int> _) =>
+            {
+                if (attempts++ == 0)
+                {
+                    _posts.Setup(r => r.SlugExistsAsync("new-title", 5)).ReturnsAsync(true);
+                    throw new DuplicateSlugException("new-title");
+                }
+                return p;
+            });
+
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 5, Title = "New title", Content = "C" });
+
+        result.Value!.Slug.Should().Be("new-title-2");
     }
 
     [Fact]

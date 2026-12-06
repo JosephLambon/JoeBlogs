@@ -9,7 +9,7 @@
 }
 else
 {
-    <EditForm Model="Model" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
+    <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
         <FluentValidationValidator ServerErrors="ServerErrors" />
 
         <div class="jb-admin-field">
@@ -126,6 +126,16 @@ else
     [Parameter] public EventCallback OnValidSubmit { get; set; }
 
     private bool _previewMode;
+    private EditContext _editContext = default!;
+
+    protected override void OnParametersSet()
+    {
+        // Own the EditContext so tag checkboxes (not Input* components) can report changes.
+        if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
+        {
+            _editContext = new EditContext(Model);
+        }
+    }
 
     private void ToggleTag(int tagId, bool isChecked)
     {
@@ -140,6 +150,9 @@ else
         {
             Model.TagIds.Remove(tagId);
         }
+
+        // Re-validates TagIds, which also clears a stale server error for the field.
+        _editContext.NotifyFieldChanged(_editContext.Field(nameof(PostInputDto.TagIds)));
     }
 
     private async Task HandleValidSubmitAsync()

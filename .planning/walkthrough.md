@@ -1321,7 +1321,17 @@ Implements the review in `.planning/clean-architecture-review.html` (reviewed at
 
 - Pinned patched transitive packages: `System.Security.Cryptography.Pkcs` 10.0.15 (Web), `System.Security.Cryptography.Xml` 10.0.15 and `SQLitePCLRaw.lib.e_sqlite3` 2.1.14 (tests). `dotnet build` reports no NU190x advisories.
 
+### Review follow-ups
+
+An independent review found no blockers; its minor findings were fixed test-first:
+
+- `Excerpt` no longer treats a bare `<` (e.g. `x < 5`) as an open tag, which had shrunk such excerpts to a few characters (pre-existing).
+- Sanitiser tightened: form controls, inline `style`, raw-HTML ids (ids kept on headings only, reserved page ids dropped), non-Markdig classes and sensitive iframe `allow` permissions are stripped.
+- Post title length is validated after trimming, matching what is saved.
+- Toggling a tag re-validates `TagIds`, clearing a stale server error (`PostEditor` now owns its `EditContext`).
+- Slug race: repositories raise `DuplicateSlugException` on unique-index violations; `PostService` retries with the next free slug, `TagService` returns the friendly duplicate message.
+
 ### Verification
 
-- `dotnet test`: 286 tests green (Domain 46, Application 49, Infrastructure 67 incl. 25 on PostgreSQL, Web 118, Architecture 6).
+- `dotnet test`: 307 tests green (Domain 48, Application 54, Infrastructure 73 incl. 28 on PostgreSQL, Web 126, Architecture 6).
 - Smoke run against a fresh PostgreSQL in Development: migrations + seed applied; `/`, `/blog/{slug}`, `/tag/csharp`, `/tags`, `/contact` → 200 with no circuit markers; draft post, unknown post and unknown tag → 404; `/admin/dashboard` → 302 to sign-in.

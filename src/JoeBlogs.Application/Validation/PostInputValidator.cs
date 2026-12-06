@@ -10,11 +10,13 @@ public abstract class PostInputValidator<T> : AbstractValidator<T> where T : Pos
 {
     protected PostInputValidator(ITagRepository tags)
     {
-        RuleFor(x => x.Title)
+        // The service saves the trimmed title, so validate the trimmed value.
+        RuleFor(x => (x.Title ?? string.Empty).Trim())
             .NotEmpty().WithMessage("Title is required.")
             .MaximumLength(PostRules.TitleMaxLength)
-            .Must(title => Slug.Generate(title ?? string.Empty).Length > 0)
-                .WithMessage("Title must contain at least one letter or number.");
+            .Must(title => Slug.Generate(title).Length > 0)
+                .WithMessage("Title must contain at least one letter or number.")
+            .OverridePropertyName(nameof(PostInputDto.Title));
 
         RuleFor(x => x.Content)
             .NotEmpty().WithMessage("Content is required.");

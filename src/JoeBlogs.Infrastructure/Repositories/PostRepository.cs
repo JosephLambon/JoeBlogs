@@ -1,4 +1,5 @@
 using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
@@ -92,7 +93,7 @@ public class PostRepository : IPostRepository
 
         post.PostTags = tags.Select(t => new PostTag { Tag = t, TagId = t.Id }).ToList();
         context.Posts.Add(post);
-        await context.SaveChangesAsync();
+        await SaveAsync(context, post.Slug);
         return post;
     }
 
@@ -117,7 +118,7 @@ public class PostRepository : IPostRepository
             context.PostTags.Add(new PostTag { PostId = post.Id, Post = post, TagId = tag.Id, Tag = tag });
         }
 
-        await context.SaveChangesAsync();
+        await SaveAsync(context, post.Slug);
         return post;
     }
 
@@ -126,6 +127,18 @@ public class PostRepository : IPostRepository
         await using var context = await _factory.CreateDbContextAsync();
         // Join rows are removed by the database's ON DELETE CASCADE.
         return await context.Posts.Where(p => p.Id == id).ExecuteDeleteAsync() > 0;
+    }
+
+    private static async Task SaveAsync(BlogDbContext context, string slug)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.IsOn(ex, "Posts", "Slug"))
+        {
+            throw new DuplicateSlugException(slug, ex);
+        }
     }
 
     private static IQueryable<Post> WithTags(IQueryable<Post> query) =>

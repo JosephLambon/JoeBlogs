@@ -121,4 +121,17 @@ public class ExcerptTests
         Excerpt.Generate(content, displayInFull: false).IsTruncated.Should().BeTrue();
         Excerpt.Generate(content[..PostRules.LongPostThreshold], displayInFull: false).IsTruncated.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("If x < 5 we stop. ")]
+    [InlineData("Use a -> b and x < y; ")]
+    public void Generate_does_not_treat_a_bare_less_than_as_a_tag(string prefix)
+    {
+        var content = prefix + string.Join(' ', Enumerable.Repeat("word", 700));
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.IsTruncated.Should().BeTrue();
+        result.DisplayContent.Length.Should().BeGreaterThan(1900);
+    }
 }

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Application.Services;
 using JoeBlogs.Application.Validation;
@@ -62,6 +63,16 @@ public class TagServiceTests
         result.Succeeded.Should().BeFalse();
         result.Errors["Name"].Should().ContainSingle("A tag with this name already exists.");
         _tags.Verify(t => t.AddAsync(It.IsAny<Tag>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateTagAsync_returns_friendly_error_when_a_concurrent_save_took_the_slug()
+    {
+        _tags.Setup(t => t.AddAsync(It.IsAny<Tag>())).ThrowsAsync(new DuplicateSlugException("blazor"));
+
+        var result = await _sut.CreateTagAsync(new CreateTagDto { Name = "Blazor" });
+
+        result.Errors["Name"].Should().ContainSingle("A tag with this name already exists.");
     }
 
     [Fact]
