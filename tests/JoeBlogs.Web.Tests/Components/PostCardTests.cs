@@ -1,7 +1,7 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.DTOs;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Application.DTOs;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Web.Components.Blog;
 
 namespace JoeBlogs.Web.Tests.Components;
@@ -29,6 +29,29 @@ public class PostCardTests : BunitContext
 
         cut.Find(".jb-excerpt").TextContent.Should().Contain("Truncated body text");
         cut.Find(".jb-readmore").GetAttribute("href").Should().Be("/blog/test-post");
+    }
+
+    [Fact]
+    public void PostCard_TruncatedExcerpt_with_unclosed_html_keeps_read_more_outside_it()
+    {
+        var post = CreateLongPost();
+        post.DisplayContent = "Intro paragraph\n\n<div class=\"note\">an unclosed block cut short …";
+
+        var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
+
+        cut.FindAll(".jb-excerpt > .jb-readmore-row").Should().ContainSingle();
+        cut.FindAll(".jb-excerpt div .jb-readmore").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PostCard_strips_script_from_rendered_content()
+    {
+        var post = CreateShortPost();
+        post.DisplayContent = "Hello\n\n<script>alert('x')</script>";
+
+        var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
+
+        cut.FindAll("script").Should().BeEmpty();
     }
 
     [Fact]

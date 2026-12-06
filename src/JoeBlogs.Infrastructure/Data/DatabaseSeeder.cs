@@ -1,43 +1,34 @@
-using JoeBlogs.Core.Models;
+using JoeBlogs.Domain.Entities;
+using JoeBlogs.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Data;
 
+/// <summary>
+/// Development-only sample data. Seeds only into an empty database and never
+/// deletes anything: if any post or tag already exists, it does nothing.
+/// </summary>
 public static class DatabaseSeeder
 {
-    private const int ExpectedPostCount = 9;
-    private const int ExpectedTagCount = 8;
-
-    public static async Task SeedAsync(BlogDbContext context)
+    public static async Task SeedAsync(BlogDbContext context, TimeProvider? clock = null)
     {
-        var postCount = await context.Posts.CountAsync();
-        var tagCount = await context.Tags.CountAsync();
+        var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
-        if (postCount >= ExpectedPostCount && tagCount >= ExpectedTagCount)
+        if (await context.Posts.AnyAsync() || await context.Tags.AnyAsync())
             return;
 
-        // Clear stale seed data so we can re-seed cleanly
-        if (postCount > 0 || tagCount > 0)
-        {
-            context.PostTags.RemoveRange(await context.PostTags.ToListAsync());
-            context.Posts.RemoveRange(await context.Posts.ToListAsync());
-            context.Tags.RemoveRange(await context.Tags.ToListAsync());
-            await context.SaveChangesAsync();
-        }
-
         // Tags
-        var csharpTag = new Tag { Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow };
-        var blazorTag = new Tag { Name = "Blazor", Slug = "blazor", CreatedAt = DateTime.UtcNow };
-        var dotnetTag = new Tag { Name = ".NET", Slug = "dotnet", CreatedAt = DateTime.UtcNow };
-        var efCoreTag = new Tag { Name = "EF Core", Slug = "ef-core", CreatedAt = DateTime.UtcNow };
-        var writingTag = new Tag { Name = "Writing", Slug = "writing", CreatedAt = DateTime.UtcNow };
-        var toolsTag = new Tag { Name = "Tools", Slug = "tools", CreatedAt = DateTime.UtcNow };
-        var notesTag = new Tag { Name = "Notes", Slug = "notes-to-self", CreatedAt = DateTime.UtcNow };
-        var sideProjectTag = new Tag { Name = "Side Project", Slug = "side-project", CreatedAt = DateTime.UtcNow };
+        var csharpTag = NewTag("C#", now);
+        var blazorTag = NewTag("Blazor", now);
+        var dotnetTag = NewTag(".NET", now);
+        var efCoreTag = NewTag("EF Core", now);
+        var writingTag = NewTag("Writing", now);
+        var toolsTag = NewTag("Tools", now);
+        var notesTag = NewTag("Notes", now);
+        var sideProjectTag = NewTag("Side Project", now);
 
         context.Tags.AddRange(csharpTag, blazorTag, dotnetTag, efCoreTag, writingTag, toolsTag, notesTag, sideProjectTag);
 
-        var now = DateTime.UtcNow;
         var day1 = now;
         var day2 = now.AddDays(-2);
         var day3 = now.AddDays(-5);
@@ -47,7 +38,7 @@ public static class DatabaseSeeder
         var post1 = new Post
         {
             Title = "Getting Started with Blazor",
-            Slug = "getting-started-with-blazor",
+            Slug = Slug.Generate("Getting Started with Blazor"),
             Content = "Blazor is a framework for building interactive web UIs using C# instead of JavaScript. " +
                       "In this post, we'll explore the basics of Blazor Server and how to get started with your first component.\n\n" +
                       "## Why Blazor?\n\n" +
@@ -72,7 +63,7 @@ public static class DatabaseSeeder
         var post2 = new Post
         {
             Title = "TIL: Partial unique indexes",
-            Slug = "til-partial-unique-indexes",
+            Slug = Slug.Generate("TIL: Partial unique indexes"),
             Content = "TIL: in Postgres, a partial unique index lets you enforce \"one active row per user\" without a full join table. Wish I had known this two refactors ago.",
             IsPublished = true,
             PublishedAt = day1.AddHours(-2),
@@ -87,7 +78,7 @@ public static class DatabaseSeeder
         var post3 = new Post
         {
             Title = "Entity Framework Core Best Practices",
-            Slug = "entity-framework-core-best-practices",
+            Slug = Slug.Generate("Entity Framework Core Best Practices"),
             Content = "Entity Framework Core is the go-to ORM for .NET developers. " +
                       "Here are some best practices to keep your data access layer clean and performant.\n\n" +
                       "## Use AsNoTracking for Read-Only Queries\n\n" +
@@ -120,7 +111,7 @@ public static class DatabaseSeeder
         var post4 = new Post
         {
             Title = "Simplicity wins again",
-            Slug = "simplicity-wins-again",
+            Slug = Slug.Generate("Simplicity wins again"),
             Content = "Replaced our entire cron stack with a 40-line shell script and a single systemd timer. Two weeks later: zero pages. The simplest thing that could possibly work, etc.",
             IsPublished = true,
             PublishedAt = day2.AddHours(-3),
@@ -134,7 +125,7 @@ public static class DatabaseSeeder
         var post5 = new Post
         {
             Title = "On the Quiet Pleasure of Writing for Nobody",
-            Slug = "on-the-quiet-pleasure-of-writing-for-nobody",
+            Slug = Slug.Generate("On the Quiet Pleasure of Writing for Nobody"),
             Content = "I started this blog with no intention of telling anyone about it. " +
                       "I bought the domain on a Sunday, threw a flat-file generator at it, " +
                       "and pushed the first post into the void on a Tuesday lunchtime in November.\n\n" +
@@ -174,7 +165,7 @@ public static class DatabaseSeeder
         var post6 = new Post
         {
             Title = "The rubber duck rule",
-            Slug = "the-rubber-duck-rule",
+            Slug = Slug.Generate("The rubber duck rule"),
             Content = "New rule: if I cannot explain a bug to the rubber duck in two sentences, I have not understood the bug. Today I learned this for the eleventh time.",
             IsPublished = true,
             PublishedAt = day3.AddHours(-4),
@@ -186,7 +177,7 @@ public static class DatabaseSeeder
         var post7 = new Post
         {
             Title = "Notes from a Weekend with SQLite's JSON1",
-            Slug = "notes-from-a-weekend-with-sqlite-json1",
+            Slug = Slug.Generate("Notes from a Weekend with SQLite's JSON1"),
             Content = "I built the JoeBlogs schema (Post, Tag, PostTag) over a Sunday morning. " +
                       "The interesting bit is not the relational tables — it is what JSON1 lets you avoid having tables for in the first place.\n\n" +
                       "## The Schema\n\n" +
@@ -209,7 +200,7 @@ public static class DatabaseSeeder
         var post8 = new Post
         {
             Title = "Walking and thinking",
-            Slug = "walking-and-thinking",
+            Slug = Slug.Generate("Walking and thinking"),
             Content = "Long walk along the canal, no headphones. By mile three the prose I'd been stuck on for two days unstuck itself. There is no productivity hack as reliable as boredom.",
             IsPublished = true,
             PublishedAt = day4.AddHours(-2),
@@ -221,7 +212,7 @@ public static class DatabaseSeeder
         var post9 = new Post
         {
             Title = "Draft: Upcoming Features in .NET 10",
-            Slug = "upcoming-features-in-dotnet-10",
+            Slug = Slug.Generate("Draft: Upcoming Features in .NET 10"),
             Content = "This is a draft post about exciting new features coming in .NET 10.",
             IsPublished = false,
             CreatedAt = now,
@@ -264,4 +255,7 @@ public static class DatabaseSeeder
 
         await context.SaveChangesAsync();
     }
+
+    private static Tag NewTag(string name, DateTime now) =>
+        Tag.Create(name, Slug.Generate(name, TagRules.SlugMaxLength), now);
 }

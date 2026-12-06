@@ -2,10 +2,11 @@
 @layout AdminLayout
 @attribute [Authorize(Policy = "AdminOnly")]
 @rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 
-@inject PostService PostService
+@inject IPostService PostService
+@inject ILogger<Posts> Logger
 
 <PageTitle>Admin · Posts</PageTitle>
 
@@ -18,6 +19,11 @@
     <h1>Posts</h1>
     <a class="jb-admin-new" href="/admin/posts/new">+ New post</a>
 </div>
+
+@if (!string.IsNullOrEmpty(_deleteError))
+{
+    <p class="jb-admin-error" role="alert">@_deleteError</p>
+}
 
 @if (_posts is null)
 {
@@ -108,10 +114,24 @@ else
         _pendingDeleteId = null;
     }
 
+    private string? _deleteError;
+
     private async Task ConfirmDeleteAsync(int id)
     {
-        await PostService.DeletePostAsync(id);
-        _pendingDeleteId = null;
-        await LoadAsync();
+        _deleteError = null;
+        try
+        {
+            await PostService.DeletePostAsync(id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Deleting post {PostId} failed", id);
+            _deleteError = "Could not delete the post. Please try again.";
+        }
+        finally
+        {
+            _pendingDeleteId = null;
+        }
     }
 }

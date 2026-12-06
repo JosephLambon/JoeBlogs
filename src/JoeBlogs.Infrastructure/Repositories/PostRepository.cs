@@ -1,5 +1,7 @@
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
+using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,105 +18,147 @@ public class PostRepository : IPostRepository
 
     public async Task<Post?> GetByIdAsync(int id)
     {
-        using var context = _factory.CreateDbContext();
-        return await context.Posts
-            .AsNoTracking()
-            .Include(p => p.PostTags)
-            .ThenInclude(pt => pt.Tag)
+        await using var context = await _factory.CreateDbContextAsync();
+        return await WithTags(context.Posts.AsNoTracking())
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
-    public async Task<Post?> GetBySlugAsync(string slug)
+    public async Task<Post?> GetPublishedBySlugAsync(string slug)
     {
-        using var context = _factory.CreateDbContext();
-        return await context.Posts
-            .AsNoTracking()
-            .Include(p => p.PostTags)
-            .ThenInclude(pt => pt.Tag)
-            .FirstOrDefaultAsync(p => p.Slug == slug);
+        await using var context = await _factory.CreateDbContextAsync();
+        return await WithTags(context.Posts.AsNoTracking())
+            .FirstOrDefaultAsync(p => p.Slug == slug && p.IsPublished);
     }
 
-    public async Task<IReadOnlyList<Post>> GetAllPublishedAsync()
+    public async Task<(PostNavLinkDto? Older, PostNavLinkDto? Newer)> GetPublishedNeighboursAsync(Post post)
     {
-        using var context = _factory.CreateDbContext();
-        return await context.Posts
-            .AsNoTracking()
-            .Where(p => p.IsPublished)
-            .Include(p => p.PostTags)
-            .ThenInclude(pt => pt.Tag)
-            .OrderByDescending(p => p.PublishedAt)
-            .ToListAsync();
+        if (post.PublishedAt is not { } publishedAt)
+        {
+            return (null, null);
+        }
+
+        await using var context = await _factory.CreateDbContextAsync();
+        var published = context.Posts.AsNoTracking().Where(p => p.IsPublished && p.Id != post.Id);
+
+        // Ties on PublishedAt are broken by Id so the ordering is total.
+        var older = await published
+            .Where(p => p.PublishedAt < publishedAt || (p.PublishedAt == publishedAt && p.Id < post.Id))
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.Id)
+            .Select(p => new PostNavLinkDto(p.Title, p.Slug))
+            .FirstOrDefaultAsync();
+
+        var newer = await published
+            .Where(p => p.PublishedAt > publishedAt || (p.PublishedAt == publishedAt && p.Id > post.Id))
+            .OrderBy(p => p.PublishedAt).ThenBy(p => p.Id)
+            .Select(p => new PostNavLinkDto(p.Title, p.Slug))
+            .FirstOrDefaultAsync();
+
+        return (older, newer);
     }
 
-    public async Task<IReadOnlyList<Post>> GetPublishedByTagAsync(string tagSlug)
+    public async Task<IReadOnlyList<Post>> GetPublishedAsync(string? tagSlug = null)
     {
-        using var context = _factory.CreateDbContext();
-        return await context.Posts
-            .AsNoTracking()
-            .Where(p => p.IsPublished && p.PostTags.Any(pt => pt.Tag.Slug == tagSlug))
-            .Include(p => p.PostTags)
-            .ThenInclude(pt => pt.Tag)
-            .OrderByDescending(p => p.PublishedAt)
+        await using var context = await _factory.CreateDbContextAsync();
+        var query = context.Posts.AsNoTracking().Where(p => p.IsPublished);
+        if (tagSlug is not null)
+        {
+            query = query.Where(p => p.PostTags.Any(pt => pt.Tag.Slug == tagSlug));
+        }
+
+        return await WithTags(query)
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.Id)
+            .AsSplitQuery()
             .ToListAsync();
     }
 
     public async Task<IReadOnlyList<Post>> GetAllAsync()
     {
-        using var context = _factory.CreateDbContext();
-        return await context.Posts
-            .AsNoTracking()
-            .Include(p => p.PostTags)
-            .ThenInclude(pt => pt.Tag)
-            .OrderByDescending(p => p.CreatedAt)
+        await using var context = await _factory.CreateDbContextAsync();
+        return await WithTags(context.Posts.AsNoTracking())
+            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+            .AsSplitQuery()
             .ToListAsync();
     }
 
-    public async Task<Post> AddAsync(Post post)
+    public async Task<bool> SlugExistsAsync(string slug, int? excludingPostId = null)
     {
-        using var context = _factory.CreateDbContext();
-        await context.Posts.AddAsync(post);
-        await context.SaveChangesAsync();
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Posts.AnyAsync(p => p.Slug == slug && (excludingPostId == null || p.Id != excludingPostId));
+    }
+
+    public async Task<Post> AddAsync(Post post, IReadOnlyCollection<int> tagIds)
+    {
+        await using var context = await _factory.CreateDbContextAsync();
+        var tags = await LoadTagsAsync(context, tagIds);
+
+        post.PostTags = tags.Select(t => new PostTag { Tag = t, TagId = t.Id }).ToList();
+        context.Posts.Add(post);
+        await SaveAsync(context, post.Slug);
         return post;
     }
 
-    public async Task UpdateAsync(Post incoming)
+    public async Task<Post> UpdateAsync(Post post, IReadOnlyCollection<int> tagIds)
     {
-        using var context = _factory.CreateDbContext();
+        await using var context = await _factory.CreateDbContextAsync();
+        var tags = await LoadTagsAsync(context, tagIds);
 
-        var tracked = await context.Posts
-            .Include(p => p.PostTags)
-            .FirstOrDefaultAsync(p => p.Id == incoming.Id);
-        if (tracked is null) return;
+        // The incoming post may carry a detached tag graph; drop it so only the
+        // post's own columns are attached. Its links are re-synced below, and EF
+        // fix-up refills the collection (with Tag navigations) from tracked rows.
+        post.PostTags = new List<PostTag>();
+        context.Posts.Update(post);
 
-        tracked.Title = incoming.Title;
-        tracked.Slug = incoming.Slug;
-        tracked.Content = incoming.Content;
-        tracked.DisplayInFull = incoming.DisplayInFull;
-        tracked.IsPublished = incoming.IsPublished;
-        tracked.PublishedAt = incoming.PublishedAt;
-        tracked.UpdatedAt = incoming.UpdatedAt;
+        var desired = tags.Select(t => t.Id).ToHashSet();
+        var existing = await context.PostTags.Where(pt => pt.PostId == post.Id).ToListAsync();
 
-        var desired = incoming.PostTags.Select(pt => pt.TagId).ToHashSet();
-        var current = tracked.PostTags.Select(pt => pt.TagId).ToHashSet();
-
-        foreach (var pt in tracked.PostTags.Where(pt => !desired.Contains(pt.TagId)).ToList())
+        context.PostTags.RemoveRange(existing.Where(pt => !desired.Contains(pt.TagId)));
+        var current = existing.Select(pt => pt.TagId).ToHashSet();
+        foreach (var tag in tags.Where(t => !current.Contains(t.Id)))
         {
-            tracked.PostTags.Remove(pt);
+            context.PostTags.Add(new PostTag { PostId = post.Id, Post = post, TagId = tag.Id, Tag = tag });
         }
 
-        foreach (var tagId in desired.Except(current))
-        {
-            tracked.PostTags.Add(new PostTag { PostId = tracked.Id, TagId = tagId });
-        }
-
-        await context.SaveChangesAsync();
+        await SaveAsync(context, post.Slug);
+        return post;
     }
 
-    public async Task DeleteAsync(Post post)
+    public async Task<bool> DeleteAsync(int id)
     {
-        using var context = _factory.CreateDbContext();
-        context.Posts.Attach(post);
-        context.Posts.Remove(post);
-        await context.SaveChangesAsync();
+        await using var context = await _factory.CreateDbContextAsync();
+        // Join rows are removed by the database's ON DELETE CASCADE.
+        return await context.Posts.Where(p => p.Id == id).ExecuteDeleteAsync() > 0;
+    }
+
+    private static async Task SaveAsync(BlogDbContext context, string slug)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.IsOn(ex, "Posts", "Slug"))
+        {
+            throw new DuplicateSlugException(slug, ex);
+        }
+    }
+
+    private static IQueryable<Post> WithTags(IQueryable<Post> query) =>
+        query.Include(p => p.PostTags).ThenInclude(pt => pt.Tag);
+
+    /// <summary>Loads (and tracks) exactly the requested tags in one query; throws if any is missing.</summary>
+    private static async Task<List<Tag>> LoadTagsAsync(BlogDbContext context, IReadOnlyCollection<int> tagIds)
+    {
+        var ids = tagIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new List<Tag>();
+        }
+
+        var tags = await context.Tags.Where(t => ids.Contains(t.Id)).ToListAsync();
+        if (tags.Count != ids.Count)
+        {
+            var missing = ids.Except(tags.Select(t => t.Id));
+            throw new InvalidOperationException($"Unknown tag id(s): {string.Join(", ", missing)}.");
+        }
+        return tags;
     }
 }

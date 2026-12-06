@@ -99,52 +99,51 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 
 ### Application Architecture (Clean Architecture)
 
+Dependencies point inwards. `tests/JoeBlogs.Architecture.Tests` enforces the rule.
+
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │                        JoeBlogs.Web                             │
-│                   (Blazor Web App - UI Layer)                   │
+│     (Blazor Web App — static SSR public pages, Interactive      │
+│      Server admin pages; composition root in Program.cs)        │
 │                                                                 │
-│   Pages/           Components/         Services/                │
-│   ├── Public/      ├── Layout/         ├── IBlogService         │
-│   │   ├── Home     │   ├── MainLayout  └── ITagService          │
-│   │   ├── Posts    │   └── NavMenu                              │
-│   │   └── Post     ├── Blog/                                    │
-│   └── Admin/       │   ├── PostCard                             │
-│       ├── Dashboard│   ├── PostList                             │
-│       ├── PostEdit │   └── TagBadge                             │
-│       └── TagManage└── Admin/                                   │
-│                        ├── PostEditor                           │
-│                        └── TagEditor                            │
+│   Components/Pages/   Components/Admin/   Components/Forms/     │
+│   ├── Home, BlogPost  └── PostEditor      └── FluentValidation- │
+│   ├── TagPage, Tags                           Validator         │
+│   └── Admin/ (Dashboard, Posts, NewPost, EditPost, Tags)        │
+│   Markdown/MarkdownRenderer (Markdig + HtmlSanitizer)           │
 │                                                                 │
-│   Depends on: JoeBlogs.Core, JoeBlogs.Infrastructure            │
+│   Depends on: JoeBlogs.Application (+ Infrastructure in         │
+│               Program.cs only)                                  │
 └─────────────────────┬───────────────────────────────────────────┘
-                      │
                       ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                       JoeBlogs.Core                             │
-│                (Domain Layer - No Dependencies)                 │
+│                    JoeBlogs.Application                         │
+│   Interfaces/          Services/         DTOs/                  │
+│   ├── IPostService     ├── PostService   (CreatePostDto, …)     │
+│   ├── ITagService      └── TagService                           │
+│   ├── IPostRepository  Validation/ (FluentValidation)           │
+│   └── ITagRepository   ServiceResult<T>, AddApplication()       │
 │                                                                 │
-│   Models/              Interfaces/          DTOs/               │
-│   ├── Post             ├── IPostRepository  ├── PostDto         │
-│   ├── Tag              ├── ITagRepository   ├── TagDto          │
-│   └── PostTag          └── IUnitOfWork      └── PostSummaryDto  │
-│                                                                 │
-│   Services/                                                     │
-│   ├── PostService                                               │
-│   └── TagService                                                │
+│   Depends on: JoeBlogs.Domain                                   │
+└─────────────────────┬───────────────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      JoeBlogs.Domain                            │
+│   Entities/ Post, Tag, PostTag, PostType                        │
+│   Rules/    PostRules, TagRules, Slug, Excerpt, ReadTime        │
+│   No dependencies                                               │
 └─────────────────────────────────────────────────────────────────┘
                       ▲
-                      │
 ┌─────────────────────┴───────────────────────────────────────────┐
 │                  JoeBlogs.Infrastructure                        │
 │           (Data Layer - EF Core + PostgreSQL)                   │
+│   Data/ BlogDbContext, DatabaseInitializer, DatabaseSeeder,     │
+│         Migrations/                                             │
+│   Repositories/ PostRepository, TagRepository                   │
+│   AddInfrastructure()                                           │
 │                                                                 │
-│   Data/                  Repositories/                          │
-│   ├── BlogDbContext       ├── PostRepository                    │
-│   └── Migrations/         ├── TagRepository                    │
-│                           └── UnitOfWork                        │
-│                                                                 │
-│   Depends on: JoeBlogs.Core                                     │
+│   Depends on: JoeBlogs.Application                              │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -155,11 +154,11 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 │         Posts            │       │        Tags          │
 ├─────────────────────────┤       ├─────────────────────┤
 │ Id          (int, PK)   │       │ Id       (int, PK)  │
-│ PostType    (enum)      │       │ Name     (string)   │
+│ DisplayInFull (bool)    │       │ Name     (string)   │
 │ Title       (string)    │       │ Slug     (string)   │
 │ Slug        (string)    │       │ CreatedAt(datetime) │
 │ Content     (text/md)   │       └─────────┬───────────┘
-│ Summary     (string)    │                 │
+│ (PostType is computed)  │                 │
 │ IsPublished (bool)      │                 │
 │ PublishedAt (datetime?)  │                 │
 │ CreatedAt   (datetime)  │       ┌─────────┴───────────┐
@@ -181,17 +180,17 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
     ▼                               ▼
 ┌───────────┐               ┌───────────────┐
 │  Public   │               │  [Authorize]  │
-│  Razor    │               │  Admin Razor  │
+│  Static   │               │  Admin Razor  │
 │  Page     │               │  Page         │
 └─────┬─────┘               └───────┬───────┘
       │                             │
       │                             │ Entra ID validates
-      │                             │ token + Admin role
+      │                             │ token + email allow-list
       ▼                             ▼
 ┌─────────────────────────────────────────┐
-│           PostService (Core)            │
-│  - GetPublishedPosts()                  │
-│  - GetPostBySlug(slug)                  │
+│        PostService (Application)        │
+│  - GetPublishedPostsByDay(tag?)         │
+│  - GetPublishedPostBySlug(slug)         │
 │  - CreatePost(dto)  [admin only]        │
 │  - UpdatePost(dto)  [admin only]        │
 │  - DeletePost(id)   [admin only]        │
@@ -201,7 +200,7 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 ┌─────────────────────────────────────────┐
 │      PostRepository (Infrastructure)    │
 │      EF Core → Neon Postgres (Npgsql)   │
-└─────────────────────────────────────────────────┘
+└─────────────────────────────────────────┘
 ```
 
 ## Solution Structure
@@ -209,17 +208,21 @@ Build a personal blog application hosted on Azure, with a public-facing blog for
 ```
 JoeBlogs/
 ├── src/
-│   ├── JoeBlogs.Web/              # Blazor Web App (UI + hosting)
-│   ├── JoeBlogs.Core/             # Domain models, interfaces, services
-│   └── JoeBlogs.Infrastructure/   # EF Core DbContext, repositories
+│   ├── JoeBlogs.Domain/           # Entities and business rules (no dependencies)
+│   ├── JoeBlogs.Application/      # Services, DTOs, validators, repository interfaces
+│   ├── JoeBlogs.Infrastructure/   # EF Core DbContext, repositories, migrations
+│   └── JoeBlogs.Web/              # Blazor Web App (UI + hosting)
 ├── tests/
-│   ├── JoeBlogs.Core.Tests/       # Unit tests for domain services
-│   ├── JoeBlogs.Infrastructure.Tests/  # Integration tests for data layer
-│   └── JoeBlogs.Web.Tests/        # bUnit component tests
+│   ├── JoeBlogs.Domain.Tests/          # Entity and rule unit tests
+│   ├── JoeBlogs.Application.Tests/     # Service and validator unit tests
+│   ├── JoeBlogs.Infrastructure.Tests/  # Repository contracts on SQLite + PostgreSQL (Testcontainers)
+│   ├── JoeBlogs.Web.Tests/             # bUnit component tests
+│   └── JoeBlogs.Architecture.Tests/    # Layer-dependency rules (NetArchTest)
 ├── .github/
-│   └── agents/                    # Custom Copilot agents
-│       └── update-docs.agent.md
-├── .planning/                     # Implementation plan and walkthrough
+│   ├── agents/                    # Custom Copilot agents
+│   │   └── update-docs.agent.md
+│   └── workflows/                 # deploy.yml, infra.yml
+├── .planning/                     # Implementation plan, walkthrough, architecture review
 │   ├── plan.md
 │   └── walkthrough.md
 ├── Dockerfile                     # Multi-stage build for Blazor Web App
@@ -240,9 +243,11 @@ Every feature follows this cycle:
 3. **REFACTOR** — Clean up while keeping tests green
 
 Test coverage targets:
-- **Core layer**: Unit tests for all service methods (PostService, TagService)
-- **Infrastructure layer**: Integration tests with in-memory SQLite for repositories
-- **Web layer**: bUnit tests for key Blazor components
+- **Domain layer**: Unit tests for entity behaviour and rules (Slug, Excerpt, ReadTime)
+- **Application layer**: Unit tests for all service methods and validators (repositories mocked)
+- **Infrastructure layer**: Repository contract tests run on in-memory SQLite and on PostgreSQL via Testcontainers (which also applies the real migrations)
+- **Web layer**: bUnit tests for key Blazor components (application services mocked)
+- **Architecture**: NetArchTest rules for layer dependencies
 
 Key testing libraries:
 - `xUnit` — test framework
@@ -250,6 +255,8 @@ Key testing libraries:
 - `Moq` — mocking for isolation
 - `FluentAssertions` — readable assertions
 - `Microsoft.EntityFrameworkCore.Sqlite` — in-memory SQLite for integration tests
+- `Testcontainers.PostgreSql` — throwaway PostgreSQL for integration tests
+- `NetArchTest.Rules` — architecture tests
 
 ## Implementation Phases
 
@@ -408,14 +415,16 @@ behind the auth boundary established in 4a.
 - bUnit tests for both pages (heading present, key links present)
 - Update `_Imports.razor` if a new namespace is needed (likely not — pages live in existing `Components/Pages/`)
 
-### Phase 7: End-to-End Testing (Playwright)
+### Phase 7: End-to-End Testing (Playwright) — ✅ done
+> Implemented in `tests/JoeBlogs.E2E.Tests`. Instead of a deployed app or the Docker stack, the tests host the real `Program.cs` on Kestrel (`WebApplicationFactory`) over a Testcontainers PostgreSQL, which keeps them hermetic in CI. Entra ID is stubbed at its edges (fake IdP metadata + a test-only cookie sign-in); there is no About page, so only Contact is covered. CI: `.github/workflows/tests.yml`, called by `deploy.yml`.
+
 - Add `JoeBlogs.E2E.Tests` project using **Playwright for .NET** (`Microsoft.Playwright`)
-- Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)
+- ~~Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)~~ — hosts the app in-process on Kestrel instead (see note above)
 - Write E2E tests for:
   - **Public blog**: home page loads, post list renders, individual post renders with Markdown content
-  - **Navigation**: clicking between pages, tag filtering works, About + Contact reachable from header
-  - **Admin**: login flow via Entra ID (mocked or test tenant), create/edit/delete post round-trip
-  - **Responsive**: basic viewport checks (mobile, tablet, desktop)
+  - **Navigation**: clicking between pages, tag filtering works, ~~About +~~ Contact reachable from header (no About page exists)
+  - **Admin**: login flow via Entra ID (mocked at its edges), create/edit/publish/unpublish/delete post round-trip, tags, sign-out
+  - **Responsive**: basic viewport checks (mobile, desktop; no tablet-specific layout exists — the only breakpoint is 768px)
 - Add Playwright test run to GitHub Actions CI pipeline (headless Chromium)
 - Document how to run Playwright tests locally in README
 
@@ -430,6 +439,8 @@ behind the auth boundary established in 4a.
 | Package | Purpose |
 |---------|---------|
 | `Markdig` | Markdown → HTML rendering |
+| `HtmlSanitizer` | Allow-list sanitising of rendered Markdown |
+| `FluentValidation` | Input validation shared by forms and services |
 | `Microsoft.Identity.Web` | Entra ID authentication |
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | PostgreSQL EF Core provider |
 | `Microsoft.EntityFrameworkCore.Tools` | EF Core migrations |
@@ -438,12 +449,14 @@ behind the auth boundary established in 4a.
 | `xunit` | Test framework |
 | `Moq` | Mocking |
 | `FluentAssertions` | Readable test assertions |
+| `Testcontainers.PostgreSql` | PostgreSQL for repository/migration tests |
+| `NetArchTest.Rules` | Architecture (layer-dependency) tests |
 
 ## Notes & Considerations
 
-- **Local development**: Use in-memory SQLite for tests; PostgreSQL in Docker or local install for dev; Neon Postgres (free, external) in staging/prod
-- **Markdown security**: Sanitise rendered HTML to prevent XSS
-- **Admin isolation**: The `/admin` route group is entirely behind `[Authorize(Roles = "Admin")]`
+- **Local development**: Tests use in-memory SQLite plus a Testcontainers PostgreSQL (Docker required); PostgreSQL in Docker or local install for dev; Neon Postgres (free, external) in staging/prod
+- **Markdown security**: Rendered HTML is sanitised (HtmlSanitizer allow-list; YouTube embeds only) to prevent XSS
+- **Admin isolation**: The `/admin` route group is entirely behind `[Authorize(Policy = "AdminOnly")]` (Entra ID sign-in + email allow-list)
 - **AGENTS.md**: Must be updated with every significant change — describes project structure, conventions, and agent instructions
 - **README.md**: Must include disclaimer: code is AI-generated and human-reviewed, built with GitHub Copilot + Claude Opus 4.6
 - **.NET 10**: Verify SDK availability; if not yet released, fall back to .NET 9 (current)

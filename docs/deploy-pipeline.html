@@ -101,7 +101,7 @@
   <header class="reveal">
     <div class="kicker">Deployment · Manual</div>
     <h1>Build image.<br>Push GHCR.<br><em>Roll revision</em>.</h1>
-    <p class="lede">No CI workflow, no push trigger. A single hand-run pipeline tests, containerises the Blazor app, ships it to GHCR, and rolls a new Azure Container App revision.</p>
+    <p class="lede">CI runs <code>tests.yml</code> on every pull request and push to main. Deploying is hand-run and test-gated: the deploy pipeline re-runs the full suite (Playwright E2E included), then containerises the Blazor app, ships it to GHCR, and rolls a new Azure Container App revision.</p>
     <div class="meta">
       <span><b>file</b> .github/workflows/deploy.yml</span>
       <span><b>trigger</b> workflow_dispatch ONLY</span>
@@ -117,16 +117,24 @@
   <span class="k">workflow_dispatch:</span>          <span class="c"># the ONLY trigger — you, by hand</span>
 
 <span class="k">permissions:</span>
-  <span class="k">id-token:</span> write             <span class="c"># OIDC login to Azure</span>
-  <span class="k">contents:</span> read
-  <span class="k">packages:</span> write             <span class="c"># push image to GHCR</span>
+  <span class="k">contents:</span> read              <span class="c"># default; write scopes only on the deploy job</span>
+
+<span class="k">jobs:</span>
+  <span class="k">test:</span>                       <span class="c"># reusable tests.yml, read-only token</span>
+    <span class="k">uses:</span> ./.github/workflows/tests.yml
+  <span class="k">deploy:</span>
+    <span class="k">needs:</span> test
+    <span class="k">permissions:</span>
+      <span class="k">id-token:</span> write         <span class="c"># OIDC login to Azure</span>
+      <span class="k">contents:</span> read
+      <span class="k">packages:</span> write         <span class="c"># push image to GHCR</span>
 
 <span class="k">concurrency:</span>
   <span class="k">group:</span> deploy-production
   <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span></pre>
     <div class="note">
       <span class="tag">WHY</span>
-      <p><b>One pipeline, test-gated.</b> No standalone CI workflow — the deploy run executes the full test suite itself and refuses to build/push if a test fails. Nothing ships untested, and nothing ships unless you launch it.</p>
+      <p><b>Test-gated.</b> The deploy run first calls the reusable <code>tests.yml</code> workflow (which also runs on every pull request) and refuses to build/push if any test fails — unit, integration, architecture or Playwright E2E. Nothing ships untested, and nothing ships unless you launch it.</p>
     </div>
   </section>
 
@@ -135,14 +143,14 @@
     <p class="sub">Each step gates the next. A red test never reaches <code>build</code>; a failed push never reaches the Container App.</p>
     <div class="steps">
       <div class="step">
-        <h4>Checkout + Setup .NET</h4>
-        <div class="cmd">actions/checkout@v4 · setup-dotnet@v4 (10.0.x)</div>
-        <p>Pulls the dispatched branch; installs the .NET 10 SDK (matches <code>net10.0</code>).</p>
+        <h4>Job 1 · test (tests.yml)</h4>
+        <div class="cmd">setup-dotnet 10.0.x · dotnet build -c Release · playwright install --with-deps chromium · dotnet test</div>
+        <p>All xUnit + bUnit suites, then the Playwright E2E suite in headless Chromium, in Release; Playwright traces are uploaded if it fails. Any failure = the deploy job never starts, nothing is built.</p>
       </div>
       <div class="step">
-        <h4>Test</h4>
-        <div class="cmd">dotnet test --configuration Release</div>
-        <p>All xUnit + bUnit suites in Release. Non-zero exit = job fails here, nothing is built.</p>
+        <h4>Job 2 · deploy: checkout</h4>
+        <div class="cmd">actions/checkout@v4</div>
+        <p>Pulls the dispatched branch. Runs only after <code>test</code> succeeds (<code>needs: test</code>).</p>
       </div>
       <div class="step">
         <h4>Tag image</h4>

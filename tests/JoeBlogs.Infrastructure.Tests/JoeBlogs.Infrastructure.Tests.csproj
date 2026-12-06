@@ -12,6 +12,8 @@
     <PackageReference Include="FluentAssertions" Version="8.9.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.7" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
@@ -22,7 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\JoeBlogs.Infrastructure\JoeBlogs.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\JoeBlogs.Core\JoeBlogs.Core.csproj" />
+    <ProjectReference Include="..\..\src\JoeBlogs.Application\JoeBlogs.Application.csproj" />
   </ItemGroup>
 
 </Project>
