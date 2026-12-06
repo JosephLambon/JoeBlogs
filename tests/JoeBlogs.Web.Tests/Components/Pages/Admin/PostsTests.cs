@@ -92,4 +92,19 @@ public class PostsTests : AdminPageTestContext
 
         Render<Posts>().FindAll("a").Should().Contain(a => a.GetAttribute("href") == "/admin/dashboard");
     }
+
+    [Fact]
+    public void Failed_delete_shows_generic_message_and_keeps_page_working()
+    {
+        SetupPosts(Post(1, "Live", true));
+        PostService.Setup(s => s.DeletePostAsync(1)).ThrowsAsync(new InvalidOperationException("db host secret-detail"));
+
+        var cut = Render<Posts>();
+        cut.Find("button.jb-admin-delete").Click();
+        cut.Find("button.jb-admin-delete-confirm").Click();
+
+        cut.Markup.Should().Contain("Could not delete");
+        cut.Markup.Should().NotContain("secret-detail");
+        cut.Find("button.jb-admin-delete").Should().NotBeNull();
+    }
 }

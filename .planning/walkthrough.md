@@ -1331,7 +1331,9 @@ An independent review found no blockers; its minor findings were fixed test-firs
 - Toggling a tag re-validates `TagIds`, clearing a stale server error (`PostEditor` now owns its `EditContext`).
 - Slug race: repositories raise `DuplicateSlugException` on unique-index violations; `PostService` retries with the next free slug, `TagService` returns the friendly duplicate message.
 
+- Second review (code-review): the tightened sanitiser had over-stripped normal Markdown output, so it now keeps `mailto:`/`tel:` links, footnote ids, `<video>`/`<audio>` media links (and Vimeo player iframes), table alignment (`text-align` only, on cells) and `loading` on images. `Excerpt` also handles `i<n`-style text and open HTML comments at the cut. Empty titles/tag names show one error (`CascadeMode.Stop`). Admin post/tag deletes catch failures, log them and show a generic message instead of killing the circuit.
+
 ### Verification
 
-- `dotnet test`: 307 tests green (Domain 48, Application 54, Infrastructure 73 incl. 28 on PostgreSQL, Web 126, Architecture 6).
+- `dotnet test`: 326 tests green (Domain 52, Application 56, Infrastructure 73 incl. 28 on PostgreSQL, Web 139, Architecture 6).
 - Smoke run against a fresh PostgreSQL in Development: migrations + seed applied; `/`, `/blog/{slug}`, `/tag/csharp`, `/tags`, `/contact` → 200 with no circuit markers; draft post, unknown post and unknown tag → 404; `/admin/dashboard` → 302 to sign-in.

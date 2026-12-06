@@ -27,6 +27,10 @@
         <button type="submit" class="jb-admin-tag-create">Add</button>
     </div>
     <ValidationMessage For="() => _form.Name" class="jb-admin-tag-error" />
+    @if (!string.IsNullOrEmpty(_deleteError))
+    {
+        <p class="jb-admin-tag-error" role="alert">@_deleteError</p>
+    }
     @if (!string.IsNullOrEmpty(_createError))
     {
         <p class="jb-admin-tag-error">@_createError</p>
@@ -140,10 +144,24 @@ else
         _pendingDeleteId = null;
     }
 
+    private string? _deleteError;
+
     private async Task ConfirmDeleteAsync(int id)
     {
-        await TagService.DeleteTagAsync(id);
-        _pendingDeleteId = null;
-        await LoadAsync();
+        _deleteError = null;
+        try
+        {
+            await TagService.DeleteTagAsync(id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Deleting tag {TagId} failed", id);
+            _deleteError = "Could not delete the tag. Please try again.";
+        }
+        finally
+        {
+            _pendingDeleteId = null;
+        }
     }
 }

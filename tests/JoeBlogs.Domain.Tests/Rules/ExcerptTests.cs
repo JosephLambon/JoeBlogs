@@ -134,4 +134,36 @@ public class ExcerptTests
         result.IsTruncated.Should().BeTrue();
         result.DisplayContent.Length.Should().BeGreaterThan(1900);
     }
+
+    [Theory]
+    [InlineData("Compare with `a<b` in code. ")]
+    [InlineData("Loop while i<n holds. ")]
+    public void Generate_does_not_treat_less_than_before_a_letter_as_a_tag_when_no_tag_follows(string prefix)
+    {
+        var content = prefix + string.Join(' ', Enumerable.Repeat("word", 700));
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.DisplayContent.Length.Should().BeGreaterThan(1900);
+    }
+
+    [Fact]
+    public void Generate_backs_off_before_a_comment_left_open_at_the_cut()
+    {
+        var content = "Start <!-- a > b " + string.Join(' ', Enumerable.Repeat("word", 700)) + " -->";
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.DisplayContent.Should().NotContain("<!--");
+    }
+
+    [Fact]
+    public void Generate_still_backs_off_before_a_real_tag_cut_in_half()
+    {
+        var content = new string('a', 1990) + " <a href=\"https://example.com/long\">x</a>";
+
+        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
+
+        result.DisplayContent.Should().NotContain("<a");
+    }
 }
