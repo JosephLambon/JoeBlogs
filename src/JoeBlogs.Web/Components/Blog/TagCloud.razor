@@ -1,5 +1,5 @@
 @* Tag cloud — renders all tags with frequency-based sizing *@
-@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Application.DTOs
 
 <div class="jb-tagcloud">
     @foreach (var tag in Tags.Where(t => t.PostCount > 0))

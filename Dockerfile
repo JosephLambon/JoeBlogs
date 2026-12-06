@@ -3,11 +3,12 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy project files first for layer caching
-COPY src/JoeBlogs.Core/JoeBlogs.Core.csproj src/JoeBlogs.Core/
+COPY src/JoeBlogs.Domain/JoeBlogs.Domain.csproj src/JoeBlogs.Domain/
+COPY src/JoeBlogs.Application/JoeBlogs.Application.csproj src/JoeBlogs.Application/
 COPY src/JoeBlogs.Infrastructure/JoeBlogs.Infrastructure.csproj src/JoeBlogs.Infrastructure/
 COPY src/JoeBlogs.Web/JoeBlogs.Web.csproj src/JoeBlogs.Web/
 
-# Restore only the Web project (transitively restores Core + Infrastructure)
+# Restore only the Web project (transitively restores Domain, Application + Infrastructure)
 RUN dotnet restore src/JoeBlogs.Web/JoeBlogs.Web.csproj --runtime linux-x64
 
 # Copy all source code

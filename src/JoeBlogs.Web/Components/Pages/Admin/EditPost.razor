@@ -2,11 +2,11 @@
 @layout AdminLayout
 @attribute [Authorize(Policy = "AdminOnly")]
 @rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 
-@inject PostService PostService
-@inject TagService TagService
+@inject IPostService PostService
+@inject ITagService TagService
 @inject NavigationManager Navigation
 
 <PageTitle>Admin · Edit post</PageTitle>

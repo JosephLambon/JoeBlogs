@@ -1,10 +1,10 @@
 @page "/blog/{Slug}"
 @rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
 @using JoeBlogs.Web.Markdown
-@inject PostService PostService
+@inject IPostService PostService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_post?.Title ?? "Blog Post") — Joe Lambon's Blog</PageTitle>

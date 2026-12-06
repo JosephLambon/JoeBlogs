@@ -1,14 +1,12 @@
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Services;
+using JoeBlogs.Application;
+using JoeBlogs.Infrastructure;
 using JoeBlogs.Infrastructure.Data;
-using JoeBlogs.Infrastructure.Repositories;
 using JoeBlogs.Web.Authorization;
 using JoeBlogs.Web.Components;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 
@@ -18,17 +16,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Database
-builder.Services.AddDbContextFactory<BlogDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("BlogDb")));
-
-// Repositories
-builder.Services.AddScoped<IPostRepository, PostRepository>();
-builder.Services.AddScoped<ITagRepository, TagRepository>();
-
-// Services
-builder.Services.AddScoped<PostService>();
-builder.Services.AddScoped<TagService>();
+// Application + infrastructure layers
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("BlogDb"));
 
 // Authentication (Microsoft Entra ID via OpenID Connect)
 builder.Services

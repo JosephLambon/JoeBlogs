@@ -1,10 +1,10 @@
 ﻿@page "/"
 @rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
 
-@inject PostService PostService
+@inject IPostService PostService
 
 <PageTitle>Joe Lambon's Blog</PageTitle>
 

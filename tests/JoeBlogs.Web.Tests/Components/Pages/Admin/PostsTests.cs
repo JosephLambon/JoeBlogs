@@ -1,8 +1,8 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
-using JoeBlogs.Core.Services;
+using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Domain.Entities;
+using JoeBlogs.Application.Services;
 using JoeBlogs.Web.Components.Pages.Admin;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -19,7 +19,7 @@ public class PostsTests : BunitContext
         _postRepoMock = new Mock<IPostRepository>();
         _tagRepoMock = new Mock<ITagRepository>();
 
-        Services.AddScoped(_ => new PostService(
+        Services.AddScoped<IPostService>(_ => new PostService(
             _postRepoMock.Object,
             _tagRepoMock.Object));
 

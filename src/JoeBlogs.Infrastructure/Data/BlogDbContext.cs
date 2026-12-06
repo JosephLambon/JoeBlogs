@@ -1,4 +1,4 @@
-using JoeBlogs.Core.Models;
+using JoeBlogs.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Data;
