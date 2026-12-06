@@ -1,6 +1,6 @@
 # JoeBlogs
 
-A personal blog built with Blazor Web App (.NET 10, Interactive Server) — Markdown posts, tag filtering, admin authoring.
+A personal blog built with Blazor Web App (.NET 10) — Markdown posts, tag filtering, admin authoring. Public pages are static server-rendered HTML; the admin area is Interactive Server.
 
 > [!NOTE]
 > All code is AI-generated with Claude (Opus) and human-reviewed. Evaluate accordingly before reusing.
@@ -8,20 +8,23 @@ A personal blog built with Blazor Web App (.NET 10, Interactive Server) — Mark
 ## How it works
 
 - **One content field per post.** Posts store a single Markdown `Content`. The home page renders it inline up to ~2000 chars; longer posts truncate at a word boundary with a `Read more →` link. "Long" vs "short" is derived from length, not set by an admin. `DisplayInFull` opts a long post out of truncation.
-- **Admin area** (`/admin/*`) is gated by Microsoft Entra ID sign-in plus an email allow-list. Authoring (list/create/delete posts) lives here.
+- **Rendered Markdown is sanitised.** Raw HTML in posts passes through an allow-list sanitiser; only HTTPS YouTube embeds survive as iframes.
+- **Stable URLs.** A post's slug follows its title until it is first published, then stays fixed. Clashing post slugs get a `-2` suffix; duplicate tags are rejected.
+- **Admin area** (`/admin/*`) is gated by Microsoft Entra ID sign-in plus an email allow-list. Authoring (create/edit/delete posts, manage tags) lives here, with validation shared between the forms and the services (FluentValidation).
 - **PostgreSQL via EF Core** using `IDbContextFactory` — required because Blazor Server circuits share state and need per-operation contexts.
 
 ## Architecture
 
-Clean Architecture, three projects under `src/`:
+Clean Architecture, four projects under `src/`, dependencies pointing inwards:
 
 | Project | Role |
 |---|---|
-| `JoeBlogs.Core` | Domain models, interfaces, services |
-| `JoeBlogs.Infrastructure` | EF Core, repositories, PostgreSQL |
-| `JoeBlogs.Web` | Blazor UI (Interactive Server) |
+| `JoeBlogs.Domain` | Entities and business rules (slugs, excerpt, read time, limits). No dependencies. |
+| `JoeBlogs.Application` | Use-case services, DTOs, validators, repository interfaces |
+| `JoeBlogs.Infrastructure` | EF Core, repositories, migrations, PostgreSQL |
+| `JoeBlogs.Web` | Blazor UI, auth, Markdown rendering; `Program.cs` is the composition root |
 
-Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit).
+Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency.
 
 ## Run locally
 
@@ -31,7 +34,9 @@ dotnet test
 dotnet run --project src/JoeBlogs.Web
 ```
 
-Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a PostgreSQL instance (local, or use Docker below).
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a PostgreSQL instance (local, or use Docker below). `dotnet test` also needs Docker running: repository tests run against a throwaway PostgreSQL container (Testcontainers) as well as SQLite. Without Docker, run `dotnet test --filter "Category!=Postgres"`.
+
+In Development the app seeds sample posts on start-up, but only into an empty database; it never deletes data.
 
 ## Run with Docker
 
@@ -70,8 +75,8 @@ Register the app as **single tenant** with redirect URI `https://localhost:5001/
 
 Hosted on **Azure Container Apps** + **Neon Postgres**, provisioned by Terraform (`infra/`) and shipped by GitHub Actions (`.github/workflows/`). Two gotchas worth knowing up front:
 
-- **Seeding is skipped in Production** — prod starts empty; the owner authors via `/admin`. (The dev seeder wipes-and-reseeds, which would destroy real posts.)
-- **Single replica, no scale-to-zero in prod** — Blazor Server circuits are stateful WebSockets, so prod stays always-on (`min=1`); >1 replica would need a SignalR backplane.
+- **Seeding only runs in Development** — every other environment starts empty and the owner authors via `/admin`. Even in Development the seeder only fills an empty database and never deletes anything.
+- **Single replica, no scale-to-zero in prod** — the admin pages use Blazor Server circuits (stateful WebSockets), so prod stays always-on (`min=1`); >1 replica would need a SignalR backplane. Public pages are static and hold no circuit.
 
 See `docs/` for the pipeline diagrams.
 

@@ -1280,3 +1280,48 @@ Pending manual verification on a fresh DB (`docker compose up --build`): migrati
 - **4e** — `/admin/tags` create + delete
 
 Each slice is gated by the `AdminOnly` policy established in 4a — no per-page auth wiring is needed beyond `@attribute [Authorize(Policy = "AdminOnly")]`.
+
+(Both have since shipped: `Pages/Admin/EditPost.razor` shares `Components/Admin/PostEditor.razor` with NewPost, and `Pages/Admin/Tags.razor` handles tag create + delete.)
+
+---
+
+## Refactor: Clean Architecture review
+
+Implements the review in `.planning/clean-architecture-review.html` (reviewed at `2e7b3ee`). The three-project layout pointed dependencies the right way, but responsibilities sat in the wrong places. Five commits, each green:
+
+### 1. Safety first — seeder and Markdown sanitiser
+
+- `DatabaseSeeder.SeedAsync` used to delete every post and tag whenever there were fewer than 9 posts / 8 tags, in every environment not named Production. It now seeds **only an empty database** and never deletes. `DatabaseInitializer.InitialiseDatabaseAsync(seedSampleData)` (Infrastructure) owns migrate-and-seed; `Program.cs` passes `app.Environment.IsDevelopment()`.
+- `MarkdownRenderer.Render` passes Markdig output through `HtmlSanitizer` (allow-list; heading ids and code classes kept; iframes only for HTTPS YouTube `/embed/` URLs). This meets AGENTS.md's "sanitise all Markdown-rendered HTML" rule and let `Excerpt` drop ~45 lines of HTML tag balancing — the sanitiser closes elements a truncation leaves open.
+- bunit moved from `2.0.33-preview` to `2.15.2` (the preview was binary-incompatible with the AngleSharp version HtmlSanitizer needs). `.DS_Store` untracked.
+
+### 2. Split Core into Domain + Application (move only)
+
+- `JoeBlogs.Domain`: entities + rules; references nothing. `JoeBlogs.Application`: DTOs, repository interfaces, services; references Domain only.
+- New `IPostService` / `ITagService`; components inject interfaces. Registration moved into `AddApplication()` and `AddInfrastructure(connectionString)`.
+- `JoeBlogs.Architecture.Tests` (NetArchTest) fails if Domain references anything, Application depends on EF Core / ASP.NET Core / Infrastructure / Web, Infrastructure depends on Web, or any Web type other than `Program` uses Infrastructure.
+- EF migration designer/snapshot files were updated to the new CLR names (`JoeBlogs.Domain.Entities.*`); the Postgres `HasPendingModelChanges()` test confirms no schema change.
+
+### 3 + 4. Page logic → Application, rules → Domain, FluentValidation
+
+- **Domain**: `PostRules`/`TagRules` hold each limit once (the 2000-char threshold was previously written three times). `ReadTime.Minutes`. `Slug.Generate` is public, folds accents and spells out `#`/`+` so "C#" and "C++" no longer both become `c`. `Post.Create/Edit/Publish/Unpublish/ChangeSlug` and `IsSlugFrozen` (true once published): renaming a published post no longer changes its URL.
+- **Application**: `GetPublishedPostsByDayAsync(tagSlug?)` replaces the two copies of day-grouping in Home/TagPage; `GetPublishedPostBySlugAsync` returns the post plus older/newer links found in the database (previously the page loaded every published post and ran `FindIndex`) and never returns drafts; `GetPostForEditAsync` maps a post to `UpdatePostDto` for the edit form. Writes return `ServiceResult<T>`; `EditPost` now shows "Post not found" instead of reporting success when the post vanished.
+- **Validation**: attribute-free DTOs; one FluentValidation validator per input (`CreatePostDtoValidator`/`UpdatePostDtoValidator` share `PostInputValidator<T>`; `CreateTagDtoValidator`). Database checks (tag ids exist; tag slug free) live in the `Database` rule set and run in the service on save; the default rule set is synchronous so `Components/Forms/FluentValidationValidator` can run it live in `EditForm`. Service errors come back inline via `ServerErrors`. `PostEditorModel` and both hand-written mappings are gone — forms bind the DTOs directly.
+- **Uniqueness**: post slugs get `-2`, `-3`… on clash; duplicate tags are rejected with "A tag with this name already exists." instead of crashing the page on the unique index.
+- **Errors**: admin pages log unexpected exceptions and show a generic message; they no longer echo `ex.Message` (which leaked EF/Npgsql text).
+- **Save path**: `PostRepository.AddAsync/UpdateAsync(post, tagIds)` load the requested tags in one query (throwing on unknown ids), sync join rows, and return the post with tag names — replacing a `GetByIdAsync` per tag plus a read-back. Deletes use `ExecuteDeleteAsync` with the DB cascade. Unused members removed (`GetTagByIdAsync`, `GetTagBySlugAsync`, `GetByNameAsync`, tag `UpdateAsync`). `TimeProvider` replaces `DateTime.UtcNow`.
+- **Postgres tests**: repository tests are abstract contracts run on SQLite and on PostgreSQL 17 (Testcontainers). The Postgres fixture applies the real migrations; `MigrationTests` also checks the seeder against the migrated schema.
+
+### 5. Static public pages
+
+- Home, BlogPost, TagPage, Tags and both layouts lost `@rendermode InteractiveServer`; readers get static HTML with no SignalR circuit. "Back to top" is a plain `/current/path#top` link (a bare `#top` would resolve against `<base href="/">`).
+- Missing/draft posts and unknown tags call `NavigationManager.NotFound()` → HTTP 404 with the NotFound page (was a redirect to `/not-found` with 200).
+
+### Also
+
+- Pinned patched transitive packages: `System.Security.Cryptography.Pkcs` 10.0.15 (Web), `System.Security.Cryptography.Xml` 10.0.15 and `SQLitePCLRaw.lib.e_sqlite3` 2.1.14 (tests). `dotnet build` reports no NU190x advisories.
+
+### Verification
+
+- `dotnet test`: 286 tests green (Domain 46, Application 49, Infrastructure 67 incl. 25 on PostgreSQL, Web 118, Architecture 6).
+- Smoke run against a fresh PostgreSQL in Development: migrations + seed applied; `/`, `/blog/{slug}`, `/tag/csharp`, `/tags`, `/contact` → 200 with no circuit markers; draft post, unknown post and unknown tag → 404; `/admin/dashboard` → 302 to sign-in.
