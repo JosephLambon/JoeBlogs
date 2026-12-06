@@ -8,6 +8,7 @@
 @inject IPostService PostService
 @inject ITagService TagService
 @inject NavigationManager Navigation
+@inject ILogger<NewPost> Logger
 
 <PageTitle>Admin · New post</PageTitle>
 
@@ -23,13 +24,15 @@
             FormName="new-post"
             IsSubmitting="@_isSubmitting"
             ErrorMessage="@_errorMessage"
+            ServerErrors="@_serverErrors"
             OnValidSubmit="HandleValidSubmitAsync" />
 
 @code {
-    private PostEditorModel _model = new();
+    private readonly CreatePostDto _model = new();
     private IReadOnlyList<TagDto>? _tags;
     private bool _isSubmitting;
     private string? _errorMessage;
+    private IReadOnlyDictionary<string, string[]>? _serverErrors;
 
     protected override async Task OnInitializedAsync()
     {
@@ -45,21 +48,22 @@
 
         try
         {
-            var dto = new CreatePostDto
+            var result = await PostService.CreatePostAsync(_model);
+            if (result.Succeeded)
             {
-                Title = _model.Title,
-                Content = _model.Content,
-                DisplayInFull = _model.DisplayInFull,
-                IsPublished = _model.IsPublished,
-                TagIds = _model.TagIds.ToList()
-            };
-            await PostService.CreatePostAsync(dto);
-            Navigation.NavigateTo("/admin/posts");
+                Navigation.NavigateTo("/admin/posts");
+                return;
+            }
+
+            _serverErrors = result.Errors;
         }
         catch (Exception ex)
         {
-            _errorMessage = $"Could not save post: {ex.Message}";
-            _isSubmitting = false;
+            // Never show raw exception/database messages to the user.
+            Logger.LogError(ex, "Creating a post failed");
+            _errorMessage = "Could not save the post. Please try again.";
         }
+
+        _isSubmitting = false;
     }
 }

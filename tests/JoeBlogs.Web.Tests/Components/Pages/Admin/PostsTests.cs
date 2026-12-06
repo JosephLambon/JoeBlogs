@@ -1,189 +1,95 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Application.DTOs;
 using JoeBlogs.Domain.Entities;
-using JoeBlogs.Application.Services;
 using JoeBlogs.Web.Components.Pages.Admin;
-using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
 namespace JoeBlogs.Web.Tests.Components.Pages.Admin;
 
-public class PostsTests : BunitContext
+public class PostsTests : AdminPageTestContext
 {
-    private readonly Mock<IPostRepository> _postRepoMock;
-    private readonly Mock<ITagRepository> _tagRepoMock;
+    private void SetupPosts(params PostSummaryDto[] posts) =>
+        PostService.Setup(s => s.GetAllPostsAsync()).ReturnsAsync(posts);
 
-    public PostsTests()
+    private static PostSummaryDto Post(int id, string title, bool published) => new()
     {
-        _postRepoMock = new Mock<IPostRepository>();
-        _tagRepoMock = new Mock<ITagRepository>();
-
-        Services.AddScoped<IPostService>(_ => new PostService(
-            _postRepoMock.Object,
-            _tagRepoMock.Object));
-
-        var authContext = this.AddAuthorization();
-        authContext.SetAuthorized("admin@example.com");
-    }
+        Id = id,
+        Title = title,
+        Slug = title.ToLowerInvariant(),
+        PostType = PostType.Short,
+        IsPublished = published,
+        PublishedAt = published ? new DateTime(2026, 1, 2) : null
+    };
 
     [Fact]
-    public void Posts_renders_heading()
+    public void Posts_renders_heading_and_empty_state()
     {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>());
+        SetupPosts();
 
         var cut = Render<Posts>();
 
         cut.Find("h1").TextContent.Should().Be("Posts");
-    }
-
-    [Fact]
-    public void Posts_renders_empty_state_when_no_posts()
-    {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>());
-
-        var cut = Render<Posts>();
-
         cut.Markup.Should().Contain("No posts yet");
     }
 
     [Fact]
-    public void Posts_renders_each_post_title()
+    public void Posts_renders_each_post_with_status()
     {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "First Post", isPublished: true),
-            CreatePost(2, "Second Post", isPublished: false)
-        });
+        SetupPosts(Post(1, "Live", true), Post(2, "Draft", false));
 
         var cut = Render<Posts>();
 
-        cut.Markup.Should().Contain("First Post");
-        cut.Markup.Should().Contain("Second Post");
+        cut.Markup.Should().Contain("Live").And.Contain("Draft");
+        cut.FindAll(".jb-admin-badge-published").Should().HaveCount(1);
+        cut.FindAll(".jb-admin-badge-draft").Should().HaveCount(1);
     }
 
     [Fact]
-    public void Posts_renders_published_and_draft_status()
+    public void Posts_renders_edit_link_and_delete_button_per_post()
     {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "Live", isPublished: true),
-            CreatePost(2, "WIP", isPublished: false)
-        });
+        SetupPosts(Post(1, "A", true), Post(2, "B", false));
 
         var cut = Render<Posts>();
 
-        cut.Markup.Should().Contain("Published");
-        cut.Markup.Should().Contain("Draft");
-    }
-
-    [Fact]
-    public void Posts_renders_a_delete_button_per_post()
-    {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "First", isPublished: true),
-            CreatePost(2, "Second", isPublished: false)
-        });
-
-        var cut = Render<Posts>();
-
+        cut.FindAll("a.jb-admin-edit").Select(a => a.GetAttribute("href"))
+            .Should().Equal("/admin/posts/edit/1", "/admin/posts/edit/2");
         cut.FindAll("button.jb-admin-delete").Should().HaveCount(2);
     }
 
     [Fact]
-    public void Clicking_delete_shows_confirmation_for_that_row()
+    public void Clicking_delete_then_cancel_toggles_confirmation()
     {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "First", isPublished: true)
-        });
+        SetupPosts(Post(1, "A", true));
 
         var cut = Render<Posts>();
         cut.Find("button.jb-admin-delete").Click();
+        cut.FindAll("button.jb-admin-delete-confirm").Should().ContainSingle();
 
-        cut.Markup.Should().Contain("Delete this post?");
-        cut.Find("button.jb-admin-delete-confirm").Should().NotBeNull();
-        cut.Find("button.jb-admin-delete-cancel").Should().NotBeNull();
-    }
-
-    [Fact]
-    public void Cancelling_delete_hides_the_confirmation()
-    {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "First", isPublished: true)
-        });
-
-        var cut = Render<Posts>();
-        cut.Find("button.jb-admin-delete").Click();
         cut.Find("button.jb-admin-delete-cancel").Click();
-
-        cut.Markup.Should().NotContain("Delete this post?");
         cut.FindAll("button.jb-admin-delete-confirm").Should().BeEmpty();
     }
 
     [Fact]
-    public void Confirming_delete_calls_the_service_and_removes_the_row()
+    public void Confirming_delete_calls_the_service_and_reloads()
     {
-        var post = CreatePost(1, "Doomed", isPublished: true);
-        _postRepoMock.SetupSequence(r => r.GetAllAsync())
-            .ReturnsAsync(new List<Post> { post })
-            .ReturnsAsync(new List<Post>());
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(post);
-        _postRepoMock.Setup(r => r.DeleteAsync(post)).Returns(Task.CompletedTask);
+        SetupPosts(Post(1, "A", true));
+        PostService.Setup(s => s.DeletePostAsync(1)).ReturnsAsync(true)
+            .Callback(() => SetupPosts());
 
         var cut = Render<Posts>();
         cut.Find("button.jb-admin-delete").Click();
         cut.Find("button.jb-admin-delete-confirm").Click();
 
-        _postRepoMock.Verify(r => r.DeleteAsync(post), Times.Once);
-        cut.Markup.Should().NotContain("Doomed");
+        PostService.Verify(s => s.DeletePostAsync(1), Times.Once);
         cut.Markup.Should().Contain("No posts yet");
-    }
-
-    [Fact]
-    public void Posts_renders_an_edit_link_per_post_pointing_to_the_edit_page()
-    {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>
-        {
-            CreatePost(1, "First", isPublished: true),
-            CreatePost(2, "Second", isPublished: false)
-        });
-
-        var cut = Render<Posts>();
-
-        var editLinks = cut.FindAll("a.jb-admin-edit").ToList();
-        editLinks.Should().HaveCount(2);
-        editLinks[0].GetAttribute("href").Should().Be("/admin/posts/edit/1");
-        editLinks[1].GetAttribute("href").Should().Be("/admin/posts/edit/2");
     }
 
     [Fact]
     public void Posts_links_back_to_admin_dashboard()
     {
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Post>());
+        SetupPosts();
 
-        var cut = Render<Posts>();
-
-        var dashboardLink = cut.FindAll("a")
-            .FirstOrDefault(a => a.GetAttribute("href") == "/admin/dashboard");
-        dashboardLink.Should().NotBeNull();
-    }
-
-    private static Post CreatePost(int id, string title, bool isPublished)
-    {
-        var now = DateTime.UtcNow;
-        return new Post
-        {
-            Id = id,
-            Title = title,
-            Slug = title.ToLowerInvariant().Replace(' ', '-'),
-            Content = "content",
-            IsPublished = isPublished,
-            PublishedAt = isPublished ? now : null,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
+        Render<Posts>().FindAll("a").Should().Contain(a => a.GetAttribute("href") == "/admin/dashboard");
     }
 }

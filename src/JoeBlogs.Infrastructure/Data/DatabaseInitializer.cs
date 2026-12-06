@@ -18,7 +18,7 @@ public static class DatabaseInitializer
 
         if (seedSampleData)
         {
-            await DatabaseSeeder.SeedAsync(db);
+            await DatabaseSeeder.SeedAsync(db, services.GetService<TimeProvider>());
         }
     }
 }

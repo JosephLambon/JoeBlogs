@@ -8,4 +8,11 @@ public class Tag
     public DateTime CreatedAt { get; set; }
 
     public ICollection<PostTag> PostTags { get; set; } = new List<PostTag>();
+
+    public static Tag Create(string name, string slug, DateTime now) => new()
+    {
+        Name = name,
+        Slug = slug,
+        CreatedAt = now
+    };
 }

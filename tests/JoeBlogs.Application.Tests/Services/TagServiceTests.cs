@@ -1,192 +1,84 @@
 using FluentAssertions;
 using JoeBlogs.Application.DTOs;
 using JoeBlogs.Application.Interfaces;
-using JoeBlogs.Domain.Entities;
 using JoeBlogs.Application.Services;
-using JoeBlogs.Domain.Rules;
+using JoeBlogs.Application.Validation;
+using JoeBlogs.Domain.Entities;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 
 namespace JoeBlogs.Application.Tests.Services;
 
 public class TagServiceTests
 {
-    private readonly Mock<ITagRepository> _tagRepoMock;
+    private static readonly DateTimeOffset Now = new(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly Mock<ITagRepository> _tags = new();
     private readonly TagService _sut;
 
     public TagServiceTests()
     {
-        _tagRepoMock = new Mock<ITagRepository>();
-        _sut = new TagService(_tagRepoMock.Object);
+        _sut = new TagService(_tags.Object, new CreateTagDtoValidator(_tags.Object), new FakeTimeProvider(Now));
+        _tags.Setup(t => t.AddAsync(It.IsAny<Tag>())).ReturnsAsync((Tag t) => { t.Id = 1; return t; });
     }
 
-    #region GetAllTagsAsync
-
     [Fact]
-    public async Task GetAllTagsAsync_ReturnsAllTags()
+    public async Task GetAllTagsAsync_maps_tags()
     {
-        var tags = new List<Tag>
-        {
-            new Tag { Id = 1, Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow },
-            new Tag { Id = 2, Name = "Blazor", Slug = "blazor", CreatedAt = DateTime.UtcNow }
-        };
-        _tagRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(tags);
+        _tags.Setup(t => t.GetAllAsync()).ReturnsAsync(new[] { new Tag { Id = 1, Name = "C#", Slug = "csharp" } });
 
         var result = await _sut.GetAllTagsAsync();
 
-        result.Should().HaveCount(2);
-        result.Select(t => t.Name).Should().Contain(new[] { "C#", "Blazor" });
+        result.Should().ContainSingle(t => t.Id == 1 && t.Name == "C#" && t.Slug == "csharp");
     }
 
     [Fact]
-    public async Task GetAllTagsAsync_ReturnsEmpty_WhenNoTags()
+    public async Task GetAllTagsWithCountsAsync_maps_counts()
     {
-        _tagRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<Tag>());
+        _tags.Setup(t => t.GetAllWithPublishedPostCountAsync())
+            .ReturnsAsync(new[] { (new Tag { Id = 1, Name = "a", Slug = "a" }, 3) });
 
-        var result = await _sut.GetAllTagsAsync();
-
-        result.Should().BeEmpty();
-    }
-
-    #endregion
-
-    #region GetTagByIdAsync
-
-    [Fact]
-    public async Task GetTagByIdAsync_ReturnsTag_WhenFound()
-    {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow };
-        _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tag);
-
-        var result = await _sut.GetTagByIdAsync(1);
-
-        result.Should().NotBeNull();
-        result!.Name.Should().Be("C#");
+        (await _sut.GetAllTagsWithCountsAsync()).Single().PostCount.Should().Be(3);
     }
 
     [Fact]
-    public async Task GetTagByIdAsync_ReturnsNull_WhenNotFound()
+    public async Task CreateTagAsync_trims_name_generates_slug_and_uses_clock()
     {
-        _tagRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Tag?)null);
+        var result = await _sut.CreateTagAsync(new CreateTagDto { Name = "  Entity Framework  " });
 
-        var result = await _sut.GetTagByIdAsync(999);
-
-        result.Should().BeNull();
-    }
-
-    #endregion
-
-    #region GetTagBySlugAsync
-
-    [Fact]
-    public async Task GetTagBySlugAsync_ReturnsTag_WhenFound()
-    {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow };
-        _tagRepoMock.Setup(r => r.GetBySlugAsync("csharp")).ReturnsAsync(tag);
-
-        var result = await _sut.GetTagBySlugAsync("csharp");
-
-        result.Should().NotBeNull();
-        result!.Slug.Should().Be("csharp");
+        result.Succeeded.Should().BeTrue();
+        result.Value!.Name.Should().Be("Entity Framework");
+        result.Value.Slug.Should().Be("entity-framework");
+        _tags.Verify(t => t.AddAsync(It.Is<Tag>(x => x.CreatedAt == Now.UtcDateTime)), Times.Once);
     }
 
     [Fact]
-    public async Task GetTagBySlugAsync_ReturnsNull_WhenNotFound()
+    public async Task CreateTagAsync_returns_friendly_error_when_slug_is_taken()
     {
-        _tagRepoMock.Setup(r => r.GetBySlugAsync("nonexistent")).ReturnsAsync((Tag?)null);
+        _tags.Setup(t => t.SlugExistsAsync("csharp")).ReturnsAsync(true);
 
-        var result = await _sut.GetTagBySlugAsync("nonexistent");
+        var result = await _sut.CreateTagAsync(new CreateTagDto { Name = "c#" });
 
-        result.Should().BeNull();
-    }
-
-    #endregion
-
-    #region CreateTagAsync
-
-    [Fact]
-    public async Task CreateTagAsync_CreatesTag_WithCorrectSlug()
-    {
-        var dto = new CreateTagDto { Name = "Entity Framework" };
-
-        _tagRepoMock.Setup(r => r.GetByNameAsync("Entity Framework")).ReturnsAsync((Tag?)null);
-        _tagRepoMock.Setup(r => r.AddAsync(It.IsAny<Tag>()))
-            .ReturnsAsync((Tag t) => { t.Id = 1; return t; });
-
-        var result = await _sut.CreateTagAsync(dto);
-
-        result.Name.Should().Be("Entity Framework");
-        result.Slug.Should().Be("entity-framework");
+        result.Succeeded.Should().BeFalse();
+        result.Errors["Name"].Should().ContainSingle("A tag with this name already exists.");
+        _tags.Verify(t => t.AddAsync(It.IsAny<Tag>()), Times.Never);
     }
 
     [Fact]
-    public async Task CreateTagAsync_ThrowsException_WhenDuplicateName()
+    public async Task CreateTagAsync_rejects_name_without_letters_or_numbers()
     {
-        var dto = new CreateTagDto { Name = "C#" };
-        var existing = new Tag { Id = 1, Name = "C#", Slug = "csharp" };
-        _tagRepoMock.Setup(r => r.GetByNameAsync("C#")).ReturnsAsync(existing);
+        var result = await _sut.CreateTagAsync(new CreateTagDto { Name = "!!!" });
 
-        var act = async () => await _sut.CreateTagAsync(dto);
-
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*already exists*");
+        result.Errors.Should().ContainKey("Name");
+        _tags.Verify(t => t.AddAsync(It.IsAny<Tag>()), Times.Never);
     }
 
     [Fact]
-    public async Task CreateTagAsync_CallsRepositoryAdd()
+    public async Task DeleteTagAsync_delegates_to_repository()
     {
-        var dto = new CreateTagDto { Name = "NewTag" };
+        _tags.Setup(t => t.DeleteAsync(2)).ReturnsAsync(true);
 
-        _tagRepoMock.Setup(r => r.GetByNameAsync("NewTag")).ReturnsAsync((Tag?)null);
-        _tagRepoMock.Setup(r => r.AddAsync(It.IsAny<Tag>()))
-            .ReturnsAsync((Tag t) => { t.Id = 1; return t; });
-
-        await _sut.CreateTagAsync(dto);
-
-        _tagRepoMock.Verify(r => r.AddAsync(It.IsAny<Tag>()), Times.Once);
+        (await _sut.DeleteTagAsync(2)).Should().BeTrue();
+        (await _sut.DeleteTagAsync(3)).Should().BeFalse();
     }
-
-    #endregion
-
-    #region DeleteTagAsync
-
-    [Fact]
-    public async Task DeleteTagAsync_ReturnsTrue_WhenFound()
-    {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "csharp" };
-        _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tag);
-
-        var result = await _sut.DeleteTagAsync(1);
-
-        result.Should().BeTrue();
-        _tagRepoMock.Verify(r => r.DeleteAsync(tag), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteTagAsync_ReturnsFalse_WhenNotFound()
-    {
-        _tagRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Tag?)null);
-
-        var result = await _sut.DeleteTagAsync(999);
-
-        result.Should().BeFalse();
-    }
-
-    #endregion
-
-    #region GenerateSlug
-
-    [Theory]
-    [InlineData("C#", "c")]
-    [InlineData("Entity Framework", "entity-framework")]
-    [InlineData(".NET Core", "net-core")]
-    [InlineData("ASP.NET", "aspnet")]
-    [InlineData("  Spaces  ", "spaces")]
-    public void GenerateSlug_ProducesExpectedSlug(string input, string expected)
-    {
-        var result = Slug.GenerateSlug(input);
-
-        result.Should().Be(expected);
-    }
-
-    #endregion
 }

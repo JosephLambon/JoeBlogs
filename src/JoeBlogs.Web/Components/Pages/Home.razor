@@ -8,17 +8,17 @@
 
 <PageTitle>Joe Lambon's Blog</PageTitle>
 
-@if (_postsByDay is not null)
+@if (_days is not null)
 {
-    @foreach (var group in _postsByDay)
+    @foreach (var day in _days)
     {
         <section class="jb-day">
             <h2 class="jb-day-heading">
-                <span>@group.Key.ToString("dddd d MMMM yyyy")</span>
-                <span class="jb-day-count">@group.Value.Count @(group.Value.Count == 1 ? "post" : "posts")</span>
+                <span>@day.Date.ToString("dddd d MMMM yyyy")</span>
+                <span class="jb-day-count">@day.Posts.Count @(day.Posts.Count == 1 ? "post" : "posts")</span>
             </h2>
             <div class="jb-day-posts">
-                @foreach (var post in group.Value)
+                @foreach (var post in day.Posts)
                 {
                     <PostCard Post="post" />
                 }
@@ -28,16 +28,10 @@
 }
 
 @code {
-    private List<KeyValuePair<DateTime, List<PostSummaryDto>>>? _postsByDay;
+    private IReadOnlyList<PostDayGroupDto>? _days;
 
     protected override async Task OnInitializedAsync()
     {
-        var posts = await PostService.GetPublishedPostsAsync();
-        _postsByDay = posts
-            .Where(p => p.PublishedAt.HasValue)
-            .GroupBy(p => p.PublishedAt!.Value.Date)
-            .OrderByDescending(g => g.Key)
-            .Select(g => new KeyValuePair<DateTime, List<PostSummaryDto>>(g.Key, g.ToList()))
-            .ToList();
+        _days = await PostService.GetPublishedPostsByDayAsync();
     }
 }

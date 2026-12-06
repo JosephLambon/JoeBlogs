@@ -112,4 +112,13 @@ public class ExcerptTests
         result.DisplayContent.Should().Contain("<br/>");
         result.DisplayContent.Should().EndWith(" …");
     }
+
+    [Fact]
+    public void Generate_defaults_to_the_long_post_threshold()
+    {
+        var content = new string('a', PostRules.LongPostThreshold + 1);
+
+        Excerpt.Generate(content, displayInFull: false).IsTruncated.Should().BeTrue();
+        Excerpt.Generate(content[..PostRules.LongPostThreshold], displayInFull: false).IsTruncated.Should().BeFalse();
+    }
 }

@@ -1,4 +1,5 @@
 using JoeBlogs.Domain.Entities;
+using JoeBlogs.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Data;
@@ -23,14 +24,15 @@ public class BlogDbContext : DbContext
             entity.HasKey(p => p.Id);
 
             entity.Ignore(p => p.PostType);
+            entity.Ignore(p => p.IsSlugFrozen);
 
             entity.Property(p => p.Title)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(PostRules.TitleMaxLength);
 
             entity.Property(p => p.Slug)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(PostRules.SlugMaxLength);
 
             entity.Property(p => p.Content)
                 .IsRequired();
@@ -49,11 +51,11 @@ public class BlogDbContext : DbContext
 
             entity.Property(t => t.Name)
                 .IsRequired()
-                .HasMaxLength(50);
+                .HasMaxLength(TagRules.NameMaxLength);
 
             entity.Property(t => t.Slug)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(TagRules.SlugMaxLength);
 
             entity.HasIndex(t => t.Name)
                 .IsUnique();

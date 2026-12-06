@@ -6,8 +6,6 @@ public interface ITagService
 {
     Task<IReadOnlyList<TagDto>> GetAllTagsAsync();
     Task<IReadOnlyList<TagDto>> GetAllTagsWithCountsAsync();
-    Task<TagDto?> GetTagByIdAsync(int id);
-    Task<TagDto?> GetTagBySlugAsync(string slug);
-    Task<TagDto> CreateTagAsync(CreateTagDto dto);
+    Task<ServiceResult<TagDto>> CreateTagAsync(CreateTagDto dto);
     Task<bool> DeleteTagAsync(int id);
 }

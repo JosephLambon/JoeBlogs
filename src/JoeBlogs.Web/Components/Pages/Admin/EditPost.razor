@@ -8,6 +8,7 @@
 @inject IPostService PostService
 @inject ITagService TagService
 @inject NavigationManager Navigation
+@inject ILogger<EditPost> Logger
 
 <PageTitle>Admin · Edit post</PageTitle>
 
@@ -35,22 +36,24 @@ else
                 SubmittingLabel="Updating…"
                 IsSubmitting="@_isSubmitting"
                 ErrorMessage="@_errorMessage"
+                ServerErrors="@_serverErrors"
                 OnValidSubmit="HandleValidSubmitAsync" />
 }
 
 @code {
     [Parameter] public int Id { get; set; }
 
-    private PostEditorModel _model = new();
+    private UpdatePostDto _model = new();
     private IReadOnlyList<TagDto>? _tags;
     private bool _loading = true;
     private bool _notFound;
     private bool _isSubmitting;
     private string? _errorMessage;
+    private IReadOnlyDictionary<string, string[]>? _serverErrors;
 
     protected override async Task OnInitializedAsync()
     {
-        var post = await PostService.GetPostByIdAsync(Id);
+        var post = await PostService.GetPostForEditAsync(Id);
         if (post is null)
         {
             _notFound = true;
@@ -59,14 +62,7 @@ else
         }
 
         _tags = await TagService.GetAllTagsAsync();
-        _model = new PostEditorModel
-        {
-            Title = post.Title,
-            Content = post.Content,
-            DisplayInFull = post.DisplayInFull,
-            IsPublished = post.IsPublished,
-            TagIds = post.Tags.Select(t => t.Id).ToList()
-        };
+        _model = post;
         _loading = false;
     }
 
@@ -79,22 +75,30 @@ else
 
         try
         {
-            var dto = new UpdatePostDto
+            var result = await PostService.UpdatePostAsync(_model);
+            if (result.Succeeded)
             {
-                Id = Id,
-                Title = _model.Title,
-                Content = _model.Content,
-                DisplayInFull = _model.DisplayInFull,
-                IsPublished = _model.IsPublished,
-                TagIds = _model.TagIds.ToList()
-            };
-            await PostService.UpdatePostAsync(dto);
-            Navigation.NavigateTo("/admin/posts");
+                Navigation.NavigateTo("/admin/posts");
+                return;
+            }
+
+            if (result.IsNotFound)
+            {
+                // Deleted (e.g. in another tab) while this form was open.
+                _notFound = true;
+            }
+            else
+            {
+                _serverErrors = result.Errors;
+            }
         }
         catch (Exception ex)
         {
-            _errorMessage = $"Could not update post: {ex.Message}";
-            _isSubmitting = false;
+            // Never show raw exception/database messages to the user.
+            Logger.LogError(ex, "Updating post {PostId} failed", Id);
+            _errorMessage = "Could not update the post. Please try again.";
         }
+
+        _isSubmitting = false;
     }
 }

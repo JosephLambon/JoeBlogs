@@ -1,552 +1,325 @@
 using FluentAssertions;
 using JoeBlogs.Application.DTOs;
 using JoeBlogs.Application.Interfaces;
-using JoeBlogs.Domain.Entities;
 using JoeBlogs.Application.Services;
-using JoeBlogs.Domain.Rules;
+using JoeBlogs.Application.Validation;
+using JoeBlogs.Domain.Entities;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 
 namespace JoeBlogs.Application.Tests.Services;
 
 public class PostServiceTests
 {
-    private readonly Mock<IPostRepository> _postRepoMock;
-    private readonly Mock<ITagRepository> _tagRepoMock;
+    private static readonly DateTimeOffset Now = new(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly Mock<IPostRepository> _posts = new();
+    private readonly Mock<ITagRepository> _tags = new();
+    private readonly FakeTimeProvider _clock = new(Now);
     private readonly PostService _sut;
 
     public PostServiceTests()
     {
-        _postRepoMock = new Mock<IPostRepository>();
-        _tagRepoMock = new Mock<ITagRepository>();
-        _sut = new PostService(_postRepoMock.Object, _tagRepoMock.Object);
+        _sut = new PostService(
+            _posts.Object,
+            new CreatePostDtoValidator(_tags.Object),
+            new UpdatePostDtoValidator(_tags.Object),
+            _clock);
+
+        _posts.Setup(p => p.AddAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync((Post p, IReadOnlyCollection<int> _) => { p.Id = 1; return p; });
+        _posts.Setup(p => p.UpdateAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync((Post p, IReadOnlyCollection<int> _) => p);
+        _tags.Setup(t => t.CountExistingAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids) => ids.Count);
     }
 
-    #region GetPublishedPostsAsync
+    #region Reads
 
     [Fact]
-    public async Task GetPublishedPostsAsync_ReturnsOnlyPublishedPosts()
+    public async Task GetPublishedPostsByDayAsync_groups_by_publication_date_newest_first()
     {
-        var posts = new List<Post>
-        {
-            CreatePost(1, "First Post", isPublished: true),
-            CreatePost(2, "Second Post", isPublished: true)
-        };
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(posts);
+        var day1Early = Published(1, "a", new DateTime(2026, 3, 9, 8, 0, 0, DateTimeKind.Utc));
+        var day1Late = Published(2, "b", new DateTime(2026, 3, 9, 20, 0, 0, DateTimeKind.Utc));
+        var day2 = Published(3, "c", new DateTime(2026, 3, 10, 9, 0, 0, DateTimeKind.Utc));
+        _posts.Setup(p => p.GetPublishedAsync(null)).ReturnsAsync(new[] { day1Early, day2, day1Late });
 
-        var result = await _sut.GetPublishedPostsAsync();
+        var groups = await _sut.GetPublishedPostsByDayAsync();
 
-        result.Should().HaveCount(2);
-        result.Should().AllSatisfy(p => p.IsPublished.Should().BeTrue());
-    }
-
-    [Fact]
-    public async Task GetPublishedPostsAsync_ReturnsEmpty_WhenNoPosts()
-    {
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post>());
-
-        var result = await _sut.GetPublishedPostsAsync();
-
-        result.Should().BeEmpty();
+        groups.Select(g => g.Date).Should().Equal(new DateOnly(2026, 3, 10), new DateOnly(2026, 3, 9));
+        groups[1].Posts.Select(p => p.Slug).Should().Equal("b", "a");
     }
 
     [Fact]
-    public async Task GetPublishedPostsAsync_MapsTagsCorrectly()
+    public async Task GetPublishedPostsByDayAsync_passes_the_tag_filter_to_the_repository()
     {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "c" };
-        var post = CreatePost(1, "Post With Tags", isPublished: true);
-        post.PostTags.Add(new PostTag { PostId = 1, Post = post, TagId = 1, Tag = tag });
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+        _posts.Setup(p => p.GetPublishedAsync("blazor")).ReturnsAsync(Array.Empty<Post>());
 
-        var result = await _sut.GetPublishedPostsAsync();
+        var groups = await _sut.GetPublishedPostsByDayAsync("blazor");
 
-        result.First().Tags.Should().ContainSingle(t => t.Name == "C#" && t.Slug == "c");
+        groups.Should().BeEmpty();
+        _posts.Verify(p => p.GetPublishedAsync("blazor"), Times.Once);
     }
 
     [Fact]
-    public async Task GetPublishedPostsAsync_PostType_IsLong_WhenContentExceeds2000Chars()
+    public async Task GetPublishedPostsByDayAsync_truncates_long_posts_and_maps_tags()
     {
-        var post = CreatePost(1, "Long Post", isPublished: true);
-        post.Content = new string('a', 2500);
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+        var post = Published(1, "long", Now.UtcDateTime, content: new string('a', 1500) + " " + new string('b', 1000));
+        post.PostTags.Add(new PostTag { TagId = 5, Tag = new Tag { Id = 5, Name = "Blazor", Slug = "blazor" } });
+        _posts.Setup(p => p.GetPublishedAsync(null)).ReturnsAsync(new[] { post });
 
-        var result = await _sut.GetPublishedPostsAsync();
+        var summary = (await _sut.GetPublishedPostsByDayAsync()).Single().Posts.Single();
 
-        result.First().PostType.Should().Be(PostType.Long);
-    }
-
-    [Fact]
-    public async Task GetPublishedPostsAsync_PostType_IsShort_WhenContentAtOrUnder2000Chars()
-    {
-        var post = CreatePost(1, "Short Post", isPublished: true);
-        post.Content = new string('a', 2000);
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
-
-        var result = await _sut.GetPublishedPostsAsync();
-
-        result.First().PostType.Should().Be(PostType.Short);
-    }
-
-    [Fact]
-    public async Task GetPublishedPostsAsync_DisplayContent_IsTruncated_ForLongContent()
-    {
-        var post = CreatePost(1, "Long Post", isPublished: true);
-        post.Content = new string('a', 2500);
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
-
-        var result = await _sut.GetPublishedPostsAsync();
-
-        var summary = result.First();
         summary.IsTruncated.Should().BeTrue();
-        summary.DisplayContent.Should().EndWith(" …");
+        summary.PostType.Should().Be(PostType.Long);
+        summary.Tags.Should().ContainSingle(t => t.Slug == "blazor");
     }
 
     [Fact]
-    public async Task GetPublishedPostsAsync_DisplayContent_IsFull_WhenDisplayInFullIsTrue()
+    public async Task GetPublishedPostBySlugAsync_returns_post_with_neighbours()
     {
-        var post = CreatePost(1, "Long Post", isPublished: true);
-        post.Content = new string('a', 5000);
+        var post = Published(2, "middle", Now.UtcDateTime);
+        _posts.Setup(p => p.GetPublishedBySlugAsync("middle")).ReturnsAsync(post);
+        _posts.Setup(p => p.GetPublishedNeighboursAsync(post))
+            .ReturnsAsync((new PostNavLinkDto("Older", "older"), new PostNavLinkDto("Newer", "newer")));
+
+        var result = await _sut.GetPublishedPostBySlugAsync("middle");
+
+        result!.Post.Slug.Should().Be("middle");
+        result.Older!.Slug.Should().Be("older");
+        result.Newer!.Slug.Should().Be("newer");
+    }
+
+    [Fact]
+    public async Task GetPublishedPostBySlugAsync_returns_null_when_missing_or_draft()
+    {
+        _posts.Setup(p => p.GetPublishedBySlugAsync("draft")).ReturnsAsync((Post?)null);
+
+        (await _sut.GetPublishedPostBySlugAsync("draft")).Should().BeNull();
+        _posts.Verify(p => p.GetPublishedNeighboursAsync(It.IsAny<Post>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPostForEditAsync_maps_editable_fields()
+    {
+        var post = Published(4, "edit-me", Now.UtcDateTime);
         post.DisplayInFull = true;
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
+        post.PostTags.Add(new PostTag { TagId = 9, Tag = new Tag { Id = 9, Name = "x", Slug = "x" } });
+        _posts.Setup(p => p.GetByIdAsync(4)).ReturnsAsync(post);
 
-        var result = await _sut.GetPublishedPostsAsync();
+        var dto = await _sut.GetPostForEditAsync(4);
 
-        var summary = result.First();
-        summary.IsTruncated.Should().BeFalse();
-        summary.DisplayContent.Should().Be(post.Content);
-        summary.DisplayInFull.Should().BeTrue();
+        dto!.Id.Should().Be(4);
+        dto.Title.Should().Be(post.Title);
+        dto.Content.Should().Be(post.Content);
+        dto.DisplayInFull.Should().BeTrue();
+        dto.IsPublished.Should().BeTrue();
+        dto.TagIds.Should().Equal(9);
     }
 
     [Fact]
-    public async Task GetPublishedPostsAsync_DisplayContent_IsFull_ForShortContent()
+    public async Task GetPostForEditAsync_returns_null_when_missing()
     {
-        var post = CreatePost(1, "Short Post", isPublished: true);
-        post.Content = "A short body.";
-        _postRepoMock.Setup(r => r.GetAllPublishedAsync()).ReturnsAsync(new List<Post> { post });
-
-        var result = await _sut.GetPublishedPostsAsync();
-
-        var summary = result.First();
-        summary.IsTruncated.Should().BeFalse();
-        summary.DisplayContent.Should().Be("A short body.");
+        (await _sut.GetPostForEditAsync(404)).Should().BeNull();
     }
 
     #endregion
 
-    #region GetPublishedPostsByTagAsync
+    #region Create
 
     [Fact]
-    public async Task GetPublishedPostsByTagAsync_ReturnsFilteredPosts()
+    public async Task CreatePostAsync_creates_draft_with_slug_from_title_and_clock_time()
     {
-        var posts = new List<Post> { CreatePost(1, "Tagged Post", isPublished: true) };
-        _postRepoMock.Setup(r => r.GetPublishedByTagAsync("c")).ReturnsAsync(posts);
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = " My First Post! ", Content = "Body" });
 
-        var result = await _sut.GetPublishedPostsByTagAsync("c");
+        result.Succeeded.Should().BeTrue();
+        result.Value!.Title.Should().Be("My First Post!");
+        result.Value.Slug.Should().Be("my-first-post");
+        result.Value.IsPublished.Should().BeFalse();
+        result.Value.PublishedAt.Should().BeNull();
+        result.Value.CreatedAt.Should().Be(Now.UtcDateTime);
+    }
 
-        result.Should().ContainSingle();
+    [Fact]
+    public async Task CreatePostAsync_publishes_when_requested()
+    {
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "Live", Content = "Body", IsPublished = true });
+
+        result.Value!.IsPublished.Should().BeTrue();
+        result.Value.PublishedAt.Should().Be(Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task CreatePostAsync_passes_distinct_tag_ids_to_a_single_save()
+    {
+        await _sut.CreatePostAsync(new CreatePostDto { Title = "T", Content = "C", TagIds = new() { 3, 3, 7 } });
+
+        _posts.Verify(p => p.AddAsync(It.IsAny<Post>(),
+            It.Is<IReadOnlyCollection<int>>(ids => ids.OrderBy(i => i).SequenceEqual(new[] { 3, 7 }))), Times.Once);
+        _posts.Verify(p => p.GetByIdAsync(It.IsAny<int>()), Times.Never, "the saved post is returned without a read-back");
+    }
+
+    [Fact]
+    public async Task CreatePostAsync_adds_numeric_suffix_when_slug_is_taken()
+    {
+        _posts.Setup(p => p.SlugExistsAsync("hello", null)).ReturnsAsync(true);
+        _posts.Setup(p => p.SlugExistsAsync("hello-2", null)).ReturnsAsync(true);
+
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "Hello", Content = "Body" });
+
+        result.Value!.Slug.Should().Be("hello-3");
+    }
+
+    [Fact]
+    public async Task CreatePostAsync_returns_errors_and_saves_nothing_when_invalid()
+    {
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "!!!", Content = "" });
+
+        result.Succeeded.Should().BeFalse();
+        result.Errors.Keys.Should().Contain(new[] { "Title", "Content" });
+        _posts.Verify(p => p.AddAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreatePostAsync_rejects_unknown_tag_ids()
+    {
+        _tags.Setup(t => t.CountExistingAsync(It.IsAny<IReadOnlyCollection<int>>())).ReturnsAsync(0);
+
+        var result = await _sut.CreatePostAsync(new CreatePostDto { Title = "T", Content = "C", TagIds = new() { 99 } });
+
+        result.Errors.Should().ContainKey("TagIds");
+        _posts.Verify(p => p.AddAsync(It.IsAny<Post>(), It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
     }
 
     #endregion
 
-    #region GetPostBySlugAsync
+    #region Update
 
     [Fact]
-    public async Task GetPostBySlugAsync_ReturnsPost_WhenFound()
+    public async Task UpdatePostAsync_returns_not_found_for_missing_post()
     {
-        var post = CreatePost(1, "My Post");
-        _postRepoMock.Setup(r => r.GetBySlugAsync("my-post")).ReturnsAsync(post);
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 404, Title = "T", Content = "C" });
 
-        var result = await _sut.GetPostBySlugAsync("my-post");
-
-        result.Should().NotBeNull();
-        result!.Title.Should().Be("My Post");
-        result.Slug.Should().Be("my-post");
+        result.IsNotFound.Should().BeTrue();
+        result.Succeeded.Should().BeFalse();
     }
 
     [Fact]
-    public async Task GetPostBySlugAsync_ReturnsNull_WhenNotFound()
+    public async Task UpdatePostAsync_renaming_a_draft_changes_its_slug()
     {
-        _postRepoMock.Setup(r => r.GetBySlugAsync("nonexistent")).ReturnsAsync((Post?)null);
+        var draft = Draft(5, "Old title");
+        _posts.Setup(p => p.GetByIdAsync(5)).ReturnsAsync(draft);
 
-        var result = await _sut.GetPostBySlugAsync("nonexistent");
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 5, Title = "New title", Content = "C" });
 
-        result.Should().BeNull();
+        result.Value!.Slug.Should().Be("new-title");
+        _posts.Verify(p => p.SlugExistsAsync("new-title", 5), Times.Once);
     }
 
     [Fact]
-    public async Task GetPostBySlugAsync_DtoIncludesDisplayInFull()
+    public async Task UpdatePostAsync_renaming_a_published_post_keeps_its_slug()
     {
-        var post = CreatePost(1, "My Post");
-        post.DisplayInFull = true;
-        _postRepoMock.Setup(r => r.GetBySlugAsync("my-post")).ReturnsAsync(post);
+        var post = Published(6, "original-slug", Now.UtcDateTime.AddDays(-1));
+        _posts.Setup(p => p.GetByIdAsync(6)).ReturnsAsync(post);
 
-        var result = await _sut.GetPostBySlugAsync("my-post");
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto
+        {
+            Id = 6, Title = "Fixed typo in title", Content = "C", IsPublished = true
+        });
 
-        result!.DisplayInFull.Should().BeTrue();
+        result.Value!.Title.Should().Be("Fixed typo in title");
+        result.Value.Slug.Should().Be("original-slug");
+        _posts.Verify(p => p.SlugExistsAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_publishing_a_draft_sets_PublishedAt()
+    {
+        _posts.Setup(p => p.GetByIdAsync(5)).ReturnsAsync(Draft(5, "Draft"));
+
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 5, Title = "Draft", Content = "C", IsPublished = true });
+
+        result.Value!.IsPublished.Should().BeTrue();
+        result.Value.PublishedAt.Should().Be(Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_keeps_original_PublishedAt_for_already_published_post()
+    {
+        var publishedAt = Now.UtcDateTime.AddDays(-3);
+        _posts.Setup(p => p.GetByIdAsync(6)).ReturnsAsync(Published(6, "p", publishedAt));
+
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 6, Title = "P", Content = "C", IsPublished = true });
+
+        result.Value!.PublishedAt.Should().Be(publishedAt);
+        result.Value.UpdatedAt.Should().Be(Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_can_unpublish()
+    {
+        _posts.Setup(p => p.GetByIdAsync(6)).ReturnsAsync(Published(6, "p", Now.UtcDateTime));
+
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 6, Title = "P", Content = "C", IsPublished = false });
+
+        result.Value!.IsPublished.Should().BeFalse();
+        result.Value.Slug.Should().Be("p");
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_saves_fields_and_tags_in_one_call()
+    {
+        _posts.Setup(p => p.GetByIdAsync(5)).ReturnsAsync(Draft(5, "Draft"));
+
+        await _sut.UpdatePostAsync(new UpdatePostDto
+        {
+            Id = 5, Title = "Draft", Content = "New body", DisplayInFull = true, TagIds = new() { 2 }
+        });
+
+        _posts.Verify(p => p.UpdateAsync(
+            It.Is<Post>(x => x.Content == "New body" && x.DisplayInFull),
+            It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 2 }))), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdatePostAsync_returns_errors_when_invalid()
+    {
+        var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 5, Title = "", Content = "C" });
+
+        result.Errors.Should().ContainKey("Title");
+        _posts.Verify(p => p.GetByIdAsync(It.IsAny<int>()), Times.Never);
     }
 
     #endregion
 
-    #region GetPostByIdAsync
-
     [Fact]
-    public async Task GetPostByIdAsync_ReturnsPost_WhenFound()
+    public async Task DeletePostAsync_delegates_to_repository()
     {
-        var post = CreatePost(1, "My Post");
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(post);
+        _posts.Setup(p => p.DeleteAsync(3)).ReturnsAsync(true);
 
-        var result = await _sut.GetPostByIdAsync(1);
-
-        result.Should().NotBeNull();
-        result!.Id.Should().Be(1);
+        (await _sut.DeletePostAsync(3)).Should().BeTrue();
+        (await _sut.DeletePostAsync(4)).Should().BeFalse();
     }
 
-    [Fact]
-    public async Task GetPostByIdAsync_ReturnsNull_WhenNotFound()
+    private static Post Published(int id, string slug, DateTime publishedAt, string content = "Content") => new()
     {
-        _postRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Post?)null);
+        Id = id,
+        Title = slug,
+        Slug = slug,
+        Content = content,
+        IsPublished = true,
+        PublishedAt = publishedAt,
+        CreatedAt = publishedAt,
+        UpdatedAt = publishedAt
+    };
 
-        var result = await _sut.GetPostByIdAsync(999);
-
-        result.Should().BeNull();
-    }
-
-    #endregion
-
-    #region GetAllPostsAsync
-
-    [Fact]
-    public async Task GetAllPostsAsync_ReturnsAllPosts()
+    private static Post Draft(int id, string title) => new()
     {
-        var posts = new List<Post>
-        {
-            CreatePost(1, "Published", isPublished: true),
-            CreatePost(2, "Draft", isPublished: false)
-        };
-        _postRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(posts);
-
-        var result = await _sut.GetAllPostsAsync();
-
-        result.Should().HaveCount(2);
-    }
-
-    #endregion
-
-    #region CreatePostAsync
-
-    [Fact]
-    public async Task CreatePostAsync_CreatesPost_WithCorrectSlug()
-    {
-        var dto = new CreatePostDto
-        {
-            Title = "My First Blog Post!",
-            Content = "# Hello World",
-            IsPublished = false,
-            TagIds = new List<int>()
-        };
-
-        Post? captured = null;
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() => captured);
-
-        var result = await _sut.CreatePostAsync(dto);
-
-        result.Title.Should().Be("My First Blog Post!");
-        result.Slug.Should().Be("my-first-blog-post");
-        result.IsPublished.Should().BeFalse();
-        result.PublishedAt.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task CreatePostAsync_SetsPublishedAt_WhenPublished()
-    {
-        var dto = new CreatePostDto
-        {
-            Title = "Published Post",
-            Content = "Content",
-            IsPublished = true,
-            TagIds = new List<int>()
-        };
-
-        Post? captured = null;
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() => captured);
-
-        var result = await _sut.CreatePostAsync(dto);
-
-        result.IsPublished.Should().BeTrue();
-        result.PublishedAt.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task CreatePostAsync_PersistsDisplayInFull()
-    {
-        var dto = new CreatePostDto
-        {
-            Title = "Override",
-            Content = "Content",
-            DisplayInFull = true,
-            IsPublished = false,
-            TagIds = new List<int>()
-        };
-
-        Post? captured = null;
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() => captured);
-
-        var result = await _sut.CreatePostAsync(dto);
-
-        captured!.DisplayInFull.Should().BeTrue();
-        result.DisplayInFull.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task CreatePostAsync_AssociatesTags()
-    {
-        var tag = new Tag { Id = 1, Name = "C#", Slug = "c" };
-        var dto = new CreatePostDto
-        {
-            Title = "Tagged Post",
-            Content = "Content",
-            IsPublished = false,
-            TagIds = new List<int> { 1 }
-        };
-
-        _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tag);
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() =>
-            {
-                var p = CreatePost(1, "Tagged Post");
-                p.PostTags.Add(new PostTag { PostId = 1, TagId = 1, Tag = tag });
-                return p;
-            });
-
-        var result = await _sut.CreatePostAsync(dto);
-
-        result.Tags.Should().ContainSingle(t => t.Name == "C#");
-    }
-
-    [Fact]
-    public async Task CreatePostAsync_IgnoresInvalidTagIds()
-    {
-        var dto = new CreatePostDto
-        {
-            Title = "Post",
-            Content = "Content",
-            IsPublished = false,
-            TagIds = new List<int> { 999 }
-        };
-
-        _tagRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Tag?)null);
-        Post? captured = null;
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() => captured);
-
-        var result = await _sut.CreatePostAsync(dto);
-
-        result.Tags.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task CreatePostAsync_CallsRepositoryAdd()
-    {
-        var dto = new CreatePostDto
-        {
-            Title = "Post",
-            Content = "Content",
-            IsPublished = false,
-            TagIds = new List<int>()
-        };
-
-        Post? captured = null;
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>()))
-            .ReturnsAsync((Post p) => { p.Id = 1; captured = p; return p; });
-        _postRepoMock.Setup(r => r.GetByIdAsync(1))
-            .ReturnsAsync(() => captured);
-
-        await _sut.CreatePostAsync(dto);
-
-        _postRepoMock.Verify(r => r.AddAsync(It.IsAny<Post>()), Times.Once);
-    }
-
-    #endregion
-
-    #region UpdatePostAsync
-
-    [Fact]
-    public async Task UpdatePostAsync_UpdatesPost_WhenFound()
-    {
-        var existingPost = CreatePost(1, "Old Title");
-        var dto = new UpdatePostDto
-        {
-            Id = 1,
-            Title = "New Title",
-            Content = "Updated content",
-            IsPublished = false,
-            TagIds = new List<int>()
-        };
-
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-
-        var result = await _sut.UpdatePostAsync(dto);
-
-        result.Should().NotBeNull();
-        result!.Title.Should().Be("New Title");
-        result.Slug.Should().Be("new-title");
-    }
-
-    [Fact]
-    public async Task UpdatePostAsync_ReturnsNull_WhenNotFound()
-    {
-        var dto = new UpdatePostDto { Id = 999, Title = "Title", Content = "Content" };
-        _postRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Post?)null);
-
-        var result = await _sut.UpdatePostAsync(dto);
-
-        result.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task UpdatePostAsync_SetsPublishedAt_WhenNewlyPublished()
-    {
-        var existingPost = CreatePost(1, "Draft Post", isPublished: false);
-        var dto = new UpdatePostDto
-        {
-            Id = 1,
-            Title = "Draft Post",
-            Content = "Content",
-            IsPublished = true,
-            TagIds = new List<int>()
-        };
-
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-
-        var result = await _sut.UpdatePostAsync(dto);
-
-        result!.PublishedAt.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task UpdatePostAsync_PersistsDisplayInFull()
-    {
-        var existingPost = CreatePost(1, "Post");
-        existingPost.DisplayInFull = false;
-        var dto = new UpdatePostDto
-        {
-            Id = 1,
-            Title = "Post",
-            Content = "Content",
-            DisplayInFull = true,
-            IsPublished = false,
-            TagIds = new List<int>()
-        };
-
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(existingPost);
-
-        var result = await _sut.UpdatePostAsync(dto);
-
-        existingPost.DisplayInFull.Should().BeTrue();
-        result!.DisplayInFull.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task UpdatePostAsync_UpdatesTags()
-    {
-        var tag = new Tag { Id = 2, Name = "Blazor", Slug = "blazor" };
-        var existingPost = CreatePost(1, "Post");
-        var dto = new UpdatePostDto
-        {
-            Id = 1,
-            Title = "Post",
-            Content = "Content",
-            IsPublished = false,
-            TagIds = new List<int> { 2 }
-        };
-
-        // First call: get existing post for update; second call: re-fetch with Tag navigation
-        _postRepoMock.SetupSequence(r => r.GetByIdAsync(1))
-            .ReturnsAsync(existingPost)
-            .ReturnsAsync(() =>
-            {
-                var p = CreatePost(1, "Post");
-                p.PostTags.Add(new PostTag { PostId = 1, TagId = 2, Tag = tag });
-                return p;
-            });
-        _tagRepoMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(tag);
-
-        var result = await _sut.UpdatePostAsync(dto);
-
-        result!.Tags.Should().ContainSingle(t => t.Name == "Blazor");
-    }
-
-    #endregion
-
-    #region DeletePostAsync
-
-    [Fact]
-    public async Task DeletePostAsync_ReturnsTrue_WhenFound()
-    {
-        var post = CreatePost(1, "To Delete");
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(post);
-
-        var result = await _sut.DeletePostAsync(1);
-
-        result.Should().BeTrue();
-        _postRepoMock.Verify(r => r.DeleteAsync(post), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeletePostAsync_ReturnsFalse_WhenNotFound()
-    {
-        _postRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Post?)null);
-
-        var result = await _sut.DeletePostAsync(999);
-
-        result.Should().BeFalse();
-    }
-
-    #endregion
-
-    #region GenerateSlug
-
-    [Theory]
-    [InlineData("Hello World", "hello-world")]
-    [InlineData("My First Blog Post!", "my-first-blog-post")]
-    [InlineData("C# Tips & Tricks", "c-tips-tricks")]
-    [InlineData("  Leading Spaces  ", "leading-spaces")]
-    [InlineData("Multiple   Spaces", "multiple-spaces")]
-    [InlineData("Special---Chars", "special-chars")]
-    public void GenerateSlug_ProducesExpectedSlug(string input, string expected)
-    {
-        var result = Slug.GenerateSlug(input);
-
-        result.Should().Be(expected);
-    }
-
-    #endregion
-
-    private static Post CreatePost(int id, string title, bool isPublished = false)
-    {
-        return new Post
-        {
-            Id = id,
-            Title = title,
-            Slug = Slug.GenerateSlug(title),
-            Content = $"Content for {title}",
-            IsPublished = isPublished,
-            PublishedAt = isPublished ? DateTime.UtcNow : null,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            PostTags = new List<PostTag>()
-        };
-    }
+        Id = id,
+        Title = title,
+        Slug = title.ToLowerInvariant().Replace(' ', '-'),
+        Content = "Content",
+        CreatedAt = Now.UtcDateTime.AddDays(-1),
+        UpdatedAt = Now.UtcDateTime.AddDays(-1)
+    };
 }
