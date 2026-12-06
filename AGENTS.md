@@ -89,10 +89,11 @@ JoeBlogs/
 │   ├── JoeBlogs.Infrastructure.Tests/ # 73 tests: repository contracts run on SQLite AND PostgreSQL (Testcontainers),
 │   │                                 #   migration checks, seeder, DbContext constraints
 │   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, MarkdownRenderer, auth — 139 tests
-│   └── JoeBlogs.Architecture.Tests/  # NetArchTest layer-dependency rules — 6 tests
+│   ├── JoeBlogs.Architecture.Tests/  # NetArchTest layer-dependency rules — 6 tests
+│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 26 tests
 ├── .github/
 │   ├── agents/                       # Custom Copilot agents (update-docs)
-│   └── workflows/                    # deploy.yml, infra.yml
+│   └── workflows/                    # tests.yml (PRs + called by deploy), deploy.yml, infra.yml
 ├── .planning/                        # Implementation plan, walkthrough, architecture review
 ├── Dockerfile                        # Multi-stage build for Blazor Web App
 ├── docker-compose.yml                # App + PostgreSQL services with health check
@@ -208,8 +209,9 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 - **Component tests**: bUnit (Blazor components in isolation, no browser). Admin page tests derive from `AdminPageTestContext` (mocked services + real validators).
 - **Repository tests**: Written once as abstract contracts (`PostRepositoryContract`, `TagRepositoryContract`) and run against SQLite in-memory and against PostgreSQL 17 via Testcontainers (`[Trait("Category", "Postgres")]`). The Postgres fixture applies the real migrations and `MigrationTests` asserts `HasPendingModelChanges()` is false — add a migration whenever the model changes.
 - **Architecture tests**: `JoeBlogs.Architecture.Tests` fails the build if a layer takes a forbidden dependency.
-- **E2E tests (planned)**: Playwright for .NET (Phase 7 — not yet implemented)
-- **Run all tests**: `dotnet test` from solution root (needs Docker running for the Postgres tests). Without Docker: `dotnet test --filter "Category!=Postgres"`.
+- **E2E tests**: `JoeBlogs.E2E.Tests` drives headless Chromium (Playwright for .NET) against the real `Program.cs` pipeline, hosted on Kestrel by `WebApplicationFactory` (`Infrastructure/BlogAppFactory`) over a Testcontainers PostgreSQL 17 database migrated by the app itself. Each test starts from an empty database and seeds through `IPostService`/`ITagService`; a settable `TestClock` replaces `TimeProvider` so publish days are deterministic. The browser can reach only the app (off-origin requests are aborted). Entra ID is replaced only at its edges, inside the test project: the OIDC handler gets static fake IdP metadata (an anonymous admin request must redirect to it), and a test-only endpoint issues the app's real auth cookie for a chosen email — cookie auth, the `AdminOnly` allow-list and the access-denied redirect are production code. Admin tests wait for the first `JS.RenderBatch` over the circuit before interacting (`OpenAdminAsync`). Tests are tagged `[Trait("Category", "E2E")]`. Keep them to user-visible features that can fail; leave rule permutations to unit tests.
+- **Run all tests**: `dotnet test` from solution root (needs Docker running for the Postgres and E2E tests; the E2E fixture downloads Chromium on first run). Without Docker: `dotnet test --filter "Category!=Postgres&Category!=E2E"`. Only E2E: `dotnet test tests/JoeBlogs.E2E.Tests`.
+- **CI**: `.github/workflows/tests.yml` runs on every pull request and is called by `deploy.yml` (`needs: test`), so the image is only built and deployed when the whole suite — E2E included — passes. It builds Release, installs Chromium with OS deps via `playwright.ps1 install --with-deps chromium`, then runs the non-E2E and E2E suites as separate steps.
 
 ## Key Dependencies
 
@@ -233,20 +235,17 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | System.Security.Cryptography.Pkcs | 10.0.15 | Web | Explicit pin to patch GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7 (transitive 10.0.6) |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
-| FluentAssertions | 8.9.0 | Domain.Tests, Application.Tests, Infrastructure.Tests, Architecture.Tests | Readable assertions |
+| FluentAssertions | 8.9.0 | Domain.Tests, Application.Tests, Infrastructure.Tests, Architecture.Tests, E2E.Tests | Readable assertions |
 | FluentAssertions | 8.3.0 | Web.Tests | Readable assertions |
 | Moq | 4.20.72 | Application.Tests, Web.Tests | Mocking interfaces |
 | Microsoft.Extensions.TimeProvider.Testing | 10.11.1 | Application.Tests | `FakeTimeProvider` |
 | Microsoft.Extensions.DependencyInjection | 10.0.7 | Application.Tests | Building a provider to test `AddApplication()` |
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.7 | Infrastructure.Tests | In-memory SQLite for integration tests |
 | SQLitePCLRaw.lib.e_sqlite3 | 2.1.14 | Infrastructure.Tests | Pin to patch GHSA-2m69-gcr7-jv3q (transitive 2.1.11) |
-| Testcontainers.PostgreSql | 4.17.0 | Infrastructure.Tests | Throwaway PostgreSQL for repository/migration tests |
+| Testcontainers.PostgreSql | 4.17.0 | Infrastructure.Tests, E2E.Tests | Throwaway PostgreSQL for repository/migration and E2E tests |
 | bunit | 2.15.2 | Web.Tests | Blazor component testing |
 | NetArchTest.Rules | 1.3.2 | Architecture.Tests | Layer-dependency rules |
-| System.Security.Cryptography.Xml | 10.0.15 | Web.Tests, Architecture.Tests | Pin to patch transitive 10.0.6 advisories |
+| System.Security.Cryptography.Xml | 10.0.15 | Web.Tests, Architecture.Tests, E2E.Tests | Pin to patch transitive 10.0.6 advisories |
+| Microsoft.Playwright | 1.65.2 | E2E.Tests | Headless Chromium browser automation |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.7 | E2E.Tests | `WebApplicationFactory` hosting the real app on Kestrel |
 
-### Planned (not yet installed)
-
-| Package | Project | Purpose |
-|---------|---------|----------|
-| Microsoft.Playwright | E2E.Tests | End-to-end browser testing |

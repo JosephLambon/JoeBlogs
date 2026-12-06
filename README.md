@@ -24,7 +24,7 @@ Clean Architecture, four projects under `src/`, dependencies pointing inwards:
 | `JoeBlogs.Infrastructure` | EF Core, repositories, migrations, PostgreSQL |
 | `JoeBlogs.Web` | Blazor UI, auth, Markdown rendering; `Program.cs` is the composition root |
 
-Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency.
+Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency, and `JoeBlogs.E2E.Tests`, which drives the real app in headless Chromium (Playwright) — reading, tag filtering, 404s, Markdown sanitising, and the admin sign-in gate and post/tag management.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ dotnet test
 dotnet run --project src/JoeBlogs.Web
 ```
 
-Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a PostgreSQL instance (local, or use Docker below). `dotnet test` also needs Docker running: repository tests run against a throwaway PostgreSQL container (Testcontainers) as well as SQLite. Without Docker, run `dotnet test --filter "Category!=Postgres"`.
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download) and a PostgreSQL instance (local, or use Docker below). `dotnet test` also needs Docker running: repository tests run against a throwaway PostgreSQL container (Testcontainers) as well as SQLite, and the E2E tests host the app over one too (Chromium is downloaded on their first run; no Entra tenant needed). Without Docker, run `dotnet test --filter "Category!=Postgres&Category!=E2E"`. To run only the browser tests: `dotnet test tests/JoeBlogs.E2E.Tests`.
 
 In Development the app seeds sample posts on start-up, but only into an empty database; it never deletes data.
 
@@ -78,7 +78,7 @@ Hosted on **Azure Container Apps** + **Neon Postgres**, provisioned by Terraform
 - **Seeding only runs in Development** — every other environment starts empty and the owner authors via `/admin`. Even in Development the seeder only fills an empty database and never deletes anything.
 - **Single replica, no scale-to-zero in prod** — the admin pages use Blazor Server circuits (stateful WebSockets), so prod stays always-on (`min=1`); >1 replica would need a SignalR backplane. Public pages are static and hold no circuit.
 
-See `docs/` for the pipeline diagrams.
+`tests.yml` runs the full suite (E2E included) on every pull request, and `deploy.yml` calls it first: no image is built unless every test passes. See `docs/` for the pipeline diagrams.
 
 ## License
 

@@ -8,6 +8,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/JoeBlogs.Domain.Tests/JoeBlogs.Domain.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Application.Tests/JoeBlogs.Application.Tests.csproj" />
+    <Project Path="tests/JoeBlogs.E2E.Tests/JoeBlogs.E2E.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Infrastructure.Tests/JoeBlogs.Infrastructure.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Web.Tests/JoeBlogs.Web.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Architecture.Tests/JoeBlogs.Architecture.Tests.csproj" />
