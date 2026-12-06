@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>JoeBlogs clean-architecture review</title>
+  <style>
+    :root {
+      --paper: #fcfcfa;
+      --ink: #20231f;
+      --muted: #5e635b;
+      --rule: #dedfd9;
+      --track: #f1f2ee;
+      --tab-hover: #e5e7e0;
+      --tab-border: #cdd1c6;
+      --focus: #155fc0;
+      --accent: #8a4b0f;
+      --space-1: 8px;
+      --space-2: 16px;
+      --space-3: 24px;
+      --space-4: 40px;
+      --space-5: 56px;
+      font-family: "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-size: 18px; line-height: 1.65; }
+    main { max-width: 972px; margin-inline: auto; padding: var(--space-5) 36px 72px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { text-wrap: balance; overflow-wrap: anywhere; }
+    h1 { max-width: 24ch; font-size: clamp(2rem, 3.8vw, 3rem); line-height: 1.12; letter-spacing: -.035em; font-weight: 600; }
+    .answer { max-width: 62ch; margin-top: var(--space-2); color: var(--muted); font-size: 20px; line-height: 1.5; text-wrap: pretty; }
+    .meta { margin-top: var(--space-2); color: var(--muted); font-size: 16px; }
+    header { margin-bottom: var(--space-4); }
+    .topic-nav { display: flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--track); scrollbar-width: thin; }
+    .topic-nav button { flex: 0 0 auto; min-height: 44px; padding: 8px 18px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .topic-nav button[aria-selected="true"] { border-color: var(--tab-border); background: white; color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+    .topic-nav button:hover:not([aria-selected="true"]) { background: var(--tab-hover); color: var(--ink); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+    .topic-nav button:focus-visible { outline-offset: -4px; }
+    .topic { max-width: 66ch; padding-top: var(--space-4); }
+    .topic + .topic { margin-top: var(--space-5); border-top: 1px solid var(--rule); }
+    .enhanced .topic { margin-top: 0; border-top: 0; }
+    h2 { margin-bottom: var(--space-3); font-size: clamp(1.5rem, 2.4vw, 1.875rem); line-height: 1.25; letter-spacing: -.025em; font-weight: 600; }
+    .finding { font-size: 20px; line-height: 1.5; letter-spacing: -.01em; }
+    .explanation + .explanation { margin-top: 32px; }
+    .explanation h3 { display: flex; align-items: center; gap: 12px; margin-bottom: var(--space-1); font-size: 16px; line-height: 1.4; font-weight: 700; letter-spacing: .04em; }
+    .explanation h3::after { content: ""; width: 28px; height: 2px; background: var(--rule); }
+    .topic p + p, .topic p + ul, .topic ul + p, .topic p + table, .topic table + p { margin-top: var(--space-2); }
+    .topic ul { margin: 0; padding-left: 22px; }
+    .topic li + li { margin-top: 6px; }
+    .evidence { color: var(--muted); font-size: 17px; }
+    .evidence li { font-size: 17px; }
+    p, li { overflow-wrap: anywhere; text-wrap: pretty; }
+    a { color: inherit; text-decoration-color: #8a8f83; text-underline-offset: .2em; overflow-wrap: anywhere; }
+    a:hover { text-decoration-color: currentColor; }
+    code { font-family: Consolas, "SFMono-Regular", monospace; font-size: max(.88em, 15px); overflow-wrap: anywhere; }
+    table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.45; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
+    th { font-weight: 600; }
+    td:first-child { white-space: nowrap; font-weight: 600; }
+    .sev { display: inline-block; font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--accent); }
+    .next-step { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+    .next-step h3 { margin-bottom: var(--space-1); font-size: 17px; font-weight: 600; }
+    .next-step p, .next-step li { font-size: 17px; }
+    .sources { margin-top: var(--space-3); font-size: 16px; color: var(--muted); }
+    .sources summary { width: fit-content; min-height: 44px; padding-block: 8px; cursor: pointer; }
+    .source-list { display: grid; gap: 10px; margin: var(--space-1) 0 0; padding-left: 22px; }
+    .source-list a { font-weight: 500; }
+    .source-location { display: block; overflow-wrap: anywhere; }
+    .plan { max-width: 66ch; margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+    .plan h2 { margin-bottom: var(--space-2); }
+    .plan ol { margin: 0; padding-left: 24px; }
+    .plan li + li { margin-top: 8px; }
+    pre { margin: var(--space-2) 0 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--track); font-size: 15px; line-height: 1.5; }
+    pre code { font-size: inherit; overflow-wrap: normal; }
+
+    @media (max-width: 600px) {
+      body { font-size: 17px; }
+      main { padding: 32px 22px 48px; }
+      header { margin-bottom: 28px; }
+      .answer { font-size: 18px; }
+      .topic-nav button { padding-inline: 14px; }
+      .topic { padding-top: 28px; }
+      .topic + .topic { margin-top: 32px; }
+      .enhanced .topic { margin-top: 0; }
+      h2 { margin-bottom: 20px; }
+      .finding { font-size: 19px; }
+      td:first-child { white-space: normal; }
+    }
+
+    @media print {
+      :root { background: white; }
+      body { font-size: 11pt; }
+      main { max-width: none; padding: 0; }
+      header { margin-bottom: 24px; }
+      h1 { font-size: 26pt; }
+      .answer, .finding { font-size: 12pt; }
+      .evidence, .next-step p, .next-step h3, .sources, table { font-size: 10.5pt; }
+      .topic-nav { display: none !important; }
+      .topic, .topic[hidden] { display: block !important; max-width: none; break-before: page; margin-top: 0; padding-top: 0; border: 0; }
+      .topic:first-of-type { break-before: auto; }
+      h2 { font-size: 18pt; break-after: avoid; }
+      .explanation h3 { font-size: 11pt; break-after: avoid; }
+      p, li, tr, .next-step { break-inside: avoid; }
+      .sources summary { min-height: 0; padding: 0; cursor: default; }
+      .sources::details-content { content-visibility: visible; }
+      .sources > :not(summary) { display: block !important; }
+      code { font-size: .9em; }
+      :focus-visible { outline: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>JoeBlogs clean-architecture review</h1>
+      <p class="answer">The three-project layout points dependencies the right way, but responsibilities sit in the wrong places: business rules in Razor pages, form validation in the core library, and domain and use-case code mixed in one “Core” project. Moving logic to its proper layer, and splitting Core in two, fixes most of it.</p>
+      <p class="meta">Reviewed at <code>origin/main</code> commit <code>2e7b3ee</code>, 6 Dec 2026. Static code reading only; nothing was changed or run. Checked by a second, independent review pass.</p>
+    </header>
+
+    <nav class="topic-nav" aria-label="Topics" hidden>
+      <button type="button" id="tab-1" data-panel="topic-1">Layering</button>
+      <button type="button" id="tab-2" data-panel="topic-2">UI logic</button>
+      <button type="button" id="tab-3" data-panel="topic-3">Domain rules</button>
+      <button type="button" id="tab-4" data-panel="topic-4">Data access</button>
+      <button type="button" id="tab-5" data-panel="topic-5">Safety &amp; hygiene</button>
+      <button type="button" id="tab-6" data-panel="topic-6">Validation</button>
+    </nav>
+
+    <section class="topic" id="topic-1">
+      <h2>“Core” mixes two layers, and form concerns have leaked into it</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">Clean Architecture keeps business rules (the domain), use cases (the application layer), and outer details like the database and UI in separate places. Here <code>JoeBlogs.Core</code> holds both entities and use-case services. Its DTOs (plain data-transfer classes passed to the UI) carry form-validation attributes. Pages also depend on concrete service classes, not interfaces.</p>
+        <table>
+          <thead><tr><th scope="col">Project</th><th scope="col">Owns</th><th scope="col">References</th></tr></thead>
+          <tbody>
+            <tr><td>Domain</td><td>Post, Tag, PostType, slug, length and read-time rules</td><td>nothing</td></tr>
+            <tr><td>Application</td><td>Service interfaces and implementations, DTOs, repository interfaces</td><td>Domain</td></tr>
+            <tr><td>Infrastructure</td><td>EF Core, repositories, migrations, seeding</td><td>Application</td></tr>
+            <tr><td>Web</td><td>Blazor pages, form models, auth, Markdown</td><td>Application, plus Infrastructure for start-up wiring</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Separate projects make the boundary a compile error rather than a convention: Domain cannot see DTOs, and Application cannot see EF Core. The lighter option is folders inside Core plus an architecture test; it costs less but is easier to erode. Given your aim of class-library separation, the split is worth one move-only PR.</p>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence"><code>CreatePostDto</code> uses <code>[Required]</code>/<code>[StringLength]</code>, and <code>Admin/Tags.razor</code> binds <code>CreateTagDto</code> directly to a form. <code>Program.cs</code> registers <code>PostService</code> as a concrete class, so component tests build real services over mocked repositories. Core itself references no packages, so the dependency rule is not broken. The problem is misplaced code.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-1">
+        <h3 id="action-1">Recommendation</h3>
+        <p>Create the four projects and add <code>IPostService</code>/<code>ITagService</code>. Move registration into <code>AddApplication()</code> and <code>AddInfrastructure()</code> extension methods. Add an architecture test, a unit test that fails if Domain or Application references EF Core or ASP.NET, or if any Web file other than <code>Program.cs</code> uses Infrastructure types.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/DTOs/CreatePostDto.cs#L1-L19">CreatePostDto: validation attributes in Core</a><span class="source-location">src/JoeBlogs.Core/DTOs/CreatePostDto.cs L1–19 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/Admin/Tags.razor#L93">Admin/Tags: Core DTO used as form model</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/Admin/Tags.razor L93 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Program.cs#L21-L31">Program.cs: concrete service registration</a><span class="source-location">src/JoeBlogs.Web/Program.cs L21–31 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/tests/JoeBlogs.Web.Tests/Components/Pages/Admin/NewPostTests.cs#L15-L29">NewPostTests: mocks repositories, not services</a><span class="source-location">tests/JoeBlogs.Web.Tests/Components/Pages/Admin/NewPostTests.cs L15–29 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/JoeBlogs.Core.csproj#L1-L13">Core project file: no outward references</a><span class="source-location">src/JoeBlogs.Core/JoeBlogs.Core.csproj L1–13 @ 2e7b3ee</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="topic" id="topic-2">
+      <h2>Razor pages make decisions the service should own</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">Pages decide whether a draft is visible, work out previous/next posts, group posts by day and hand-copy form fields. These are application rules in the presentation layer.</p>
+        <ul>
+          <li><code>BlogPost.razor</code> hides drafts itself, then loads every published post just to find its neighbours.</li>
+          <li><code>Home</code> and <code>TagPage</code> each carry their own day-grouping query.</li>
+          <li><code>PostEditorModel</code> duplicates the create/update DTOs, and two pages map it by hand.</li>
+          <li><code>EditPost</code> ignores a “not found” result and reports success.</li>
+        </ul>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Rules in pages are copied, not reused, and are easy to miss: a new page that fetches a post by slug would show drafts unless it repeats the check. Every article view also reads the full text of every published post.</p>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence"><code>BlogPost.razor</code> L71–83 checks <code>IsPublished</code>, then calls <code>GetPublishedPostsAsync()</code> and <code>FindIndex</code>. The same <code>GroupBy(p =&gt; p.PublishedAt!.Value.Date)</code> appears in <code>Home.razor</code> L36–38 and <code>TagPage.razor</code> L29–30. <code>EditPost.razor</code> L91 discards the <code>null</code> that <code>UpdatePostAsync</code> returns for a missing post.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-2">
+        <h3 id="action-2">Recommendation</h3>
+        <p>Add service methods <code>GetPublishedPostBySlugAsync</code> (returning the post plus previous/next slugs, found in the database) and <code>GetPublishedPostsByDayAsync</code>. Move validation out of attributes (see the Validation tab). The forms can then bind the DTOs directly, and <code>PostEditorModel</code> and its two hand-written mappings can be deleted.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/BlogPost.razor#L68-L84">BlogPost: draft check and neighbours in the page</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/BlogPost.razor L68–84 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/Home.razor#L33-L42">Home: day grouping</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/Home.razor L33–42 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/TagPage.razor#L29-L31">TagPage: second copy of grouping</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/TagPage.razor L29–31 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Admin/PostEditorModel.cs#L5-L19">PostEditorModel: duplicate of the DTOs</a><span class="source-location">src/JoeBlogs.Web/Components/Admin/PostEditorModel.cs L5–19 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/Admin/EditPost.razor#L80-L98">EditPost: manual mapping; null result ignored</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/Admin/EditPost.razor L80–98 @ 2e7b3ee</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="topic" id="topic-3">
+      <h2>Domain rules are scattered, and slug clashes are unhandled</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">The entities only hold data. Their rules are spread out: the 2,000-character limit is written three times, read time lives in <code>PostService</code>, and the seeder hand-writes slugs the generator would never produce. Slug uniqueness is enforced only by the database, and editing a title always changes the post’s URL.</p>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Two consequences are real bugs. First, correcting a typo in a published title breaks every shared link. Second, the slug generator strips symbols, so tags “C#” and “C++” both become <code>c</code>. The duplicate-name check passes, the database rejects the insert, and <code>Admin/Tags.razor</code>, which catches only <code>InvalidOperationException</code>, crashes to the error banner. A duplicate post title fails more gently: the editor shows EF Core’s raw “error occurred while saving” message.</p>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence"><code>Slug.cs</code> L11 removes every character outside <code>a-z0-9</code>, spaces and hyphens. <code>PostService</code> L85 regenerates the slug on every update. <code>BlogDbContext</code> L41–42 and L61–62 declare unique slug indexes; <code>TagService</code> L48 checks the name only. Traced from code, not run.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-3">
+        <h3 id="action-3">Recommendation</h3>
+        <p>In Domain, keep one threshold constant, a read-time function and a static slug generator. Give <code>Post</code> methods such as <code>Publish()</code> and <code>Rename()</code> that freeze the slug once published. In Application, check slug uniqueness before saving: add a suffix (<code>-2</code>) for posts, and reject tags with a friendly message. Use .NET’s injectable clock, <code>TimeProvider</code>, instead of <code>DateTime.UtcNow</code>.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/Helpers/Slug.cs#L8-L15">Slug: strips symbols</a><span class="source-location">src/JoeBlogs.Core/Services/Helpers/Slug.cs L8–15 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Models/Post.cs#L15">Post: limit, first copy</a><span class="source-location">src/JoeBlogs.Core/Models/Post.cs L15 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/Helpers/Excerpt.cs#L19-L22">Excerpt: limit, second copy</a><span class="source-location">src/JoeBlogs.Core/Services/Helpers/Excerpt.cs L19–22 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Admin/PostEditor.razor#L87">PostEditor: limit, third copy in hint text</a><span class="source-location">src/JoeBlogs.Web/Components/Admin/PostEditor.razor L87 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/PostService.cs#L85">PostService: slug regenerated on edit</a><span class="source-location">src/JoeBlogs.Core/Services/PostService.cs L85 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/TagService.cs#L46-L52">TagService: name-only duplicate check</a><span class="source-location">src/JoeBlogs.Core/Services/TagService.cs L46–52 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Infrastructure/Data/BlogDbContext.cs#L41-L62">BlogDbContext: unique slug indexes</a><span class="source-location">src/JoeBlogs.Infrastructure/Data/BlogDbContext.cs L41–62 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Pages/Admin/Tags.razor#L105-L118">Admin/Tags: narrow catch</a><span class="source-location">src/JoeBlogs.Web/Components/Pages/Admin/Tags.razor L105–118 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Infrastructure/Data/DatabaseSeeder.cs#L29-L36">DatabaseSeeder: hand-written slugs (csharp, notes-to-self)</a><span class="source-location">src/JoeBlogs.Infrastructure/Data/DatabaseSeeder.cs L29–36 @ 2e7b3ee</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="topic" id="topic-4">
+      <h2>Post saves are split across layers, and dev seeding can wipe data</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">Saving a post’s tags happens half in <code>PostService</code>, which clears and rebuilds them, and half in <code>PostRepository</code>, which diffs them and copies every field by hand. Each selected tag costs a separate query, and each save then reads the post back. Several repository and service members are unused. Start-up migrates and seeds inline in <code>Program.cs</code>, and the seeder deletes all posts and tags unless at least 9 posts and 8 tags exist.</p>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Changing how tags work means editing two layers. The seeder is the riskiest item: it runs in every environment not named Production. Local Docker uses Development, so that is expected, but a Staging slot or a missing environment variable would wipe real posts on start-up.</p>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence"><code>PostService</code> L63–70 and L97–104 call <code>GetByIdAsync</code> per tag, which also loads that tag’s join rows. <code>TagService.GetTagByIdAsync</code>/<code>GetTagBySlugAsync</code> and <code>ITagRepository.UpdateAsync</code> have no callers. <code>Program.cs</code> L86–87 seeds when <code>!IsProduction()</code>. A <code>null</code> crash in <code>MapToDto(fetched!)</code> is possible only if a post is deleted mid-save, so it is low risk.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-4">
+        <h3 id="action-4">Recommendation</h3>
+        <p>Have the service decide the tag IDs. Then give the repository one save method that validates them in a single query, syncs the join rows and returns the post with tag names loaded. Do not simply skip the read-back, because new join rows have no tag names to map. Delete the unused members. Move migrate-and-seed into an Infrastructure start-up method, and seed only in Development or into an empty database.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/PostService.cs#L48-L110">PostService: per-tag lookups and read-back</a><span class="source-location">src/JoeBlogs.Core/Services/PostService.cs L48–110 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs#L80-L111">PostRepository.UpdateAsync: field copy and tag diff</a><span class="source-location">src/JoeBlogs.Infrastructure/Repositories/PostRepository.cs L80–111 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs#L17-L84">TagRepository: unneeded includes; unused UpdateAsync</a><span class="source-location">src/JoeBlogs.Infrastructure/Repositories/TagRepository.cs L17–84 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/TagService.cs#L34-L44">TagService: unused lookups</a><span class="source-location">src/JoeBlogs.Core/Services/TagService.cs L34–44 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Program.cs#L77-L88">Program.cs: inline migrate and seed</a><span class="source-location">src/JoeBlogs.Web/Program.cs L77–88 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Infrastructure/Data/DatabaseSeeder.cs#L11-L26">DatabaseSeeder: wipe-and-reseed</a><span class="source-location">src/JoeBlogs.Infrastructure/Data/DatabaseSeeder.cs L11–26 @ 2e7b3ee</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="topic" id="topic-5">
+      <h2>Markdown output is unsanitised, and docs and tests drift from reality</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">Rendered Markdown keeps raw HTML. That breaks the repository’s own rule to “sanitise all Markdown-rendered HTML”, and it forces <code>Excerpt</code> to carry about 70 lines of HTML tag balancing. Public pages keep a live server connection (Blazor “interactive server” mode) open for every reader, mainly for a sidebar and a back-to-top link. <code>AGENTS.md</code> describes a Unit of Work that does not exist, and the integration tests run on SQLite, never Postgres.</p>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Only the allow-listed admin can write posts, so the injected-script risk is low, but the stated rule is not met. Agents follow <code>AGENTS.md</code>, so stale docs mislead the refactor. Without Postgres tests, the migrations and Postgres-specific behaviour are never exercised.</p>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence"><code>MarkdownRenderer</code> L7–9 uses <code>UseAdvancedExtensions()</code> with no sanitiser; <code>ExcerptTests</code> L77–86 shows iframes are intended. <code>MainLayout.razor</code> L9 and L11 make <code>Sidebar</code> and <code>SiteFooter</code> interactive. <code>SqliteDbContextFactory</code> L26 uses <code>EnsureCreated()</code>. Nothing named UnitOfWork exists under <code>src/</code> or <code>tests/</code>. <code>.DS_Store</code> is tracked in git.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-5">
+        <h3 id="action-5">Recommendation</h3>
+        <p>Pass rendered HTML through an allow-list sanitiser, for example the <code>HtmlSanitizer</code> package, permitting iframes from YouTube only. Make the footer link a plain <code>href="#"</code>, then render public pages statically and use <code>NavigationManager.NotFound()</code> for real 404s. Add a Postgres test container for repository tests. Untrack <code>.DS_Store</code>, then run <code>update-docs</code>.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Markdown/MarkdownRenderer.cs#L7-L19">MarkdownRenderer: no sanitising</a><span class="source-location">src/JoeBlogs.Web/Markdown/MarkdownRenderer.cs L7–19 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/Helpers/Excerpt.cs#L58-L125">Excerpt: HTML tag balancing</a><span class="source-location">src/JoeBlogs.Core/Services/Helpers/Excerpt.cs L58–125 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/tests/JoeBlogs.Core.Tests/Services/Helpers/ExcerptTests.cs#L77-L86">ExcerptTests: iframes intended</a><span class="source-location">tests/JoeBlogs.Core.Tests/Services/Helpers/ExcerptTests.cs L77–86 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Layout/MainLayout.razor#L9-L11">MainLayout: interactive sidebar and footer</a><span class="source-location">src/JoeBlogs.Web/Components/Layout/MainLayout.razor L9–11 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Layout/SiteFooter.razor#L8-L16">SiteFooter: JavaScript call for back-to-top</a><span class="source-location">src/JoeBlogs.Web/Components/Layout/SiteFooter.razor L8–16 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/tests/JoeBlogs.Infrastructure.Tests/SqliteDbContextFactory.cs#L20-L26">SqliteDbContextFactory: SQLite with EnsureCreated</a><span class="source-location">tests/JoeBlogs.Infrastructure.Tests/SqliteDbContextFactory.cs L20–26 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/AGENTS.md#L41-L53">AGENTS.md: UnitOfWork that no longer exists</a><span class="source-location">AGENTS.md L41–53, also L101 and L175 @ 2e7b3ee</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="topic" id="topic-6">
+      <h2>FluentValidation can give each input one validator, enforced by the service</h2>
+      <div class="explanation">
+        <h3>WHAT</h3>
+        <p class="finding">FluentValidation is a .NET library where each input class gets its own validator class with rules written in C#. Today validation is form-only: attributes on three DTOs and on <code>PostEditorModel</code>, while the services accept anything except a duplicate tag name. The proposal is one validator per DTO in Application, run by the service on every write and reused by the Blazor form for inline messages.</p>
+        <table>
+          <thead><tr><th scope="col">Validator</th><th scope="col">Rules</th></tr></thead>
+          <tbody>
+            <tr><td>CreatePostDto</td><td>Title required, ≤ 200 characters, produces a non-empty slug; content required; tag IDs exist</td></tr>
+            <tr><td>UpdatePostDto</td><td>Same rules (shared rule set), plus Id &gt; 0</td></tr>
+            <tr><td>CreateTagDto</td><td>Name required and ≤ 50 characters (the service trims it first); slug not empty and not already used</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="explanation">
+        <h3>WHY</h3>
+        <p>Rules sitting on the service boundary hold for every caller, not only the forms that remember them. They also cover the gaps in the domain-rules tab: an empty slug (“!!!”), clashing slugs, and unknown tag IDs that are currently dropped silently. Once DTOs carry no attributes they are plain data, so the form can bind them directly and <code>PostEditorModel</code> can go. The trade-off is one package, plus a small bridge for Blazor forms.</p>
+        <pre><code>public sealed class CreateTagDtoValidator
+    : AbstractValidator&lt;CreateTagDto&gt;
+{
+    public CreateTagDtoValidator(ITagRepository tags)
+    {
+        RuleFor(x =&gt; x.Name)
+            .NotEmpty()
+            .MaximumLength(50)
+            .Must(n =&gt; Slug.Generate(n).Length &gt; 0)
+            .WithMessage("Use letters or numbers.")
+            .MustAsync(async (n, ct) =&gt;
+                await tags.GetBySlugAsync(Slug.Generate(n))
+                    is null)
+            .WithMessage("A tag with this name already exists.");
+    }
+}</code></pre>
+      </div>
+      <div class="explanation">
+        <h3>PROOF</h3>
+        <p class="evidence">Rules exist only as attributes on <code>CreatePostDto</code>, <code>UpdatePostDto</code>, <code>CreateTagDto</code> and <code>PostEditorModel</code>. <code>PostService</code> has no input checks, and <code>TagService</code> L48–52 throws on a duplicate name. FluentValidation’s documentation says it has no built-in Blazor support. The once-popular Blazored.FluentValidation is deprecated, and FluentValidation.AspNetCore auto-validation is MVC-only and also deprecated. Package status was checked on 6 Dec 2026; confirm before adopting.</p>
+      </div>
+      <aside class="next-step" aria-labelledby="action-6">
+        <h3 id="action-6">Recommendation</h3>
+        <p>Add <code>FluentValidation</code> and <code>FluentValidation.DependencyInjectionExtensions</code> to Application, and register validators in <code>AddApplication()</code> with <code>AddValidatorsFromAssemblyContaining&lt;CreatePostDtoValidator&gt;()</code>. Services call <code>ValidateAsync</code> and return a result listing errors by property, replacing the thrown exception. In Web, write a small <code>FluentValidationValidator</code> component, about 40 lines, that hooks into the form’s validation events, or adopt a maintained package such as Blazilla. Async rules like slug uniqueness run on submit, not per keystroke. Write validator unit tests first; they need no UI.</p>
+      </aside>
+      <details class="sources" open>
+        <summary>Sources</summary>
+        <ol class="source-list">
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/DTOs/CreatePostDto.cs#L7-L12">CreatePostDto: attribute rules</a><span class="source-location">src/JoeBlogs.Core/DTOs/CreatePostDto.cs L7–12 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Web/Components/Admin/PostEditorModel.cs#L7-L12">PostEditorModel: same rules repeated</a><span class="source-location">src/JoeBlogs.Web/Components/Admin/PostEditorModel.cs L7–12 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/PostService.cs#L48-L76">PostService.CreatePostAsync: no input validation</a><span class="source-location">src/JoeBlogs.Core/Services/PostService.cs L48–76 @ 2e7b3ee</span></li>
+          <li><a href="https://github.com/JosephLambon/JoeBlogs/blob/2e7b3ee01cf6e33fe078175c4570a05304a1ff58/src/JoeBlogs.Core/Services/TagService.cs#L46-L52">TagService: duplicate check by exception</a><span class="source-location">src/JoeBlogs.Core/Services/TagService.cs L46–52 @ 2e7b3ee</span></li>
+          <li><a href="https://docs.fluentvalidation.net/en/latest/blazor.html">FluentValidation docs: Blazor</a><span class="source-location">docs.fluentvalidation.net, “Blazor” page; no built-in integration, third-party libraries listed</span></li>
+          <li><a href="https://github.com/FluentValidation/FluentValidation/issues/1960">FluentValidation issue #1960: ASP.NET Core auto-validation deprecated</a><span class="source-location">github.com/FluentValidation/FluentValidation issue 1960</span></li>
+          <li><a href="https://www.nuget.org/packages/Blazilla">Blazilla on NuGet</a><span class="source-location">nuget.org/packages/Blazilla; third-party Blazor EditForm integration</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="plan" aria-labelledby="plan-heading">
+      <h2 id="plan-heading">Suggested refactor order</h2>
+      <ol>
+        <li>Make the seeder safe and add the Markdown sanitiser. Both are small, and both reduce risk now.</li>
+        <li>Split Core into Domain and Application, add service interfaces, DI extension methods and the architecture test. Move code only; change no behaviour.</li>
+        <li>Move page logic into Application. Add FluentValidation validators, test-first, and bind forms to the DTOs.</li>
+        <li>Pull rules into Domain (limit, read time, stable slugs, uniqueness). Simplify the post save path and delete unused members.</li>
+        <li>Make the layout non-interactive, render public pages statically, add Postgres tests, then run <code>update-docs</code>.</li>
+      </ol>
+      <p class="meta">Each step should be its own test-first PR on a <code>refactor/…</code> branch, as <code>AGENTS.md</code> requires.</p>
+    </section>
+  </main>
+  <script>
+    const disclosures = Array.from(document.querySelectorAll(".sources"));
+    disclosures.forEach(disclosure => { disclosure.open = false; });
+    let beforePrint;
+    window.addEventListener("beforeprint", () => {
+      beforePrint = disclosures.map(disclosure => disclosure.open);
+      disclosures.forEach(disclosure => { disclosure.open = true; });
+    });
+    window.addEventListener("afterprint", () => {
+      if (beforePrint) disclosures.forEach((disclosure, index) => {
+        disclosure.open = beforePrint[index];
+      });
+    });
+
+    const navigation = document.querySelector(".topic-nav");
+    const tabs = navigation ? Array.from(navigation.querySelectorAll("button")) : [];
+    const panels = tabs.map(tab => document.getElementById(tab.dataset.panel));
+    const validTabs = tabs.length > 1 && panels.every(Boolean)
+      && new Set(panels).size === tabs.length
+      && panels.length === document.querySelectorAll(".topic").length;
+
+    function activate(index, moveFocus = false) {
+      tabs.forEach((tab, current) => {
+        const selected = current === index;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        panels[current].hidden = !selected;
+      });
+      if (moveFocus) tabs[index].focus({ preventScroll: true });
+      tabs[index].scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+
+    function followHash() {
+      let fragment;
+      try { fragment = decodeURIComponent(location.hash.slice(1)); }
+      catch { return; }
+      const target = document.getElementById(fragment);
+      if (!target) return;
+      if (validTabs) {
+        const index = panels.findIndex(panel => panel === target || panel.contains(target));
+        if (index >= 0) activate(index);
+      }
+      const disclosure = target.closest("details");
+      if (disclosure) disclosure.open = true;
+      target.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+
+    if (validTabs) {
+      navigation.setAttribute("role", "tablist");
+      document.documentElement.classList.add("enhanced");
+      tabs.forEach((tab, index) => {
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", panels[index].id);
+        panels[index].setAttribute("role", "tabpanel");
+        panels[index].setAttribute("aria-labelledby", tab.id);
+        panels[index].tabIndex = 0;
+        function choose(next, moveFocus = false) {
+          if (location.hash) history.replaceState(null, "", location.href.split("#")[0]);
+          activate(next, moveFocus);
+        }
+        tab.addEventListener("click", () => choose(index));
+        tab.addEventListener("keydown", event => {
+          let next;
+          if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+          else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+          else if (event.key === "Home") next = 0;
+          else if (event.key === "End") next = tabs.length - 1;
+          else return;
+          event.preventDefault();
+          choose(next, true);
+        });
+      });
+      activate(0);
+      navigation.hidden = false;
+    }
+    followHash();
+    window.addEventListener("hashchange", followHash);
+  </script>
+</body>
+</html>
