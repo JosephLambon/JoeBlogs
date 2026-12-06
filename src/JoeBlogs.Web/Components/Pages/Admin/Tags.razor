@@ -6,6 +6,7 @@
 @using JoeBlogs.Application.Interfaces
 
 @inject ITagService TagService
+@inject ILogger<Tags> Logger
 
 <PageTitle>Admin · Tags</PageTitle>
 
@@ -19,7 +20,7 @@
 </div>
 
 <EditForm Model="_form" OnValidSubmit="CreateAsync" FormName="create-tag" class="jb-admin-tag-form">
-    <DataAnnotationsValidator />
+    <FluentValidationValidator ServerErrors="_serverErrors" />
     <label for="tag-name" class="jb-admin-tag-form-label">New tag</label>
     <div class="jb-admin-tag-form-row">
         <InputText id="tag-name" @bind-Value="_form.Name" class="jb-admin-tag-input" placeholder="Tag name" />
@@ -91,6 +92,7 @@ else
     private string? _createError;
 
     private CreateTagDto _form = new();
+    private IReadOnlyDictionary<string, string[]>? _serverErrors;
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,13 +109,24 @@ else
         _createError = null;
         try
         {
-            await TagService.CreateTagAsync(new CreateTagDto { Name = _form.Name.Trim() });
-            _form.Name = string.Empty;
-            await LoadAsync();
+            var result = await TagService.CreateTagAsync(_form);
+            if (result.Succeeded)
+            {
+                // A fresh model gives the form a fresh EditContext (no stale messages).
+                _form = new CreateTagDto();
+                _serverErrors = null;
+                await LoadAsync();
+            }
+            else
+            {
+                _serverErrors = result.Errors;
+            }
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex)
         {
-            _createError = ex.Message;
+            // Never show raw exception/database messages to the user.
+            Logger.LogError(ex, "Creating a tag failed");
+            _createError = "Could not create the tag. Please try again.";
         }
     }
 

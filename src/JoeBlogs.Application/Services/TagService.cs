@@ -1,17 +1,22 @@
+using FluentValidation;
 using JoeBlogs.Application.DTOs;
 using JoeBlogs.Application.Interfaces;
-using JoeBlogs.Domain.Rules;
 using JoeBlogs.Domain.Entities;
+using JoeBlogs.Domain.Rules;
 
 namespace JoeBlogs.Application.Services;
 
 public class TagService : ITagService
 {
     private readonly ITagRepository _tagRepository;
+    private readonly IValidator<CreateTagDto> _createValidator;
+    private readonly TimeProvider _clock;
 
-    public TagService(ITagRepository tagRepository)
+    public TagService(ITagRepository tagRepository, IValidator<CreateTagDto> createValidator, TimeProvider clock)
     {
         _tagRepository = tagRepository;
+        _createValidator = createValidator;
+        _clock = clock;
     }
 
     public async Task<IReadOnlyList<TagDto>> GetAllTagsAsync()
@@ -32,53 +37,27 @@ public class TagService : ITagService
         }).ToList();
     }
 
-    public async Task<TagDto?> GetTagByIdAsync(int id)
+    public async Task<ServiceResult<TagDto>> CreateTagAsync(CreateTagDto dto)
     {
-        var tag = await _tagRepository.GetByIdAsync(id);
-        return tag is null ? null : MapToDto(tag);
-    }
-
-    public async Task<TagDto?> GetTagBySlugAsync(string slug)
-    {
-        var tag = await _tagRepository.GetBySlugAsync(slug);
-        return tag is null ? null : MapToDto(tag);
-    }
-
-    public async Task<TagDto> CreateTagAsync(CreateTagDto dto)
-    {
-        var existing = await _tagRepository.GetByNameAsync(dto.Name);
-        if (existing is not null)
+        var validation = await _createValidator.ValidateAsync(dto, o => o.IncludeAllRuleSets());
+        if (!validation.IsValid)
         {
-            throw new InvalidOperationException($"A tag with name '{dto.Name}' already exists.");
+            return ServiceResult<TagDto>.Invalid(validation.ToDictionary().AsReadOnly());
         }
 
-        var tag = new Tag
-        {
-            Name = dto.Name,
-            Slug = Slug.GenerateSlug(dto.Name),
-            CreatedAt = DateTime.UtcNow
-        };
+        var name = dto.Name.Trim();
+        var tag = Tag.Create(name, Slug.Generate(name, TagRules.SlugMaxLength), _clock.GetUtcNow().UtcDateTime);
 
         var created = await _tagRepository.AddAsync(tag);
-        return MapToDto(created);
+        return ServiceResult<TagDto>.Success(MapToDto(created));
     }
 
-    public async Task<bool> DeleteTagAsync(int id)
+    public Task<bool> DeleteTagAsync(int id) => _tagRepository.DeleteAsync(id);
+
+    private static TagDto MapToDto(Tag tag) => new()
     {
-        var tag = await _tagRepository.GetByIdAsync(id);
-        if (tag is null) return false;
-
-        await _tagRepository.DeleteAsync(tag);
-        return true;
-    }
-
-    private static TagDto MapToDto(Tag tag)
-    {
-        return new TagDto
-        {
-            Id = tag.Id,
-            Name = tag.Name,
-            Slug = tag.Slug
-        };
-    }
+        Id = tag.Id,
+        Name = tag.Name,
+        Slug = tag.Slug
+    };
 }

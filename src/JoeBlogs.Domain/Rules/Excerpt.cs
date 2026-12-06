@@ -7,7 +7,7 @@ public static class Excerpt
     public static (string DisplayContent, bool IsTruncated) Generate(
         string content,
         bool displayInFull,
-        int maxChars = 2000)
+        int maxChars = PostRules.LongPostThreshold)
     {
         if (displayInFull || content.Length <= maxChars)
         {
