@@ -1,13 +1,21 @@
 name: Tests
 
-# Runs on every pull request, and is called by deploy.yml so nothing ships
-# unless the full suite (including the Playwright E2E tests) passes.
+# Runs on every pull request and push to main, and is called by deploy.yml so
+# nothing ships unless the full suite (including the Playwright E2E tests) passes.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_call:
 
 permissions:
   contents: read
+
+# Supersede an in-flight run for the same PR/branch. Not applied when called by
+# deploy.yml, which has its own concurrency group.
+concurrency:
+  group: ${{ github.workflow == 'Tests' && format('tests-{0}', github.ref) || format('tests-call-{0}', github.run_id) }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -34,3 +42,13 @@ jobs:
 
       - name: E2E tests (Playwright)
         run: dotnet test tests/JoeBlogs.E2E.Tests/JoeBlogs.E2E.Tests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+
+      # Open a trace with `npx playwright show-trace <zip>` or https://trace.playwright.dev
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: tests/JoeBlogs.E2E.Tests/bin/Release/net10.0/playwright-traces/
+          retention-days: 7
+          if-no-files-found: ignore

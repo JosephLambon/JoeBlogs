@@ -34,4 +34,20 @@ public sealed class AdminAccessTests(BlogAppFixture app) : E2ETest(app)
         await Expect(page).ToHaveURLAsync(new Regex("/admin/access-denied"));
         await Expect(page.Locator("h1")).ToHaveTextAsync("Not authorised");
     }
+
+    [Fact]
+    public async Task Signing_out_ends_the_admin_session()
+    {
+        var page = await OpenAdminAsync("/admin/posts");
+        var signOut = page.GetByRole(Microsoft.Playwright.AriaRole.Link, new() { Name = "sign out" });
+        var href = await signOut.GetAttributeAsync("href");
+
+        var response = await page.APIRequest.GetAsync(href!, new() { MaxRedirects = 0 });
+
+        response.Status.Should().Be(302);
+        response.Headers["location"].Should().StartWith(BlogAppFactory.FakeEndSessionEndpoint);
+        var afterSignOut = await page.APIRequest.GetAsync("/admin/posts", new() { MaxRedirects = 0 });
+        afterSignOut.Status.Should().Be(302);
+        afterSignOut.Headers["location"].Should().StartWith(BlogAppFactory.FakeAuthorizeEndpoint);
+    }
 }

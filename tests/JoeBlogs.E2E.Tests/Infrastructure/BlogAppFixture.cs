@@ -21,21 +21,34 @@ public sealed class BlogAppFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17-alpine")
         .Build();
 
-    private BlogAppFactory _app = null!;
-    private IPlaywright _playwright = null!;
-    private IBrowser _browser = null!;
+    private BlogAppFactory? _app;
+    private IPlaywright? _playwright;
+    private IBrowser? _browser;
 
-    // In the past, at mid-morning, so seeding never crosses midnight or a real
-    // cookie/token expiry; tests advance it explicitly.
+    // Mid-morning, so seeding minutes never crosses midnight; tests advance it explicitly.
+    // The whole app (cookie auth included) runs on this clock. That is fine because the
+    // test sign-in cookie is a session cookie: the browser never compares its expiry
+    // with real time. Make it persistent and this clock would have to be real-ish.
     private static DateTimeOffset StartOfClock =>
         new(DateTime.UtcNow.Date.AddDays(-30).AddHours(9), TimeSpan.Zero);
 
     public string BaseUrl { get; private set; } = string.Empty;
 
-    public TestClock Clock => _app.Clock;
+    public TestClock Clock => App.Clock;
+
+    private BlogAppFactory App => _app ?? throw new InvalidOperationException("The app has not started.");
+
+    /// <summary>Where each test's Playwright trace is written; CI uploads it when a run fails.</summary>
+    public static string TraceDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "playwright-traces");
 
     public async Task InitializeAsync()
     {
+        // Only this run's traces, so a failure artifact holds nothing stale.
+        if (Directory.Exists(TraceDirectory))
+        {
+            Directory.Delete(TraceDirectory, recursive: true);
+        }
+
         // Downloads Chromium on first run; a no-op when it is already installed (CI installs it with OS deps).
         var exitCode = Microsoft.Playwright.Program.Main(["install", "chromium"]);
         if (exitCode != 0)
@@ -58,43 +71,50 @@ public sealed class BlogAppFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await _browser.DisposeAsync();
-        _playwright.Dispose();
-        await _app.DisposeAsync();
+        // Null-safe: if start-up failed part-way (e.g. Docker not running), surface that error, not this one.
+        if (_browser is not null) await _browser.DisposeAsync();
+        _playwright?.Dispose();
+        if (_app is not null) await _app.DisposeAsync();
         await _database.DisposeAsync();
     }
 
     /// <summary>Empties the database and rewinds the clock.</summary>
     public async Task ResetAsync()
     {
-        var contexts = _app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
+        var contexts = App.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
         await using var db = await contexts.CreateDbContextAsync();
         await db.Database.ExecuteSqlRawAsync(
             "TRUNCATE TABLE \"PostTags\", \"Posts\", \"Tags\" RESTART IDENTITY CASCADE;");
         Clock.Set(StartOfClock);
     }
 
-    /// <summary>A fresh, isolated browser context (own cookies); optionally signed in as <paramref name="email"/>.</summary>
-    public async Task<IPage> NewPageAsync(string? signedInAs = null)
+    /// <summary>A fresh, isolated, traced browser context (own cookies). Callers own and must close it.</summary>
+    public async Task<IBrowserContext> NewContextAsync()
     {
-        var context = await _browser.NewContextAsync(new() { BaseURL = BaseUrl });
+        var browser = _browser ?? throw new InvalidOperationException("The browser has not started.");
+        var context = await browser.NewContextAsync(new() { BaseURL = BaseUrl });
         context.SetDefaultTimeout(10_000);
         // Hermetic: only the app under test is reachable (e.g. no Google Fonts), so
         // page loads never wait on the internet.
         await context.RouteAsync(
             url => !url.StartsWith(BaseUrl + "/", StringComparison.Ordinal),
             route => route.AbortAsync());
-        if (signedInAs is not null)
-        {
-            var response = await context.APIRequest.GetAsync(
-                $"{BlogAppFactory.SignInPath}?email={Uri.EscapeDataString(signedInAs)}");
-            if (!response.Ok)
-            {
-                throw new InvalidOperationException($"Test sign-in failed: {response.Status}");
-            }
-        }
+        await context.Tracing.StartAsync(new() { Screenshots = true, Snapshots = true });
+        return context;
+    }
 
-        return await context.NewPageAsync();
+    /// <summary>
+    /// Signs <paramref name="context"/> in as <paramref name="email"/> through the test-only
+    /// endpoint, standing in for the Entra ID round trip.
+    /// </summary>
+    public static async Task SignInAsync(IBrowserContext context, string email)
+    {
+        var response = await context.APIRequest.GetAsync(
+            $"{BlogAppFactory.SignInPath}?email={Uri.EscapeDataString(email)}");
+        if (!response.Ok)
+        {
+            throw new InvalidOperationException($"Test sign-in failed: {response.Status}");
+        }
     }
 
     /// <summary>A request client with no cookies that does not follow redirects.</summary>
@@ -103,7 +123,7 @@ public sealed class BlogAppFixture : IAsyncLifetime
 
     public async Task<TagDto> CreateTagAsync(string name)
     {
-        await using var scope = _app.Services.CreateAsyncScope();
+        await using var scope = App.Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<ITagService>()
             .CreateTagAsync(new CreateTagDto { Name = name });
         return result.Succeeded ? result.Value! : throw new InvalidOperationException($"Seeding tag '{name}' failed.");
@@ -117,7 +137,7 @@ public sealed class BlogAppFixture : IAsyncLifetime
         bool displayInFull = false,
         params TagDto[] tags)
     {
-        await using var scope = _app.Services.CreateAsyncScope();
+        await using var scope = App.Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<IPostService>().CreatePostAsync(new CreatePostDto
         {
             Title = title,
@@ -137,12 +157,16 @@ public sealed class E2ECollection : ICollectionFixture<BlogAppFixture>
     public const string Name = "E2E";
 }
 
-/// <summary>Base for E2E tests: resets the database before each test and closes its browser contexts after.</summary>
+/// <summary>
+/// Base for E2E tests: resets the database before each test, and closes every browser
+/// context it opened afterwards, saving each one's Playwright trace.
+/// </summary>
 [Collection(E2ECollection.Name)]
 [Trait("Category", "E2E")]
 public abstract class E2ETest(BlogAppFixture app) : IAsyncLifetime
 {
-    private readonly List<IPage> _pages = [];
+    private readonly List<IBrowserContext> _contexts = [];
+    private readonly Dictionary<IPage, CircuitWatcher> _circuits = [];
 
     protected BlogAppFixture App { get; } = app;
 
@@ -150,44 +174,102 @@ public abstract class E2ETest(BlogAppFixture app) : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        foreach (var page in _pages)
+        Directory.CreateDirectory(BlogAppFixture.TraceDirectory);
+        foreach (var context in _contexts)
         {
-            await page.Context.CloseAsync();
+            var trace = Path.Combine(BlogAppFixture.TraceDirectory, $"{GetType().Name}-{Guid.NewGuid():N}.zip");
+            await context.Tracing.StopAsync(new() { Path = trace });
+            await context.CloseAsync();
         }
     }
 
-    /// <summary>Opens a page in a new browser context, anonymously or signed in as <paramref name="signedInAs"/>.</summary>
+    /// <summary>A new page in its own browser context, anonymous or signed in as <paramref name="signedInAs"/>.</summary>
+    protected async Task<IPage> NewPageAsync(string? signedInAs = null)
+    {
+        var context = await App.NewContextAsync();
+        _contexts.Add(context); // registered first, so it is closed even if sign-in fails
+        if (signedInAs is not null)
+        {
+            await BlogAppFixture.SignInAsync(context, signedInAs);
+        }
+
+        return await context.NewPageAsync();
+    }
+
+    /// <summary>Opens <paramref name="path"/> in a new page, anonymously or signed in as <paramref name="signedInAs"/>.</summary>
     protected async Task<(IPage Page, IResponse? Response)> OpenAsync(string path, string? signedInAs = null)
     {
-        var page = await App.NewPageAsync(signedInAs);
-        _pages.Add(page);
+        var page = await NewPageAsync(signedInAs);
         var response = await page.GotoAsync(path);
         return (page, response);
     }
 
     /// <summary>
-    /// Opens an Interactive Server admin page as the allow-listed admin and waits until its
-    /// SignalR circuit has delivered the first render batch, i.e. until clicks and input
-    /// are handled by the component rather than by the prerendered HTML.
+    /// Opens an Interactive Server admin page as the allow-listed admin and waits until it is
+    /// interactive: its circuit has delivered the first render batch.
     /// </summary>
     protected async Task<IPage> OpenAdminAsync(string path)
     {
-        var page = await App.NewPageAsync(BlogAppFactory.AdminEmail);
-        _pages.Add(page);
+        var page = await NewPageAsync(BlogAppFactory.AdminEmail);
+        var circuit = new CircuitWatcher(page);
+        await page.GotoAsync(path);
+        await circuit.WaitForRenderAsync(after: 0);
+        _circuits[page] = circuit;
+        return page;
+    }
 
-        var interactive = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>
+    /// Runs <paramref name="navigate"/> (e.g. clicking an admin link) and waits until the
+    /// circuit has rendered the page it leads to, so the new page's controls are live.
+    /// </summary>
+    protected async Task WaitForInteractiveAsync(IPage page, Func<Task> navigate)
+    {
+        var circuit = _circuits[page];
+        var before = circuit.RenderBatches;
+        await navigate();
+        await circuit.WaitForRenderAsync(after: before);
+    }
+}
+
+/// <summary>
+/// Counts render batches the server sends over the page's Blazor circuit. A component
+/// handles clicks and input only once its batch has arrived; until then the browser
+/// shows the prerendered HTML, which ignores them.
+/// </summary>
+internal sealed class CircuitWatcher
+{
+    private int _renderBatches;
+
+    public CircuitWatcher(IPage page)
+    {
+        Page = page;
         page.WebSocket += (_, socket) => socket.FrameReceived += (_, frame) =>
         {
             if (frame.Binary is { } bytes && Encoding.UTF8.GetString(bytes).Contains("JS.RenderBatch"))
             {
-                interactive.TrySetResult();
+                Interlocked.Increment(ref _renderBatches);
             }
         };
+    }
 
-        await page.GotoAsync(path);
-        await interactive.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    public IPage Page { get; }
+
+    public int RenderBatches => Volatile.Read(ref _renderBatches);
+
+    public async Task WaitForRenderAsync(int after)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (RenderBatches <= after)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"No Blazor render batch arrived for {Page.Url}.");
+            }
+
+            await Task.Delay(25);
+        }
+
         // Let the browser finish applying the batch before the test acts on the page.
-        await page.EvaluateAsync("() => new Promise(resolve => requestAnimationFrame(() => resolve()))");
-        return page;
+        await Page.EvaluateAsync("() => new Promise(resolve => requestAnimationFrame(() => resolve()))");
     }
 }

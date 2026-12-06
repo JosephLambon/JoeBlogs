@@ -14,7 +14,10 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
     {
         await App.CreateTagAsync("Dotnet");
         await App.CreateTagAsync("Cooking");
-        var page = await OpenAdminAsync("/admin/posts/new");
+        var page = await OpenAdminAsync("/admin/dashboard");
+        await WaitForInteractiveAsync(page, () => page.GetByRole(AriaRole.Link, new() { Name = "Manage posts" }).ClickAsync());
+        await WaitForInteractiveAsync(page, () => page.GetByRole(AriaRole.Link, new() { Name = "+ New post" }).ClickAsync());
+        await Expect(page).ToHaveURLAsync(new Regex("/admin/posts/new$"));
 
         await page.Locator("#post-title").FillAsync("My first E2E post");
         await page.Locator("#post-content").FillAsync("Hello from **Playwright**.");
@@ -68,19 +71,24 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
     }
 
     [Fact]
-    public async Task Draft_goes_live_when_published_and_keeps_its_url_when_retitled()
+    public async Task Draft_goes_live_when_published_keeps_its_url_when_retitled_and_goes_when_unpublished()
     {
-        var draft = await App.CreatePostAsync("Work in progress", "Draft body.", published: false);
-        (await OpenAsync("/blog/work-in-progress")).Response!.Status.Should().Be(404);
+        await App.CreatePostAsync("Work in progress", "Draft body.", published: false);
+        var editor = await OpenAdminAsync("/admin/posts");
+        var row = editor.Locator("tr", new() { HasText = "Work in progress" });
+        await Expect(row).ToContainTextAsync("Draft");
 
-        var editor = await OpenAdminAsync($"/admin/posts/edit/{draft.Id}");
+        // Publish, via the list's Edit link.
+        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
         await Expect(editor.Locator("#post-title")).ToHaveValueAsync("Work in progress");
         await editor.GetByLabel("Publish immediately").CheckAsync();
         await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
         await Expect(editor).ToHaveURLAsync(new Regex("/admin/posts$"));
-        await Expect(editor.Locator("tr", new() { HasText = "Work in progress" })).ToContainTextAsync("Published");
+        await Expect(row).ToContainTextAsync("Published");
+        (await OpenAsync("/blog/work-in-progress")).Response!.Status.Should().Be(200);
 
-        editor = await OpenAdminAsync($"/admin/posts/edit/{draft.Id}");
+        // Retitle: the published URL must not change.
+        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
         await editor.Locator("#post-title").FillAsync("Finished article");
         await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
         await Expect(editor).ToHaveURLAsync(new Regex("/admin/posts$"));
@@ -89,6 +97,16 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
         response!.Status.Should().Be(200);
         await Expect(reader.Locator("h1.post-title")).ToHaveTextAsync("Finished article");
         (await OpenAsync("/blog/finished-article")).Response!.Status.Should().Be(404);
+
+        // Unpublish: readers lose it again.
+        row = editor.Locator("tr", new() { HasText = "Finished article" });
+        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
+        await editor.GetByLabel("Publish immediately").UncheckAsync();
+        await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
+        await Expect(row).ToContainTextAsync("Draft");
+        (await OpenAsync("/blog/work-in-progress")).Response!.Status.Should().Be(404);
+        await reader.GotoAsync("/");
+        await Expect(reader.Locator(".jb-title")).ToHaveCountAsync(0);
     }
 
     [Fact]

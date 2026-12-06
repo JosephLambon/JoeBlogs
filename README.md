@@ -24,7 +24,7 @@ Clean Architecture, four projects under `src/`, dependencies pointing inwards:
 | `JoeBlogs.Infrastructure` | EF Core, repositories, migrations, PostgreSQL |
 | `JoeBlogs.Web` | Blazor UI, auth, Markdown rendering; `Program.cs` is the composition root |
 
-Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency, and `JoeBlogs.E2E.Tests`, which drives the real app in headless Chromium (Playwright) — reading, tag filtering, 404s, Markdown sanitising, and the admin sign-in gate and post/tag management.
+Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency, and `JoeBlogs.E2E.Tests`, which drives the real app in headless Chromium (Playwright) — reading, tag filtering, 404s, Markdown sanitising, and the admin sign-in gate, sign-out and post/tag management.
 
 ## Run locally
 
@@ -78,7 +78,7 @@ Hosted on **Azure Container Apps** + **Neon Postgres**, provisioned by Terraform
 - **Seeding only runs in Development** — every other environment starts empty and the owner authors via `/admin`. Even in Development the seeder only fills an empty database and never deletes anything.
 - **Single replica, no scale-to-zero in prod** — the admin pages use Blazor Server circuits (stateful WebSockets), so prod stays always-on (`min=1`); >1 replica would need a SignalR backplane. Public pages are static and hold no circuit.
 
-`tests.yml` runs the full suite (E2E included) on every pull request, and `deploy.yml` calls it first: no image is built unless every test passes. See `docs/` for the pipeline diagrams.
+`tests.yml` runs the full suite (E2E included) on every pull request and push to `main`, and `deploy.yml` calls it first: no image is built unless every test passes. See `docs/` for the pipeline diagrams.
 
 ## License
 

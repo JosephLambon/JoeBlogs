@@ -38,6 +38,9 @@ public sealed class BlogAppFactory : WebApplicationFactory<Program>
     /// <summary>The fake identity provider's authorize endpoint (never contacted).</summary>
     public const string FakeAuthorizeEndpoint = "https://idp.e2e.invalid/oauth2/v2.0/authorize";
 
+    /// <summary>The fake identity provider's sign-out endpoint (never contacted).</summary>
+    public const string FakeEndSessionEndpoint = "https://idp.e2e.invalid/oauth2/v2.0/logout";
+
     public const string AdminEmail = "admin@e2e.invalid";
 
     private readonly string _connectionString;
@@ -79,7 +82,7 @@ public sealed class BlogAppFactory : WebApplicationFactory<Program>
                 {
                     Issuer = "https://idp.e2e.invalid/",
                     AuthorizationEndpoint = FakeAuthorizeEndpoint,
-                    EndSessionEndpoint = "https://idp.e2e.invalid/oauth2/v2.0/logout",
+                    EndSessionEndpoint = FakeEndSessionEndpoint,
                 };
                 options.Configuration = configuration;
                 options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
@@ -114,8 +117,10 @@ public sealed class BlogAppFactory : WebApplicationFactory<Program>
                     nameType: "name",
                     roleType: "roles");
                 // Exactly what the OIDC handler does after a real Entra round trip: issue the
-                // cookie and record that OpenIdConnect authenticated it (the app's default
-                // scheme only accepts cookies it issued).
+                // cookie and record that OpenIdConnect authenticated it. The app's default
+                // scheme is OpenIdConnect, and ASP.NET Core's RemoteAuthenticationHandler only
+                // accepts a cookie whose ".AuthScheme" item names it — if a framework upgrade
+                // changes that, every admin test fails with a redirect to the fake IdP.
                 var properties = new AuthenticationProperties();
                 properties.Items[".AuthScheme"] = OpenIdConnectDefaults.AuthenticationScheme;
                 await context.SignInAsync(
