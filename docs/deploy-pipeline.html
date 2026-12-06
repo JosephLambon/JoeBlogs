@@ -126,7 +126,7 @@
   <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span></pre>
     <div class="note">
       <span class="tag">WHY</span>
-      <p><b>One pipeline, test-gated.</b> No standalone CI workflow — the deploy run executes the full test suite itself and refuses to build/push if a test fails. Nothing ships untested, and nothing ships unless you launch it.</p>
+      <p><b>Test-gated.</b> The deploy run first calls the reusable <code>tests.yml</code> workflow (which also runs on every pull request) and refuses to build/push if any test fails — unit, integration, architecture or Playwright E2E. Nothing ships untested, and nothing ships unless you launch it.</p>
     </div>
   </section>
 
@@ -137,12 +137,12 @@
       <div class="step">
         <h4>Checkout + Setup .NET</h4>
         <div class="cmd">actions/checkout@v4 · setup-dotnet@v4 (10.0.x)</div>
-        <p>Pulls the dispatched branch; installs the .NET 10 SDK (matches <code>net10.0</code>).</p>
+        <p>Pulls the dispatched branch; the test job installs the .NET 10 SDK (matches <code>net10.0</code>).</p>
       </div>
       <div class="step">
-        <h4>Test</h4>
-        <div class="cmd">dotnet test --configuration Release</div>
-        <p>All xUnit + bUnit suites in Release. Non-zero exit = job fails here, nothing is built.</p>
+        <h4>Test (tests.yml)</h4>
+        <div class="cmd">dotnet build -c Release · playwright install --with-deps chromium · dotnet test</div>
+        <p>Separate job (<code>needs: test</code>): all xUnit + bUnit suites, then the Playwright E2E suite in headless Chromium, in Release. Any failure = deploy job never starts, nothing is built.</p>
       </div>
       <div class="step">
         <h4>Tag image</h4>

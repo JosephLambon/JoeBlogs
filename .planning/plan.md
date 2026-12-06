@@ -415,7 +415,9 @@ behind the auth boundary established in 4a.
 - bUnit tests for both pages (heading present, key links present)
 - Update `_Imports.razor` if a new namespace is needed (likely not — pages live in existing `Components/Pages/`)
 
-### Phase 7: End-to-End Testing (Playwright)
+### Phase 7: End-to-End Testing (Playwright) — ✅ done
+> Implemented in `tests/JoeBlogs.E2E.Tests`. Instead of a deployed app or the Docker stack, the tests host the real `Program.cs` on Kestrel (`WebApplicationFactory`) over a Testcontainers PostgreSQL, which keeps them hermetic in CI. Entra ID is stubbed at its edges (fake IdP metadata + a test-only cookie sign-in); there is no About page, so only Contact is covered. CI: `.github/workflows/tests.yml`, called by `deploy.yml`.
+
 - Add `JoeBlogs.E2E.Tests` project using **Playwright for .NET** (`Microsoft.Playwright`)
 - Configure Playwright to run against the deployed app (or local Docker stack via `docker compose up`)
 - Write E2E tests for:
