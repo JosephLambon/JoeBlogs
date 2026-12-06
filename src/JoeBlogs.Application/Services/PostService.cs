@@ -1,5 +1,6 @@
 using FluentValidation;
 using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Application.Validation;
 using JoeBlogs.Domain.Entities;
@@ -10,6 +11,7 @@ namespace JoeBlogs.Application.Services;
 public class PostService : IPostService
 {
     private const int MaxSlugSuffix = 1000;
+    private const int MaxSaveAttempts = 3;
 
     private readonly IPostRepository _postRepository;
     private readonly IValidator<CreatePostDto> _createValidator;
@@ -85,16 +87,30 @@ public class PostService : IPostService
 
         var now = _clock.GetUtcNow().UtcDateTime;
         var title = dto.Title.Trim();
-        var slug = await GenerateUniqueSlugAsync(title, excludingPostId: null);
+        var tagIds = dto.TagIds.Distinct().ToList();
 
-        var post = Post.Create(title, slug, dto.Content, dto.DisplayInFull, now);
-        if (dto.IsPublished)
+        // The slug check and the insert are not atomic: if a concurrent save takes
+        // the slug in between, pick the next free one and try again.
+        for (var attempt = 1; attempt <= MaxSaveAttempts; attempt++)
         {
-            post.Publish(now);
+            var slug = await GenerateUniqueSlugAsync(title, excludingPostId: null);
+            var post = Post.Create(title, slug, dto.Content, dto.DisplayInFull, now);
+            if (dto.IsPublished)
+            {
+                post.Publish(now);
+            }
+
+            try
+            {
+                var saved = await _postRepository.AddAsync(post, tagIds);
+                return ServiceResult<PostDto>.Success(MapToDto(saved));
+            }
+            catch (DuplicateSlugException)
+            {
+            }
         }
 
-        var saved = await _postRepository.AddAsync(post, dto.TagIds.Distinct().ToList());
-        return ServiceResult<PostDto>.Success(MapToDto(saved));
+        return SlugConflict();
     }
 
     public async Task<ServiceResult<PostDto>> UpdatePostAsync(UpdatePostDto dto)
@@ -105,34 +121,56 @@ public class PostService : IPostService
             return ServiceResult<PostDto>.Invalid(validation.ToDictionary().AsReadOnly());
         }
 
-        var post = await _postRepository.GetByIdAsync(dto.Id);
-        if (post is null)
-        {
-            return ServiceResult<PostDto>.NotFound();
-        }
-
         var now = _clock.GetUtcNow().UtcDateTime;
         var title = dto.Title.Trim();
-        post.Edit(title, dto.Content, dto.DisplayInFull, now);
+        var tagIds = dto.TagIds.Distinct().ToList();
 
-        // A never-published post follows its title; once published, the URL is fixed.
-        if (!post.IsSlugFrozen)
+        // Each attempt starts from the stored post. If a concurrent save takes the
+        // chosen slug between the check and the update, the retry picks the next one.
+        for (var attempt = 1; attempt <= MaxSaveAttempts; attempt++)
         {
-            post.ChangeSlug(await GenerateUniqueSlugAsync(title, excludingPostId: post.Id));
+            var post = await _postRepository.GetByIdAsync(dto.Id);
+            if (post is null)
+            {
+                return ServiceResult<PostDto>.NotFound();
+            }
+
+            post.Edit(title, dto.Content, dto.DisplayInFull, now);
+
+            // A never-published post follows its title; once published, the URL is fixed.
+            var followsTitle = !post.IsSlugFrozen;
+            if (followsTitle)
+            {
+                post.ChangeSlug(await GenerateUniqueSlugAsync(title, excludingPostId: post.Id));
+            }
+
+            if (dto.IsPublished)
+            {
+                post.Publish(now);
+            }
+            else
+            {
+                post.Unpublish();
+            }
+
+            try
+            {
+                var saved = await _postRepository.UpdateAsync(post, tagIds);
+                return ServiceResult<PostDto>.Success(MapToDto(saved));
+            }
+            catch (DuplicateSlugException) when (followsTitle)
+            {
+            }
         }
 
-        if (dto.IsPublished)
-        {
-            post.Publish(now);
-        }
-        else
-        {
-            post.Unpublish();
-        }
-
-        var saved = await _postRepository.UpdateAsync(post, dto.TagIds.Distinct().ToList());
-        return ServiceResult<PostDto>.Success(MapToDto(saved));
+        return SlugConflict();
     }
+
+    private static ServiceResult<PostDto> SlugConflict() =>
+        ServiceResult<PostDto>.Invalid(new Dictionary<string, string[]>
+        {
+            [nameof(PostInputDto.Title)] = new[] { "Another post was just saved with this title. Please try again." }
+        });
 
     public Task<bool> DeletePostAsync(int id) => _postRepository.DeleteAsync(id);
 

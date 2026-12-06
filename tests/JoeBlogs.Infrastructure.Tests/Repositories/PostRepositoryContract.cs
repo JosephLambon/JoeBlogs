@@ -1,4 +1,5 @@
 using FluentAssertions;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
@@ -258,5 +259,27 @@ public abstract class PostRepositoryContract : IAsyncLifetime
         var act = () => SeedAsync(NewPost("dup"));
 
         await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task AddAsync_reports_a_slug_clash_as_DuplicateSlugException()
+    {
+        await SeedAsync(NewPost("taken"));
+
+        var act = () => Repository.AddAsync(NewPost("taken"), Array.Empty<int>());
+
+        (await act.Should().ThrowAsync<DuplicateSlugException>()).Which.Slug.Should().Be("taken");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_reports_a_slug_clash_as_DuplicateSlugException()
+    {
+        await SeedAsync(NewPost("taken"), NewPost("mine"));
+        var mine = (await Repository.GetAllAsync()).Single(p => p.Slug == "mine");
+        mine.ChangeSlug("taken");
+
+        var act = () => Repository.UpdateAsync(mine, Array.Empty<int>());
+
+        await act.Should().ThrowAsync<DuplicateSlugException>();
     }
 }

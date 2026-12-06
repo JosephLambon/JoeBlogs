@@ -105,4 +105,73 @@ public class MarkdownRendererTests
 
         html.Should().Contain("</div>");
     }
+
+    [Fact]
+    public void Render_strips_form_controls_that_could_phish_credentials()
+    {
+        var html = MarkdownRenderer.Render(
+            "<form action=\"https://evil.example\" method=\"post\"><input type=\"password\" name=\"p\"><button>Go</button><textarea></textarea><select><option>x</option></select></form>");
+
+        html.Should().NotContainEquivalentOf("<form");
+        html.Should().NotContainEquivalentOf("<button");
+        html.Should().NotContainEquivalentOf("<textarea");
+        html.Should().NotContainEquivalentOf("<select");
+        html.Should().NotContainEquivalentOf("type=\"password\"");
+    }
+
+    [Fact]
+    public void Render_keeps_task_list_checkboxes_disabled()
+    {
+        var html = MarkdownRenderer.Render("- [x] done\n- [ ] todo");
+
+        html.Should().Contain("type=\"checkbox\"");
+        html.Should().Contain("disabled");
+    }
+
+    [Fact]
+    public void Render_strips_inline_styles()
+    {
+        var html = MarkdownRenderer.Render(
+            "<p style=\"position:fixed;top:0;z-index:9999;background:url(https://evil.example/t.png)\">x</p>");
+
+        html.Should().NotContainEquivalentOf("style=");
+        html.Should().NotContain("evil.example");
+    }
+
+    [Fact]
+    public void Render_drops_ids_from_raw_html_so_posts_cannot_clobber_page_elements()
+    {
+        var html = MarkdownRenderer.Render("<div id=\"blazor-error-ui\">x</div>\n\n<span id=\"top\">y</span>");
+
+        html.Should().NotContain("blazor-error-ui");
+        html.Should().NotContain("id=\"top\"");
+    }
+
+    [Fact]
+    public void Render_keeps_only_markdown_generated_classes()
+    {
+        var html = MarkdownRenderer.Render("<div class=\"jb-admin-error jb-post\">x</div>\n\n```js\nx\n```");
+
+        html.Should().NotContain("jb-admin-error");
+        html.Should().Contain("language-js");
+    }
+
+    [Fact]
+    public void Render_limits_iframe_permissions_to_a_safe_list()
+    {
+        var html = MarkdownRenderer.Render(
+            "<iframe src=\"https://www.youtube.com/embed/x\" allow=\"camera; microphone; geolocation; autoplay; encrypted-media\" allowfullscreen></iframe>");
+
+        html.Should().Contain("<iframe");
+        html.Should().NotContain("camera").And.NotContain("microphone").And.NotContain("geolocation");
+        html.Should().Contain("autoplay").And.Contain("encrypted-media");
+    }
+
+    [Fact]
+    public void Render_drops_iframe_only_attributes_from_other_elements()
+    {
+        var html = MarkdownRenderer.Render("<div allow=\"camera\" allowfullscreen frameborder=\"0\">x</div>");
+
+        html.Should().NotContain("allow").And.NotContain("frameborder");
+    }
 }

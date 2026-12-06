@@ -1,3 +1,4 @@
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
@@ -60,7 +61,14 @@ public class TagRepository : ITagRepository
     {
         await using var context = await _factory.CreateDbContextAsync();
         context.Tags.Add(tag);
-        await context.SaveChangesAsync();
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.IsOn(ex, "Tags", "Slug", "Name"))
+        {
+            throw new DuplicateSlugException(tag.Slug, ex);
+        }
         return tag;
     }
 

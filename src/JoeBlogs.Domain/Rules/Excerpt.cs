@@ -52,8 +52,9 @@ public static class Excerpt
         }
 
         var lastOpen = content.LastIndexOf('<', cut - 1);
-        if (lastOpen < 0)
+        if (lastOpen < 0 || !StartsTag(content, lastOpen))
         {
+            // No '<', or a bare one such as "x < 5": not inside a tag.
             return cut;
         }
 
@@ -64,5 +65,17 @@ public static class Excerpt
         }
 
         return cut;
+    }
+
+    /// <summary>True when the '&lt;' at <paramref name="index"/> opens a tag, closing tag or comment.</summary>
+    private static bool StartsTag(string content, int index)
+    {
+        if (index + 1 >= content.Length)
+        {
+            return true;
+        }
+
+        var next = content[index + 1];
+        return char.IsAsciiLetter(next) || next is '/' or '!';
     }
 }

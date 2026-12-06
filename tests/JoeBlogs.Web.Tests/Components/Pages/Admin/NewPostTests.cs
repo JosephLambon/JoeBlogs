@@ -206,6 +206,25 @@ public class NewPostTests : AdminPageTestContext
     }
 
     [Fact]
+    public void Changing_the_tag_selection_clears_a_tag_error_from_the_server()
+    {
+        SetupTags(new TagDto { Id = 7, Name = "blazor" });
+        PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
+            .ReturnsAsync(Invalid<PostDto>("TagIds", "One or more selected tags no longer exist."));
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("Hello");
+        cut.Find("#post-content").Change("Body");
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
+        cut.Find("form").Submit();
+        cut.Markup.Should().Contain("no longer exist");
+
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(false);
+
+        cut.Markup.Should().NotContain("no longer exist");
+    }
+
+    [Fact]
     public void Unexpected_failure_shows_generic_message_without_exception_details()
     {
         SetupTags();

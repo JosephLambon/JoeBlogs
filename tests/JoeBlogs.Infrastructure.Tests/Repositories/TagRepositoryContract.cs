@@ -1,4 +1,5 @@
 using FluentAssertions;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Infrastructure.Repositories;
@@ -111,12 +112,22 @@ public abstract class TagRepositoryContract : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Database_rejects_duplicate_tag_slugs()
+    public async Task AddAsync_reports_a_tag_slug_clash_as_DuplicateSlugException()
     {
         await SeedTagsAsync("dup");
 
         var act = () => Repository.AddAsync(Tag.Create("Dup!", "dup", T0));
 
-        await act.Should().ThrowAsync<DbUpdateException>();
+        await act.Should().ThrowAsync<DuplicateSlugException>();
+    }
+
+    [Fact]
+    public async Task AddAsync_reports_a_tag_name_clash_as_DuplicateSlugException()
+    {
+        await SeedTagsAsync("Same");
+
+        var act = () => Repository.AddAsync(Tag.Create("Same", "different-slug", T0));
+
+        await act.Should().ThrowAsync<DuplicateSlugException>();
     }
 }

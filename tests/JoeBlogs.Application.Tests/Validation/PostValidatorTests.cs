@@ -47,6 +47,15 @@ public class PostValidatorTests
     }
 
     [Fact]
+    public void Title_length_is_measured_after_trimming()
+    {
+        var dto = Valid();
+        dto.Title = "  " + new string('a', 200) + "  ";
+
+        CreateValidator().Validate(dto).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
     public void Title_that_produces_an_empty_slug_is_rejected()
     {
         var dto = Valid();

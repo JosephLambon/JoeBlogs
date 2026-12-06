@@ -1,5 +1,6 @@
 using FluentValidation;
 using JoeBlogs.Application.DTOs;
+using JoeBlogs.Application.Exceptions;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Domain.Entities;
 using JoeBlogs.Domain.Rules;
@@ -8,6 +9,8 @@ namespace JoeBlogs.Application.Services;
 
 public class TagService : ITagService
 {
+    private const string DuplicateTagMessage = "A tag with this name already exists.";
+
     private readonly ITagRepository _tagRepository;
     private readonly IValidator<CreateTagDto> _createValidator;
     private readonly TimeProvider _clock;
@@ -48,8 +51,19 @@ public class TagService : ITagService
         var name = dto.Name.Trim();
         var tag = Tag.Create(name, Slug.Generate(name, TagRules.SlugMaxLength), _clock.GetUtcNow().UtcDateTime);
 
-        var created = await _tagRepository.AddAsync(tag);
-        return ServiceResult<TagDto>.Success(MapToDto(created));
+        try
+        {
+            var created = await _tagRepository.AddAsync(tag);
+            return ServiceResult<TagDto>.Success(MapToDto(created));
+        }
+        catch (DuplicateSlugException)
+        {
+            // Another request created the same tag after validation ran.
+            return ServiceResult<TagDto>.Invalid(new Dictionary<string, string[]>
+            {
+                [nameof(CreateTagDto.Name)] = new[] { DuplicateTagMessage }
+            });
+        }
     }
 
     public Task<bool> DeleteTagAsync(int id) => _tagRepository.DeleteAsync(id);
