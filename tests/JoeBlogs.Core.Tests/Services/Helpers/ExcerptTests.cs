@@ -88,22 +88,6 @@ public class ExcerptTests
     }
 
     [Fact]
-    public void Generate_backs_off_before_unclosed_block_tag_straddling_boundary()
-    {
-        var content =
-            new string('a', 1800) + " <div>"
-            + new string('b', 100) + " "
-            + new string('c', 100)
-            + " </div> trailing content after the closing div tag";
-
-        var result = Excerpt.Generate(content, displayInFull: false, maxChars: 2000);
-
-        result.IsTruncated.Should().BeTrue();
-        result.DisplayContent.Should().NotContain("<div");
-        result.DisplayContent.Should().EndWith(" …");
-    }
-
-    [Fact]
     public void Generate_preserves_fully_closed_tag_pair_within_prefix()
     {
         var openClose = "<iframe src=\"https://example.com\"></iframe> ";

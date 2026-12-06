@@ -75,17 +75,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 // Apply EF Core migrations on every startup (all environments) so the first
-// Azure/Neon deploy creates the schema. MigrateAsync (not EnsureCreated) keeps
-// the schema versioned. Seeding is dev-only: DatabaseSeeder wipes-and-reseeds
-// when counts drop below expected, which would destroy owner-authored posts on
-// a production cold start.
-{
-    var factory = app.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
-    using var db = factory.CreateDbContext();
-    await db.Database.MigrateAsync();
-    if (!app.Environment.IsProduction())
-        await DatabaseSeeder.SeedAsync(db);
-}
+// deploy creates the schema. Sample data is seeded only in Development, and
+// only into an empty database (the seeder never deletes anything).
+await app.Services.InitialiseDatabaseAsync(seedSampleData: app.Environment.IsDevelopment());
 
 // Must run before any middleware that inspects scheme/host (HTTPS redirect,
 // auth, SignalR). Sets HttpContext.Request.Scheme from X-Forwarded-Proto.

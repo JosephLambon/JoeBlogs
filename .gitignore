@@ -434,3 +434,6 @@ crash.log
 
 # Local HTML explainers / one-off artifacts — not for remote.
 html-artifacts/
+
+# macOS Finder metadata
+.DS_Store

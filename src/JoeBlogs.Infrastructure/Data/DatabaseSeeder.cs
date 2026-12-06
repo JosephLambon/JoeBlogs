@@ -3,27 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoeBlogs.Infrastructure.Data;
 
+/// <summary>
+/// Development-only sample data. Seeds only into an empty database and never
+/// deletes anything: if any post or tag already exists, it does nothing.
+/// </summary>
 public static class DatabaseSeeder
 {
-    private const int ExpectedPostCount = 9;
-    private const int ExpectedTagCount = 8;
-
     public static async Task SeedAsync(BlogDbContext context)
     {
-        var postCount = await context.Posts.CountAsync();
-        var tagCount = await context.Tags.CountAsync();
-
-        if (postCount >= ExpectedPostCount && tagCount >= ExpectedTagCount)
+        if (await context.Posts.AnyAsync() || await context.Tags.AnyAsync())
             return;
-
-        // Clear stale seed data so we can re-seed cleanly
-        if (postCount > 0 || tagCount > 0)
-        {
-            context.PostTags.RemoveRange(await context.PostTags.ToListAsync());
-            context.Posts.RemoveRange(await context.Posts.ToListAsync());
-            context.Tags.RemoveRange(await context.Tags.ToListAsync());
-            await context.SaveChangesAsync();
-        }
 
         // Tags
         var csharpTag = new Tag { Name = "C#", Slug = "csharp", CreatedAt = DateTime.UtcNow };
