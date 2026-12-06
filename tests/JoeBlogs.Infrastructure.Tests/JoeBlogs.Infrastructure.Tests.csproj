@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\JoeBlogs.Infrastructure\JoeBlogs.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\JoeBlogs.Core\JoeBlogs.Core.csproj" />
+    <ProjectReference Include="..\..\src\JoeBlogs.Application\JoeBlogs.Application.csproj" />
   </ItemGroup>
 
 </Project>

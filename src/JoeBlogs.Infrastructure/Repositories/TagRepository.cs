@@ -1,5 +1,5 @@
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 

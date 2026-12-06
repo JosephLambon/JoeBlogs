@@ -25,7 +25,7 @@ namespace JoeBlogs.Infrastructure.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.Post", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.Post", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -72,7 +72,7 @@ namespace JoeBlogs.Infrastructure.Data.Migrations
                     b.ToTable("Posts");
                 });
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.PostTag", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.PostTag", b =>
                 {
                     b.Property<int>("PostId")
                         .HasColumnType("integer");
@@ -87,7 +87,7 @@ namespace JoeBlogs.Infrastructure.Data.Migrations
                     b.ToTable("PostTags");
                 });
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.Tag", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.Tag", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -119,15 +119,15 @@ namespace JoeBlogs.Infrastructure.Data.Migrations
                     b.ToTable("Tags");
                 });
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.PostTag", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.PostTag", b =>
                 {
-                    b.HasOne("JoeBlogs.Core.Models.Post", "Post")
+                    b.HasOne("JoeBlogs.Domain.Entities.Post", "Post")
                         .WithMany("PostTags")
                         .HasForeignKey("PostId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("JoeBlogs.Core.Models.Tag", "Tag")
+                    b.HasOne("JoeBlogs.Domain.Entities.Tag", "Tag")
                         .WithMany("PostTags")
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -138,12 +138,12 @@ namespace JoeBlogs.Infrastructure.Data.Migrations
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.Post", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.Post", b =>
                 {
                     b.Navigation("PostTags");
                 });
 
-            modelBuilder.Entity("JoeBlogs.Core.Models.Tag", b =>
+            modelBuilder.Entity("JoeBlogs.Domain.Entities.Tag", b =>
                 {
                     b.Navigation("PostTags");
                 });

@@ -1,8 +1,8 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
-using JoeBlogs.Core.Services;
+using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Domain.Entities;
+using JoeBlogs.Application.Services;
 using JoeBlogs.Web.Components.Pages.Admin;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -17,7 +17,7 @@ public class TagsTests : BunitContext
     {
         _tagRepoMock = new Mock<ITagRepository>();
 
-        Services.AddScoped(_ => new TagService(_tagRepoMock.Object));
+        Services.AddScoped<ITagService>(_ => new TagService(_tagRepoMock.Object));
 
         var authContext = this.AddAuthorization();
         authContext.SetAuthorized("admin@example.com");

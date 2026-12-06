@@ -1,12 +1,15 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/JoeBlogs.Core/JoeBlogs.Core.csproj" />
+    <Project Path="src/JoeBlogs.Domain/JoeBlogs.Domain.csproj" />
+    <Project Path="src/JoeBlogs.Application/JoeBlogs.Application.csproj" />
     <Project Path="src/JoeBlogs.Infrastructure/JoeBlogs.Infrastructure.csproj" />
     <Project Path="src/JoeBlogs.Web/JoeBlogs.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/JoeBlogs.Core.Tests/JoeBlogs.Core.Tests.csproj" />
+    <Project Path="tests/JoeBlogs.Domain.Tests/JoeBlogs.Domain.Tests.csproj" />
+    <Project Path="tests/JoeBlogs.Application.Tests/JoeBlogs.Application.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Infrastructure.Tests/JoeBlogs.Infrastructure.Tests.csproj" />
     <Project Path="tests/JoeBlogs.Web.Tests/JoeBlogs.Web.Tests.csproj" />
+    <Project Path="tests/JoeBlogs.Architecture.Tests/JoeBlogs.Architecture.Tests.csproj" />
   </Folder>
 </Solution>

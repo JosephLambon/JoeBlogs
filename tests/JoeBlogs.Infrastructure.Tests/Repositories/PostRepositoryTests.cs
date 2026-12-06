@@ -1,5 +1,5 @@
 using FluentAssertions;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 

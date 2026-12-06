@@ -1,10 +1,10 @@
 @page "/tag/{Slug}"
 @rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
-@inject PostService PostService
-@inject TagService TagService
+@inject IPostService PostService
+@inject ITagService TagService
 
 <PageTitle>Posts tagged "@_tagName" — Joe Lambon's Blog</PageTitle>
 

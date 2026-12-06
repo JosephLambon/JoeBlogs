@@ -1,7 +1,7 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.DTOs;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Application.DTOs;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Web.Components.Blog;
 
 namespace JoeBlogs.Web.Tests.Components;

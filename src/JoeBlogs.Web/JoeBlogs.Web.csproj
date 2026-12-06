@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\JoeBlogs.Core\JoeBlogs.Core.csproj" />
+    <ProjectReference Include="..\JoeBlogs.Application\JoeBlogs.Application.csproj" />
     <ProjectReference Include="..\JoeBlogs.Infrastructure\JoeBlogs.Infrastructure.csproj" />
   </ItemGroup>
 
