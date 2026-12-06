@@ -1,5 +1,4 @@
 @page "/blog/{Slug}"
-@rendermode InteractiveServer
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
@@ -70,8 +69,9 @@
         var result = await PostService.GetPublishedPostBySlugAsync(Slug);
         if (result is null)
         {
+            // Missing and draft posts are a real 404 (rendered by Router.NotFoundPage).
             _post = null;
-            Navigation.NavigateTo("/not-found");
+            Navigation.NotFound();
             return;
         }
 
