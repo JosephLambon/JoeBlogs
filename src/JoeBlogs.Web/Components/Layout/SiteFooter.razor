@@ -1,17 +1,24 @@
-@* Site footer — copyright, links, back to top *@
-@inject IJSRuntime JS
+@* Site footer — copyright, links, back to top. Static: no JS interop or circuit needed. *@
+@inject NavigationManager Navigation
 
 <footer class="jb-footer">
     <p>
         &copy; 2026 Joe Lambon &middot;
         <a href="/contact">contact</a> &middot;
-        <a class="btn-link" @onclick="ScrollToTop">back to top &uarr;</a>
+        <a class="btn-link" href="@TopHref">back to top &uarr;</a>
     </p>
 </footer>
 
 @code {
-    private async Task ScrollToTop()
+    // <base href="/"> would resolve a bare "#top" against the site root, so
+    // build the link from the current path to stay on the same page.
+    private string TopHref
     {
-        await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+        get
+        {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+            var hash = relative.IndexOf('#');
+            return "/" + (hash >= 0 ? relative[..hash] : relative) + "#top";
+        }
     }
 }
