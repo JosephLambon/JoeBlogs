@@ -126,4 +126,18 @@ public class TagsTests : AdminPageTestContext
 
         Render<Tags>().FindAll("a").Should().Contain(a => a.GetAttribute("href") == "/admin/dashboard");
     }
+
+    [Fact]
+    public void Failed_delete_shows_generic_message()
+    {
+        SetupTags(new TagDto { Id = 1, Name = "alpha", Slug = "alpha" });
+        TagService.Setup(s => s.DeleteTagAsync(1)).ThrowsAsync(new InvalidOperationException("db host secret-detail"));
+
+        var cut = Render<Tags>();
+        cut.Find("button.jb-admin-delete").Click();
+        cut.Find("button.jb-admin-delete-confirm").Click();
+
+        cut.Markup.Should().Contain("Could not delete");
+        cut.Markup.Should().NotContain("secret-detail");
+    }
 }

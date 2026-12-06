@@ -51,31 +51,38 @@ public static class Excerpt
             return cut;
         }
 
+        // An HTML comment open at the cut would hide the rest of the excerpt.
+        var lastComment = content.LastIndexOf("<!--", cut - 1, StringComparison.Ordinal);
+        if (lastComment >= 0)
+        {
+            var commentEnd = content.IndexOf("-->", lastComment + 4, StringComparison.Ordinal);
+            if (commentEnd < 0 || commentEnd + 3 > cut)
+            {
+                return lastComment;
+            }
+        }
+
         var lastOpen = content.LastIndexOf('<', cut - 1);
         if (lastOpen < 0 || !StartsTag(content, lastOpen))
         {
-            // No '<', or a bare one such as "x < 5": not inside a tag.
+            // No '<', or a bare one such as "x < 5" or "a<b`": not inside a tag.
             return cut;
         }
 
         var nextClose = content.IndexOf('>', lastOpen);
-        if (nextClose < 0 || nextClose >= cut)
+        if (nextClose < 0)
         {
-            return lastOpen;
+            // Never closed anywhere, so it is text such as "i<n", not a tag.
+            return cut;
         }
 
-        return cut;
+        return nextClose >= cut ? lastOpen : cut;
     }
 
-    /// <summary>True when the '&lt;' at <paramref name="index"/> opens a tag, closing tag or comment.</summary>
-    private static bool StartsTag(string content, int index)
-    {
-        if (index + 1 >= content.Length)
-        {
-            return true;
-        }
+    /// <summary>True when the text at <paramref name="index"/> looks like the start of a tag: &lt;name, &lt;/name or &lt;!.</summary>
+    private static bool StartsTag(string content, int index) =>
+        TagStart.IsMatch(content.AsSpan(index, Math.Min(content.Length - index, 64)));
 
-        var next = content[index + 1];
-        return char.IsAsciiLetter(next) || next is '/' or '!';
-    }
+    private static readonly System.Text.RegularExpressions.Regex TagStart =
+        new(@"^(<!|</?[A-Za-z][A-Za-z0-9-]*(?=[\s/>]|$))");
 }

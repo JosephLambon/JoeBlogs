@@ -75,4 +75,10 @@ public class CreateTagDtoValidatorTests
 
         result.IsValid.Should().BeTrue();
     }
+
+    [Fact]
+    public void Empty_name_reports_one_error()
+    {
+        CreateValidator().Validate(new CreateTagDto { Name = " " }).Errors.Should().ContainSingle();
+    }
 }

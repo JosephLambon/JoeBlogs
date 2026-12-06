@@ -140,4 +140,13 @@ public class PostValidatorTests
 
         properties.Should().Contain(new[] { nameof(UpdatePostDto.Title), nameof(UpdatePostDto.Content) });
     }
+
+    [Fact]
+    public void Empty_title_reports_one_error()
+    {
+        var dto = Valid();
+        dto.Title = "  ";
+
+        CreateValidator().Validate(dto).Errors.Where(e => e.PropertyName == "Title").Should().ContainSingle();
+    }
 }

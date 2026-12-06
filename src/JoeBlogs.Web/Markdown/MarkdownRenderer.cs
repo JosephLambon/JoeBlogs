@@ -9,7 +9,7 @@ namespace JoeBlogs.Web.Markdown;
 /// allow-list HTML sanitiser, so raw HTML in post content cannot inject
 /// scripts, event handlers, javascript: URLs, forms, inline styles or ids
 /// that clash with the page. Iframes are kept only when they point at an
-/// HTTPS YouTube embed, with a restricted permission list.
+/// HTTPS YouTube or Vimeo player, with a restricted permission list.
 /// </summary>
 public static class MarkdownRenderer
 {
@@ -25,6 +25,9 @@ public static class MarkdownRenderer
         "youtube-nocookie.com"
     };
 
+    // Markdig's MediaLinks extension turns Vimeo links into player.vimeo.com/video/… iframes.
+    private const string VimeoPlayerHost = "player.vimeo.com";
+
     // Permissions-Policy features YouTube's own embed snippet asks for, minus anything sensitive.
     private static readonly HashSet<string> AllowedIframePermissions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,7 +37,7 @@ public static class MarkdownRenderer
 
     private static readonly string[] IframeOnlyAttributes =
     {
-        "allow", "allowfullscreen", "frameborder", "referrerpolicy", "loading"
+        "allow", "allowfullscreen", "frameborder", "referrerpolicy"
     };
 
     // Class names Markdig emits; anything else could borrow the site's own styles.
@@ -76,9 +79,23 @@ public static class MarkdownRenderer
             sanitizer.AllowedTags.Remove(tag);
         }
 
-        // No inline styles: they allow overlays and tracking images.
-        sanitizer.AllowedAttributes.Remove("style");
+        // Inline styles allow overlays and tracking images. Only Markdig's table
+        // column alignment survives (style is also dropped from non-table cells below).
         sanitizer.AllowedCssProperties.Clear();
+        sanitizer.AllowedCssProperties.Add("text-align");
+
+        // Links Markdown commonly produces besides http(s): email autolinks and phone numbers.
+        sanitizer.AllowedSchemes.Add("mailto");
+        sanitizer.AllowedSchemes.Add("tel");
+
+        // Markdig MediaLinks: ![clip](x.mp4) / ![song](x.mp3) become <video>/<audio>.
+        foreach (var tag in new[] { "video", "audio", "source" })
+        {
+            sanitizer.AllowedTags.Add(tag);
+        }
+        sanitizer.AllowedAttributes.Add("loading");
+        sanitizer.AllowedAttributes.Add("controls");
+        sanitizer.AllowedAttributes.Add("type");
 
         // Markdig emits heading ids (AutoIdentifiers) and code-language / task-list classes;
         // both are filtered per element below.
@@ -144,8 +161,13 @@ public static class MarkdownRenderer
             element.RemoveAttribute("value");
         }
 
+        if (element.HasAttribute("style") && name is not ("th" or "td"))
+        {
+            element.RemoveAttribute("style");
+        }
+
         var id = element.GetAttribute("id");
-        if (id is not null && (!HeadingTags.Contains(name) || ReservedIds.Contains(id)
+        if (id is not null && !IsFootnoteId(name, id) && (!HeadingTags.Contains(name) || ReservedIds.Contains(id)
                                || id.StartsWith("blazor", StringComparison.OrdinalIgnoreCase)
                                || id.StartsWith("components-", StringComparison.OrdinalIgnoreCase)))
         {
@@ -169,6 +191,13 @@ public static class MarkdownRenderer
         }
     }
 
+    // Markdig footnotes: <a id="fnref:1" class="footnote-ref"> and <li id="fn:1">.
+    private static bool IsFootnoteId(string elementName, string id) =>
+        (elementName == "a" && FootnoteRefId.IsMatch(id)) || (elementName == "li" && FootnoteId.IsMatch(id));
+
+    private static readonly System.Text.RegularExpressions.Regex FootnoteRefId = new(@"^fnref:\d+$");
+    private static readonly System.Text.RegularExpressions.Regex FootnoteId = new(@"^fn:\d+$");
+
     internal static bool IsAllowedIframeSource(string? src)
     {
         if (string.IsNullOrWhiteSpace(src)
@@ -177,10 +206,13 @@ public static class MarkdownRenderer
             return false;
         }
 
-        return uri.Scheme == Uri.UriSchemeHttps
-            && uri.IsDefaultPort
-            && string.IsNullOrEmpty(uri.UserInfo)
-            && AllowedIframeHosts.Contains(uri.Host)
-            && uri.AbsolutePath.StartsWith("/embed/", StringComparison.Ordinal);
+        if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return false;
+        }
+
+        return (AllowedIframeHosts.Contains(uri.Host) && uri.AbsolutePath.StartsWith("/embed/", StringComparison.Ordinal))
+            || (string.Equals(uri.Host, VimeoPlayerHost, StringComparison.OrdinalIgnoreCase)
+                && uri.AbsolutePath.StartsWith("/video/", StringComparison.Ordinal));
     }
 }

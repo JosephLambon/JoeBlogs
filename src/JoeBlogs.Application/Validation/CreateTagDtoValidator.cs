@@ -11,6 +11,7 @@ public sealed class CreateTagDtoValidator : AbstractValidator<CreateTagDto>
     {
         // The service trims the name before saving, so validate the trimmed value.
         RuleFor(x => Trimmed(x.Name))
+            .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Name is required.")
             .MaximumLength(TagRules.NameMaxLength)
             .Must(name => Slug.Generate(name).Length > 0).WithMessage("Use at least one letter or number.")

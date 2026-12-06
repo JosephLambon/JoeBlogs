@@ -174,4 +174,73 @@ public class MarkdownRendererTests
 
         html.Should().NotContain("allow").And.NotContain("frameborder");
     }
+
+    [Theory]
+    [InlineData("Email <joe@example.com>", "href=\"mailto:joe@example.com\"")]
+    [InlineData("[mail](mailto:joe@example.com)", "href=\"mailto:joe@example.com\"")]
+    [InlineData("[call](tel:+441234567890)", "href=\"tel:+441234567890\"")]
+    public void Render_keeps_mailto_and_tel_links(string markdown, string expected)
+    {
+        MarkdownRenderer.Render(markdown).Should().Contain(expected);
+    }
+
+    [Fact]
+    public void Render_keeps_footnote_anchor_ids()
+    {
+        var html = MarkdownRenderer.Render("Text[^1].\n\n[^1]: The note.");
+
+        html.Should().Contain("id=\"fnref:1\"");
+        html.Should().Contain("id=\"fn:1\"");
+    }
+
+    [Fact]
+    public void Render_still_drops_footnote_style_ids_written_as_raw_html_on_other_elements()
+    {
+        MarkdownRenderer.Render("<div id=\"fn:1\">x</div>").Should().NotContain("id=");
+    }
+
+    [Theory]
+    [InlineData("![clip](https://example.com/clip.mp4)", "<video")]
+    [InlineData("![song](https://example.com/song.mp3)", "<audio")]
+    public void Render_keeps_markdown_media_links(string markdown, string element)
+    {
+        var html = MarkdownRenderer.Render(markdown);
+
+        html.Should().Contain(element);
+        html.Should().Contain("src=\"https://example.com/");
+    }
+
+    [Fact]
+    public void Render_keeps_table_column_alignment_but_no_other_inline_style()
+    {
+        var html = MarkdownRenderer.Render("| a | b |\n|--:|:-:|\n| 1 | 2 |");
+
+        html.Should().Contain("text-align: right");
+        html.Should().Contain("text-align: center");
+    }
+
+    [Fact]
+    public void Render_keeps_lazy_loading_on_images()
+    {
+        MarkdownRenderer.Render("<img src=\"https://example.com/x.png\" loading=\"lazy\">")
+            .Should().Contain("loading=\"lazy\"");
+    }
+
+    [Fact]
+    public void Render_keeps_only_text_align_in_table_cell_styles()
+    {
+        var html = MarkdownRenderer.Render(
+            "<table><tr><td style=\"text-align: right; position: fixed; background: url(https://evil.example/t.png)\">x</td></tr></table>");
+
+        html.Should().NotContain("position").And.NotContain("evil.example");
+    }
+
+    [Fact]
+    public void Render_strips_script_urls_from_media_sources()
+    {
+        var html = MarkdownRenderer.Render(
+            "<video controls src=\"javascript:alert(1)\"><source src=\"javascript:alert(2)\"></video>");
+
+        html.Should().NotContainEquivalentOf("javascript:");
+    }
 }
