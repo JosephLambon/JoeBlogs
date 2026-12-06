@@ -1,11 +1,10 @@
 @page "/tags"
 @layout AdminLayout
-@rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
 
-@inject TagService TagService
+@inject ITagService TagService
 
 <PageTitle>Tags — Joe Lambon's Blog</PageTitle>
 

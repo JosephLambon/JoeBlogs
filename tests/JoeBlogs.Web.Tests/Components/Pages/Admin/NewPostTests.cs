@@ -1,53 +1,28 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.DTOs;
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
-using JoeBlogs.Core.Services;
+using JoeBlogs.Application;
+using JoeBlogs.Application.DTOs;
 using JoeBlogs.Web.Components.Pages.Admin;
-using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
 namespace JoeBlogs.Web.Tests.Components.Pages.Admin;
 
-public class NewPostTests : BunitContext
+public class NewPostTests : AdminPageTestContext
 {
-    private readonly Mock<IPostRepository> _postRepoMock;
-    private readonly Mock<ITagRepository> _tagRepoMock;
-
     public NewPostTests()
     {
-        _postRepoMock = new Mock<IPostRepository>();
-        _tagRepoMock = new Mock<ITagRepository>();
-
-        Services.AddScoped(_ => new PostService(
-            _postRepoMock.Object,
-            _tagRepoMock.Object));
-
-        Services.AddScoped(_ => new TagService(
-            _tagRepoMock.Object));
-
-        var authContext = this.AddAuthorization();
-        authContext.SetAuthorized("admin@example.com");
+        PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
+            .ReturnsAsync(ServiceResult<PostDto>.Success(new PostDto { Id = 1 }));
     }
 
     [Fact]
-    public void NewPost_renders_heading()
+    public void NewPost_renders_heading_and_form_fields()
     {
         SetupTags();
 
         var cut = Render<NewPost>();
 
         cut.Find("h1").TextContent.Should().Be("New post");
-    }
-
-    [Fact]
-    public void NewPost_renders_form_fields()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-
         cut.Find("#post-title").Should().NotBeNull();
         cut.Find("#post-content").Should().NotBeNull();
         cut.Find("button.jb-admin-submit").Should().NotBeNull();
@@ -65,7 +40,7 @@ public class NewPostTests : BunitContext
     }
 
     [Fact]
-    public void NewPost_renders_display_in_full_checkbox()
+    public void NewPost_renders_display_in_full_checkbox_with_threshold_hint()
     {
         SetupTags();
 
@@ -73,6 +48,7 @@ public class NewPostTests : BunitContext
 
         cut.FindAll(".jb-admin-toggle input[type=checkbox]").Should().HaveCountGreaterThanOrEqualTo(2);
         cut.Markup.Should().Contain("Display in full on the home page");
+        cut.Markup.Should().Contain("longer than 2000 characters");
     }
 
     [Fact]
@@ -82,34 +58,29 @@ public class NewPostTests : BunitContext
 
         var cut = Render<NewPost>();
 
-        var writeButton = cut.Find("button.jb-admin-mode-write");
-        var previewButton = cut.Find("button.jb-admin-mode-preview");
-
-        writeButton.ClassList.Should().Contain("jb-admin-mode-active");
-        previewButton.ClassList.Should().NotContain("jb-admin-mode-active");
-        cut.FindAll("#post-content").Should().NotBeEmpty();
+        cut.Find("button.jb-admin-mode-write").ClassList.Should().Contain("jb-admin-mode-active");
+        cut.Find("button.jb-admin-mode-preview").ClassList.Should().NotContain("jb-admin-mode-active");
         cut.FindAll(".jb-admin-preview").Should().BeEmpty();
     }
 
     [Fact]
-    public void Clicking_preview_button_hides_textarea_and_renders_markdown()
+    public void Clicking_preview_renders_sanitised_markdown()
     {
         SetupTags();
 
         var cut = Render<NewPost>();
-        cut.Find("#post-content").Change("**bold** and *italic*");
+        cut.Find("#post-content").Change("**bold** and *italic*\n\n<script>alert(1)</script>");
         cut.Find("button.jb-admin-mode-preview").Click();
 
         cut.FindAll("#post-content").Should().BeEmpty();
         var preview = cut.Find(".jb-admin-preview");
         preview.InnerHtml.Should().Contain("<strong>bold</strong>");
         preview.InnerHtml.Should().Contain("<em>italic</em>");
-        cut.Find("button.jb-admin-mode-preview").ClassList.Should().Contain("jb-admin-mode-active");
-        cut.Find("button.jb-admin-mode-write").ClassList.Should().NotContain("jb-admin-mode-active");
+        preview.InnerHtml.Should().NotContain("<script");
     }
 
     [Fact]
-    public void Clicking_write_button_returns_to_textarea_with_content_preserved()
+    public void Clicking_write_returns_to_textarea_with_content_preserved()
     {
         SetupTags();
 
@@ -118,9 +89,7 @@ public class NewPostTests : BunitContext
         cut.Find("button.jb-admin-mode-preview").Click();
         cut.Find("button.jb-admin-mode-write").Click();
 
-        var textarea = cut.Find("#post-content");
-        textarea.GetAttribute("value").Should().Be("Hello world");
-        cut.FindAll(".jb-admin-preview").Should().BeEmpty();
+        cut.Find("#post-content").GetAttribute("value").Should().Be("Hello world");
     }
 
     [Fact]
@@ -135,7 +104,7 @@ public class NewPostTests : BunitContext
     }
 
     [Fact]
-    public void Preview_and_Write_buttons_do_not_submit_the_form()
+    public void Preview_and_write_buttons_do_not_submit_the_form()
     {
         SetupTags();
 
@@ -143,21 +112,17 @@ public class NewPostTests : BunitContext
         cut.Find("#post-content").Change("Some body");
         cut.Find("button.jb-admin-mode-preview").Click();
 
-        _postRepoMock.Verify(r => r.AddAsync(It.IsAny<Post>()), Times.Never);
+        PostService.Verify(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()), Times.Never);
     }
 
     [Fact]
-    public void NewPost_renders_a_checkbox_per_tag()
+    public void NewPost_renders_a_checkbox_per_tag_or_empty_state()
     {
-        SetupTags(
-            new Tag { Id = 1, Name = "alpha", Slug = "alpha" },
-            new Tag { Id = 2, Name = "beta", Slug = "beta" });
+        SetupTags(new TagDto { Id = 1, Name = "alpha" }, new TagDto { Id = 2, Name = "beta" });
 
         var cut = Render<NewPost>();
 
         cut.FindAll(".jb-admin-tag-list input[type=checkbox]").Should().HaveCount(2);
-        cut.Markup.Should().Contain("alpha");
-        cut.Markup.Should().Contain("beta");
     }
 
     [Fact]
@@ -165,9 +130,7 @@ public class NewPostTests : BunitContext
     {
         SetupTags();
 
-        var cut = Render<NewPost>();
-
-        cut.Markup.Should().Contain("No tags available");
+        Render<NewPost>().Markup.Should().Contain("No tags available");
     }
 
     [Fact]
@@ -177,9 +140,7 @@ public class NewPostTests : BunitContext
 
         var cut = Render<NewPost>();
 
-        var backLink = cut.FindAll("a")
-            .FirstOrDefault(a => a.GetAttribute("href") == "/admin/posts");
-        backLink.Should().NotBeNull();
+        cut.FindAll("a").Should().Contain(a => a.GetAttribute("href") == "/admin/posts");
     }
 
     [Fact]
@@ -191,126 +152,95 @@ public class NewPostTests : BunitContext
         cut.Find("form").Submit();
 
         cut.FindAll(".jb-admin-validation").Should().NotBeEmpty();
-        _postRepoMock.Verify(r => r.AddAsync(It.IsAny<Post>()), Times.Never);
+        cut.Markup.Should().Contain("Title is required.");
+        PostService.Verify(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()), Times.Never);
     }
 
     [Fact]
-    public void Submitting_valid_form_calls_create_and_navigates_to_posts_list()
+    public void Title_without_letters_or_numbers_is_rejected_inline()
     {
         SetupTags();
-        var addedPost = new Post
-        {
-            Id = 42,
-            Title = "Hello",
-            Slug = "hello",
-            Content = "Body",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
-        _postRepoMock.Setup(r => r.GetByIdAsync(42)).ReturnsAsync(addedPost);
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("!!!");
+
+        cut.Markup.Should().Contain("Title must contain at least one letter or number.");
+    }
+
+    [Fact]
+    public void Submitting_valid_form_binds_the_dto_directly_and_navigates()
+    {
+        SetupTags(new TagDto { Id = 7, Name = "blazor" });
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("Hello");
+        cut.Find("#post-content").Change("Body");
+        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
+        toggles[0].Change(true); // DisplayInFull
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(true); // Publish
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
+        cut.Find("form").Submit();
+
+        PostService.Verify(s => s.CreatePostAsync(It.Is<CreatePostDto>(d =>
+            d.Title == "Hello" && d.Content == "Body" && d.DisplayInFull && d.IsPublished
+            && d.TagIds.SequenceEqual(new[] { 7 }))), Times.Once);
+        CurrentUri.Should().EndWith("/admin/posts");
+    }
+
+    [Fact]
+    public void Service_validation_errors_are_shown_inline_and_page_stays()
+    {
+        SetupTags();
+        PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
+            .ReturnsAsync(Invalid<PostDto>("TagIds", "One or more selected tags no longer exist."));
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
         cut.Find("#post-content").Change("Body");
         cut.Find("form").Submit();
 
-        _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
-            p.Title == "Hello" && p.Content == "Body" && !p.IsPublished)), Times.Once);
-
-        var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
-        nav.Uri.Should().EndWith("/admin/posts");
+        cut.Find(".jb-admin-tags .jb-admin-validation").TextContent
+            .Should().Contain("One or more selected tags no longer exist.");
+        CurrentUri.Should().NotEndWith("/admin/posts");
+        cut.Find("button.jb-admin-submit").HasAttribute("disabled").Should().BeFalse();
     }
 
     [Fact]
-    public void Submitting_with_publish_checked_creates_published_post()
+    public void Changing_the_tag_selection_clears_a_tag_error_from_the_server()
     {
-        SetupTags();
-        var addedPost = new Post
-        {
-            Id = 1,
-            Title = "Live",
-            Slug = "live",
-            Content = "Body",
-            IsPublished = true,
-            PublishedAt = DateTime.UtcNow,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
+        SetupTags(new TagDto { Id = 7, Name = "blazor" });
+        PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
+            .ReturnsAsync(Invalid<PostDto>("TagIds", "One or more selected tags no longer exist."));
 
         var cut = Render<NewPost>();
-        cut.Find("#post-title").Change("Live");
+        cut.Find("#post-title").Change("Hello");
         cut.Find("#post-content").Change("Body");
-        // The 2nd .jb-admin-toggle is the publish toggle (1st is DisplayInFull)
-        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
-        toggles[1].Change(true);
-        cut.Find("form").Submit();
-
-        _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
-            p.IsPublished && p.PublishedAt != null)), Times.Once);
-    }
-
-    [Fact]
-    public void Submitting_with_DisplayInFull_checked_creates_post_with_DisplayInFull_true()
-    {
-        SetupTags();
-        var addedPost = new Post
-        {
-            Id = 1,
-            Title = "Override",
-            Slug = "override",
-            Content = "Body",
-            DisplayInFull = true,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
-
-        var cut = Render<NewPost>();
-        cut.Find("#post-title").Change("Override");
-        cut.Find("#post-content").Change("Body");
-        // First .jb-admin-toggle checkbox is DisplayInFull
-        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
-        toggles[0].Change(true);
-        cut.Find("form").Submit();
-
-        _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
-            p.DisplayInFull == true)), Times.Once);
-    }
-
-    [Fact]
-    public void Selecting_a_tag_includes_it_in_the_created_post()
-    {
-        var tag = new Tag { Id = 7, Name = "blazor", Slug = "blazor" };
-        SetupTags(tag);
-        _tagRepoMock.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(tag);
-        var addedPost = new Post
-        {
-            Id = 1,
-            Title = "T",
-            Slug = "t",
-            Content = "C",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        _postRepoMock.Setup(r => r.AddAsync(It.IsAny<Post>())).ReturnsAsync(addedPost);
-        _postRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(addedPost);
-
-        var cut = Render<NewPost>();
-        cut.Find("#post-title").Change("T");
-        cut.Find("#post-content").Change("C");
         cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
         cut.Find("form").Submit();
+        cut.Markup.Should().Contain("no longer exist");
 
-        _postRepoMock.Verify(r => r.AddAsync(It.Is<Post>(p =>
-            p.PostTags.Any(pt => pt.TagId == 7))), Times.Once);
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(false);
+
+        cut.Markup.Should().NotContain("no longer exist");
     }
 
-    private void SetupTags(params Tag[] tags)
+    [Fact]
+    public void Unexpected_failure_shows_generic_message_without_exception_details()
     {
-        _tagRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(tags.ToList());
+        SetupTags();
+        PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
+            .ThrowsAsync(new InvalidOperationException("23505: duplicate key value violates unique constraint \"IX_Posts_Slug\""));
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("Hello");
+        cut.Find("#post-content").Change("Body");
+        cut.Find("form").Submit();
+
+        var error = cut.Find(".jb-admin-error").TextContent;
+        error.Should().Be("Could not save the post. Please try again.");
+        cut.Markup.Should().NotContain("IX_Posts_Slug");
     }
+
+    private void SetupTags(params TagDto[] tags) =>
+        TagService.Setup(s => s.GetAllTagsAsync()).ReturnsAsync(tags);
 }

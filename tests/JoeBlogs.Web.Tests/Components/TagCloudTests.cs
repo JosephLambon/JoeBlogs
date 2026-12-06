@@ -1,6 +1,6 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.DTOs;
+using JoeBlogs.Application.DTOs;
 using JoeBlogs.Web.Components.Blog;
 
 namespace JoeBlogs.Web.Tests.Components;

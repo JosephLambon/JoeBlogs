@@ -1,10 +1,9 @@
 @page "/blog/{Slug}"
-@rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
 @using JoeBlogs.Web.Markdown
-@inject PostService PostService
+@inject IPostService PostService
 @inject NavigationManager Navigation
 
 <PageTitle>@(_post?.Title ?? "Blog Post") — Joe Lambon's Blog</PageTitle>
@@ -35,22 +34,22 @@
             </div>
         }
         <nav class="post-nav">
-            @if (_prevPost is not null)
+            @if (_older is not null)
             {
-                <a href="/blog/@_prevPost.Slug" class="post-nav-card post-nav-prev">
+                <a href="/blog/@_older.Slug" class="post-nav-card post-nav-prev">
                     <span class="post-nav-eyebrow">← older</span>
-                    <span class="post-nav-title">@_prevPost.Title</span>
+                    <span class="post-nav-title">@_older.Title</span>
                 </a>
             }
             else
             {
                 <span></span>
             }
-            @if (_nextPost is not null)
+            @if (_newer is not null)
             {
-                <a href="/blog/@_nextPost.Slug" class="post-nav-card post-nav-next">
+                <a href="/blog/@_newer.Slug" class="post-nav-card post-nav-next">
                     <span class="post-nav-eyebrow">newer →</span>
-                    <span class="post-nav-title">@_nextPost.Title</span>
+                    <span class="post-nav-title">@_newer.Title</span>
                 </a>
             }
         </nav>
@@ -61,25 +60,22 @@
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     private PostDto? _post;
-    private PostSummaryDto? _prevPost;
-    private PostSummaryDto? _nextPost;
+    private PostNavLinkDto? _older;
+    private PostNavLinkDto? _newer;
     private string _renderedHtml = string.Empty;
 
     protected override async Task OnParametersSetAsync()
     {
-        _post = await PostService.GetPostBySlugAsync(Slug);
-        if (_post is null || !_post.IsPublished)
+        var result = await PostService.GetPublishedPostBySlugAsync(Slug);
+        if (result is null)
         {
-            Navigation.NavigateTo("/not-found");
+            // Missing and draft posts are a real 404 (rendered by Router.NotFoundPage).
+            _post = null;
+            Navigation.NotFound();
             return;
         }
 
+        (_post, _older, _newer) = result;
         _renderedHtml = MarkdownRenderer.Render(_post.Content);
-
-        var allPosts = await PostService.GetPublishedPostsAsync();
-        var ordered = allPosts.OrderByDescending(p => p.PublishedAt).ToList();
-        var currentIndex = ordered.FindIndex(p => p.Slug == Slug);
-        _prevPost = currentIndex >= 0 && currentIndex < ordered.Count - 1 ? ordered[currentIndex + 1] : null;
-        _nextPost = currentIndex > 0 ? ordered[currentIndex - 1] : null;
     }
 }

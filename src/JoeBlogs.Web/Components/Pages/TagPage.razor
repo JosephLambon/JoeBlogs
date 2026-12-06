@@ -1,10 +1,10 @@
 @page "/tag/{Slug}"
-@rendermode InteractiveServer
-@using JoeBlogs.Core.DTOs
-@using JoeBlogs.Core.Services
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
-@inject PostService PostService
-@inject TagService TagService
+@inject IPostService PostService
+@inject ITagService TagService
+@inject NavigationManager Navigation
 
 <PageTitle>Posts tagged "@_tagName" — Joe Lambon's Blog</PageTitle>
 
@@ -12,11 +12,11 @@
     <div class="tag-eyebrow">posts tagged</div>
     <div class="tag-headline">
         <span class="tag-active-pill">#<span class="tag-active-name">@_tagName</span><a href="/" class="tag-active-clear">×</a></span>
-        <span class="tag-count">@_posts.Count posts</span>
+        <span class="tag-count">@_postCount @(_postCount == 1 ? "post" : "posts")</span>
     </div>
 </div>
 
-@if (_posts.Count == 0)
+@if (_postCount == 0)
 {
     <div class="tag-empty">
         <p>Nothing tagged @_tagName yet.</p>
@@ -26,14 +26,12 @@
 }
 else
 {
-    @foreach (var dayGroup in _posts.Where(p => p.PublishedAt.HasValue)
-        .GroupBy(p => p.PublishedAt!.Value.Date)
-        .OrderByDescending(g => g.Key))
+    @foreach (var day in _days)
     {
         <section class="jb-day">
-            <h2 class="jb-day-heading">@dayGroup.Key.ToString("dddd d MMMM yyyy")</h2>
+            <h2 class="jb-day-heading">@day.Date.ToString("dddd d MMMM yyyy")</h2>
             <div class="jb-day-posts">
-                @foreach (var post in dayGroup.OrderByDescending(p => p.PublishedAt))
+                @foreach (var post in day.Posts)
                 {
                     <PostCard Post="post" />
                 }
@@ -45,18 +43,23 @@ else
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;
 
-    private IReadOnlyList<PostSummaryDto> _posts = [];
+    private IReadOnlyList<PostDayGroupDto> _days = [];
+    private int _postCount;
     private IReadOnlyList<TagDto> _allTags = [];
     private string _tagName = string.Empty;
 
-    // OnParametersSetAsync() runs whenever the Slug param is updated
-    // Rather than deleting & re-creating the entire HTML (e.g OnInitialisedAsync())
-    // fresh data is fetched from DB then re-renders UI with fresh data
     protected override async Task OnParametersSetAsync()
     {
-        _posts = await PostService.GetPublishedPostsByTagAsync(Slug);
         _allTags = await TagService.GetAllTagsWithCountsAsync();
         var tag = _allTags.FirstOrDefault(t => t.Slug == Slug);
-        _tagName = tag?.Name ?? Slug;
+        if (tag is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _tagName = tag.Name;
+        _days = await PostService.GetPublishedPostsByDayAsync(Slug);
+        _postCount = _days.Sum(d => d.Posts.Count);
     }
 }

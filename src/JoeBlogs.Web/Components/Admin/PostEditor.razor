@@ -1,4 +1,5 @@
-@using JoeBlogs.Core.DTOs
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Domain.Rules
 @using JoeBlogs.Web.Markdown
 @using Microsoft.AspNetCore.Components.Forms
 
@@ -8,8 +9,8 @@
 }
 else
 {
-    <EditForm Model="Model" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
-        <DataAnnotationsValidator />
+    <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
+        <FluentValidationValidator ServerErrors="ServerErrors" />
 
         <div class="jb-admin-field">
             <label for="post-title">Title</label>
@@ -77,6 +78,7 @@ else
                     }
                 </ul>
             }
+            <ValidationMessage For="@(() => Model.TagIds)" class="jb-admin-validation" />
         </fieldset>
 
         <div class="jb-admin-field jb-admin-toggle">
@@ -84,7 +86,7 @@ else
                 <InputCheckbox @bind-Value="Model.DisplayInFull" />
                 Display in full on the home page
             </label>
-            <p class="jb-admin-hint">By default, posts longer than 2000 characters are truncated on the home page with a "Read more" link. Tick this to render the full content inline instead.</p>
+            <p class="jb-admin-hint">By default, posts longer than @PostRules.LongPostThreshold characters are truncated on the home page with a "Read more" link. Tick this to render the full content inline instead.</p>
         </div>
 
         <div class="jb-admin-field jb-admin-toggle">
@@ -110,17 +112,30 @@ else
 }
 
 @code {
-    [Parameter, EditorRequired] public PostEditorModel Model { get; set; } = default!;
+    /// <summary>The DTO being edited: a <see cref="CreatePostDto"/> or <see cref="UpdatePostDto"/>.</summary>
+    [Parameter, EditorRequired] public PostInputDto Model { get; set; } = default!;
     [Parameter] public IReadOnlyList<TagDto>? Tags { get; set; }
     [Parameter] public string FormName { get; set; } = "post-editor";
     [Parameter] public string SubmitLabel { get; set; } = "Save post";
     [Parameter] public string SubmittingLabel { get; set; } = "Saving…";
     [Parameter] public string CancelHref { get; set; } = "/admin/posts";
     [Parameter] public string? ErrorMessage { get; set; }
+    /// <summary>Per-field errors returned by the service on save.</summary>
+    [Parameter] public IReadOnlyDictionary<string, string[]>? ServerErrors { get; set; }
     [Parameter] public bool IsSubmitting { get; set; }
     [Parameter] public EventCallback OnValidSubmit { get; set; }
 
     private bool _previewMode;
+    private EditContext _editContext = default!;
+
+    protected override void OnParametersSet()
+    {
+        // Own the EditContext so tag checkboxes (not Input* components) can report changes.
+        if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
+        {
+            _editContext = new EditContext(Model);
+        }
+    }
 
     private void ToggleTag(int tagId, bool isChecked)
     {
@@ -135,6 +150,9 @@ else
         {
             Model.TagIds.Remove(tagId);
         }
+
+        // Re-validates TagIds, which also clears a stale server error for the field.
+        _editContext.NotifyFieldChanged(_editContext.Field(nameof(PostInputDto.TagIds)));
     }
 
     private async Task HandleValidSubmitAsync()

@@ -1,5 +1,6 @@
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
+using JoeBlogs.Application.Exceptions;
+using JoeBlogs.Application.Interfaces;
+using JoeBlogs.Domain.Entities;
 using JoeBlogs.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,46 +15,18 @@ public class TagRepository : ITagRepository
         _factory = factory;
     }
 
-    public async Task<Tag?> GetByIdAsync(int id)
-    {
-        using var context = _factory.CreateDbContext();
-        return await context.Tags
-            .AsNoTracking()
-            .Include(t => t.PostTags)
-            .FirstOrDefaultAsync(t => t.Id == id);
-    }
-
-    public async Task<Tag?> GetBySlugAsync(string slug)
-    {
-        using var context = _factory.CreateDbContext();
-        return await context.Tags
-            .AsNoTracking()
-            .Include(t => t.PostTags)
-            .FirstOrDefaultAsync(t => t.Slug == slug);
-    }
-
-    public async Task<Tag?> GetByNameAsync(string name)
-    {
-        using var context = _factory.CreateDbContext();
-        return await context.Tags
-            .AsNoTracking()
-            .Include(t => t.PostTags)
-            .FirstOrDefaultAsync(t => t.Name == name);
-    }
-
     public async Task<IReadOnlyList<Tag>> GetAllAsync()
     {
-        using var context = _factory.CreateDbContext();
+        await using var context = await _factory.CreateDbContextAsync();
         return await context.Tags
             .AsNoTracking()
-            .Include(t => t.PostTags)
             .OrderBy(t => t.Name)
             .ToListAsync();
     }
 
     public async Task<IReadOnlyList<(Tag Tag, int PublishedPostCount)>> GetAllWithPublishedPostCountAsync()
     {
-        using var context = _factory.CreateDbContext();
+        await using var context = await _factory.CreateDbContextAsync();
         return await context.Tags
             .AsNoTracking()
             .Select(t => new
@@ -67,27 +40,42 @@ public class TagRepository : ITagRepository
             .ToListAsync();
     }
 
+    public async Task<bool> SlugExistsAsync(string slug)
+    {
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Tags.AnyAsync(t => t.Slug == slug);
+    }
+
+    public async Task<int> CountExistingAsync(IReadOnlyCollection<int> ids)
+    {
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Tags.CountAsync(t => ids.Contains(t.Id));
+    }
+
     public async Task<Tag> AddAsync(Tag tag)
     {
-        using var context = _factory.CreateDbContext();
-        await context.Tags.AddAsync(tag);
-        await context.SaveChangesAsync();
+        await using var context = await _factory.CreateDbContextAsync();
+        context.Tags.Add(tag);
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.IsOn(ex, "Tags", "Slug", "Name"))
+        {
+            throw new DuplicateSlugException(tag.Slug, ex);
+        }
         return tag;
     }
 
-    public async Task UpdateAsync(Tag tag)
+    public async Task<bool> DeleteAsync(int id)
     {
-        using var context = _factory.CreateDbContext();
-        context.Tags.Attach(tag);
-        context.Entry(tag).State = EntityState.Modified;
-        await context.SaveChangesAsync();
-    }
-
-    public async Task DeleteAsync(Tag tag)
-    {
-        using var context = _factory.CreateDbContext();
-        context.Tags.Attach(tag);
-        context.Tags.Remove(tag);
-        await context.SaveChangesAsync();
+        await using var context = await _factory.CreateDbContextAsync();
+        // Join rows are removed by the database's ON DELETE CASCADE.
+        return await context.Tags.Where(t => t.Id == id).ExecuteDeleteAsync() > 0;
     }
 }

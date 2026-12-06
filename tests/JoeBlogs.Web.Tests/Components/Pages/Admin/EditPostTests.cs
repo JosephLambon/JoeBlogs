@@ -1,248 +1,153 @@
 using Bunit;
 using FluentAssertions;
-using JoeBlogs.Core.Interfaces;
-using JoeBlogs.Core.Models;
-using JoeBlogs.Core.Services;
+using JoeBlogs.Application;
+using JoeBlogs.Application.DTOs;
 using JoeBlogs.Web.Components.Pages.Admin;
-using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
 namespace JoeBlogs.Web.Tests.Components.Pages.Admin;
 
-public class EditPostTests : BunitContext
+public class EditPostTests : AdminPageTestContext
 {
-    private readonly Mock<IPostRepository> _postRepoMock;
-    private readonly Mock<ITagRepository> _tagRepoMock;
-
     public EditPostTests()
     {
-        _postRepoMock = new Mock<IPostRepository>();
-        _tagRepoMock = new Mock<ITagRepository>();
-
-        Services.AddScoped(_ => new PostService(
-            _postRepoMock.Object,
-            _tagRepoMock.Object));
-
-        Services.AddScoped(_ => new TagService(
-            _tagRepoMock.Object));
-
-        var authContext = this.AddAuthorization();
-        authContext.SetAuthorized("admin@example.com");
+        TagService.Setup(s => s.GetAllTagsAsync()).ReturnsAsync(new[]
+        {
+            new TagDto { Id = 1, Name = "alpha" },
+            new TagDto { Id = 2, Name = "beta" }
+        });
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ReturnsAsync(ServiceResult<PostDto>.Success(new PostDto { Id = 5 }));
     }
 
-    [Fact]
-    public void EditPost_renders_heading()
+    private void SetupPost(Action<UpdatePostDto>? configure = null)
     {
-        SetupPost(new Post { Id = 1, Title = "T", Content = "C", Slug = "t" });
-        SetupTags();
+        var dto = new UpdatePostDto { Id = 5, Title = "Existing", Content = "Existing body", TagIds = new() { 2 } };
+        configure?.Invoke(dto);
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(dto);
+    }
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
+    private IRenderedComponent<EditPost> RenderEdit() => Render<EditPost>(p => p.Add(c => c.Id, 5));
+
+    [Fact]
+    public void EditPost_renders_heading_and_update_label()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
 
         cut.Find("h1").TextContent.Should().Be("Edit post");
+        cut.Find("button.jb-admin-submit").TextContent.Trim().Should().Be("Update post");
     }
 
     [Fact]
-    public void EditPost_pre_populates_title_and_content_from_existing_post()
+    public void EditPost_pre_populates_fields_from_the_service()
     {
-        SetupPost(new Post
-        {
-            Id = 5,
-            Title = "Existing title",
-            Slug = "existing-title",
-            Content = "Existing body",
-            DisplayInFull = false,
-            IsPublished = true,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            PublishedAt = DateTime.UtcNow
-        });
-        SetupTags();
+        SetupPost(d => { d.IsPublished = true; d.DisplayInFull = true; });
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 5));
+        var cut = RenderEdit();
 
-        cut.Find("#post-title").GetAttribute("value").Should().Be("Existing title");
+        cut.Find("#post-title").GetAttribute("value").Should().Be("Existing");
         cut.Find("#post-content").GetAttribute("value").Should().Be("Existing body");
-    }
-
-    [Fact]
-    public void EditPost_pre_populates_publish_toggle_when_post_is_published()
-    {
-        SetupPost(new Post
-        {
-            Id = 1,
-            Title = "T",
-            Content = "C",
-            Slug = "t",
-            IsPublished = true,
-            PublishedAt = DateTime.UtcNow
-        });
-        SetupTags();
-
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
-
-        var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
-        toggles.Should().HaveCountGreaterThanOrEqualTo(2);
-        // [0] = DisplayInFull, [1] = IsPublished
-        toggles[1].HasAttribute("checked").Should().BeTrue();
-    }
-
-    [Fact]
-    public void EditPost_pre_populates_display_in_full_toggle()
-    {
-        SetupPost(new Post
-        {
-            Id = 1,
-            Title = "T",
-            Content = "C",
-            Slug = "t",
-            DisplayInFull = true
-        });
-        SetupTags();
-
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
-
         var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
         toggles[0].HasAttribute("checked").Should().BeTrue();
+        toggles[1].HasAttribute("checked").Should().BeTrue();
     }
 
     [Fact]
     public void EditPost_pre_checks_tags_already_associated_with_the_post()
     {
-        var tagA = new Tag { Id = 1, Name = "alpha", Slug = "alpha" };
-        var tagB = new Tag { Id = 2, Name = "beta", Slug = "beta" };
-        var post = new Post
-        {
-            Id = 9,
-            Title = "T",
-            Content = "C",
-            Slug = "t"
-        };
-        post.PostTags.Add(new PostTag { PostId = 9, TagId = 1, Tag = tagA });
-        SetupPost(post);
-        SetupTags(tagA, tagB);
+        SetupPost();
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 9));
+        var boxes = RenderEdit().FindAll(".jb-admin-tag-list input[type=checkbox]");
 
-        var checkboxes = cut.FindAll(".jb-admin-tag-list input[type=checkbox]");
-        checkboxes.Should().HaveCount(2);
-        checkboxes[0].HasAttribute("checked").Should().BeTrue();
-        checkboxes[1].HasAttribute("checked").Should().BeFalse();
+        boxes[0].HasAttribute("checked").Should().BeFalse();
+        boxes[1].HasAttribute("checked").Should().BeTrue();
     }
 
     [Fact]
     public void EditPost_shows_not_found_when_post_does_not_exist()
     {
-        _postRepoMock.Setup(r => r.GetByIdAsync(404)).ReturnsAsync((Post?)null);
-        SetupTags();
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync((UpdatePostDto?)null);
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 404));
-
-        cut.Markup.Should().Contain("Post not found");
-        cut.FindAll("form").Should().BeEmpty();
+        RenderEdit().Find("[role=alert]").TextContent.Should().Contain("Post not found");
     }
 
     [Fact]
-    public void EditPost_renders_update_submit_label()
+    public void Submitting_edited_form_calls_update_and_navigates()
     {
-        SetupPost(new Post { Id = 1, Title = "T", Content = "C", Slug = "t" });
-        SetupTags();
+        SetupPost();
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
-
-        cut.Find("button.jb-admin-submit").TextContent.Trim().Should().Be("Update post");
-    }
-
-    [Fact]
-    public void Submitting_edited_form_calls_update_and_navigates_to_posts_list()
-    {
-        var existing = new Post
-        {
-            Id = 7,
-            Title = "Old",
-            Slug = "old",
-            Content = "Old body",
-            CreatedAt = DateTime.UtcNow.AddDays(-1),
-            UpdatedAt = DateTime.UtcNow.AddDays(-1)
-        };
-        SetupPost(existing);
-        SetupTags();
-        _postRepoMock.Setup(r => r.UpdateAsync(It.IsAny<Post>())).Returns(Task.CompletedTask);
-
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 7));
-        cut.Find("#post-title").Change("New title");
-        cut.Find("#post-content").Change("New body");
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
+        cut.FindAll(".jb-admin-tag-list input[type=checkbox]")[1].Change(false);
         cut.Find("form").Submit();
 
-        _postRepoMock.Verify(r => r.UpdateAsync(It.Is<Post>(p =>
-            p.Id == 7 && p.Title == "New title" && p.Content == "New body")), Times.Once);
-
-        var nav = Services.GetRequiredService<NavigationManager>();
-        nav.Uri.Should().EndWith("/admin/posts");
+        PostService.Verify(s => s.UpdatePostAsync(It.Is<UpdatePostDto>(d =>
+            d.Id == 5 && d.Title == "Edited" && d.TagIds.SequenceEqual(new[] { 1 }))), Times.Once);
+        CurrentUri.Should().EndWith("/admin/posts");
     }
 
     [Fact]
     public void Submitting_invalid_form_shows_validation_and_does_not_call_update()
     {
-        SetupPost(new Post { Id = 1, Title = "T", Content = "C", Slug = "t" });
-        SetupTags();
+        SetupPost();
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
+        var cut = RenderEdit();
         cut.Find("#post-title").Change("");
-        cut.Find("#post-content").Change("");
         cut.Find("form").Submit();
 
         cut.FindAll(".jb-admin-validation").Should().NotBeEmpty();
-        _postRepoMock.Verify(r => r.UpdateAsync(It.IsAny<Post>()), Times.Never);
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
     }
 
     [Fact]
-    public void Toggling_a_tag_off_removes_it_from_the_update()
+    public void Update_reporting_not_found_shows_not_found_instead_of_success()
     {
-        var tagA = new Tag { Id = 1, Name = "alpha", Slug = "alpha" };
-        var post = new Post
-        {
-            Id = 3,
-            Title = "T",
-            Slug = "t",
-            Content = "C",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        post.PostTags.Add(new PostTag { PostId = 3, TagId = 1, Tag = tagA });
-        SetupPost(post);
-        SetupTags(tagA);
-        _tagRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(tagA);
-        _postRepoMock.Setup(r => r.UpdateAsync(It.IsAny<Post>())).Returns(Task.CompletedTask);
+        SetupPost();
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ReturnsAsync(ServiceResult<PostDto>.NotFound());
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 3));
-        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(false);
+        var cut = RenderEdit();
         cut.Find("form").Submit();
 
-        _postRepoMock.Verify(r => r.UpdateAsync(It.Is<Post>(p =>
-            p.PostTags.Count == 0)), Times.Once);
+        cut.Find("[role=alert]").TextContent.Should().Contain("Post not found");
+        CurrentUri.Should().NotEndWith("/admin/posts");
+    }
+
+    [Fact]
+    public void Service_validation_errors_are_shown_inline()
+    {
+        SetupPost();
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ReturnsAsync(Invalid<PostDto>("Title", "Server says no."));
+
+        var cut = RenderEdit();
+        cut.Find("form").Submit();
+
+        cut.Markup.Should().Contain("Server says no.");
+    }
+
+    [Fact]
+    public void Unexpected_failure_shows_generic_message()
+    {
+        SetupPost();
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ThrowsAsync(new Exception("Npgsql: connection refused at 10.0.0.1"));
+
+        var cut = RenderEdit();
+        cut.Find("form").Submit();
+
+        cut.Find(".jb-admin-error").TextContent.Should().Be("Could not update the post. Please try again.");
+        cut.Markup.Should().NotContain("Npgsql");
     }
 
     [Fact]
     public void EditPost_links_back_to_posts_list()
     {
-        SetupPost(new Post { Id = 1, Title = "T", Content = "C", Slug = "t" });
-        SetupTags();
+        SetupPost();
 
-        var cut = Render<EditPost>(p => p.Add(x => x.Id, 1));
-
-        var backLink = cut.FindAll("a")
-            .FirstOrDefault(a => a.GetAttribute("href") == "/admin/posts");
-        backLink.Should().NotBeNull();
-    }
-
-    private void SetupPost(Post post)
-    {
-        _postRepoMock.Setup(r => r.GetByIdAsync(post.Id)).ReturnsAsync(post);
-    }
-
-    private void SetupTags(params Tag[] tags)
-    {
-        _tagRepoMock.Setup(r => r.GetAllAsync()).ReturnsAsync(tags.ToList());
+        RenderEdit().FindAll("a").Should().Contain(a => a.GetAttribute("href") == "/admin/posts");
     }
 }
