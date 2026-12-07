@@ -1,0 +1,97 @@
+# Snyk scans: Code (SAST), Open Source (NuGet), IaC (Terraform in infra/) and Container (Dockerfile).
+#
+# Needs one repository secret: SNYK_TOKEN (Snyk → Account settings → Auth Token).
+#
+# Findings never fail the job — they are reported (Snyk Code → GitHub Code Scanning,
+# the rest → Snyk dashboard / job log). The job DOES fail on real errors (missing or
+# bad token, Snyk exit code 2/3), so a broken setup is never silently green.
+# Snyk CLI exit codes: 0 = no issues, 1 = issues found, 2 = error, 3 = no supported projects.
+#
+# Pull requests run `snyk test` (nothing recorded in Snyk); pushes to main run
+# `snyk monitor` so the Snyk dashboard tracks what is actually on main.
+
+name: Snyk Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snyk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snyk:
+    permissions:
+      contents: read         # actions/checkout
+      security-events: write # github/codeql-action/upload-sarif
+      actions: read          # upload-sarif reads the run status
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      IS_MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - name: Check SNYK_TOKEN is set
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "::error::SNYK_TOKEN repository secret is not set (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # Snyk's NuGet scanner reads obj/project.assets.json, so the projects must be restored first.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore NuGet packages
+        run: dotnet restore JoeBlogs.slnx
+
+      - name: Set up Snyk CLI
+        uses: snyk/actions/setup@806182742461562b67788a64410098c9d9b96adb
+
+      - name: Snyk Code test (SAST)
+        run: snyk code test --sarif-file-output=snyk-code.sarif || [ $? -eq 1 ]
+
+      - name: Snyk Open Source (NuGet)
+        run: |
+          if [ "$IS_MAIN_PUSH" = "true" ]; then
+            snyk monitor --all-projects
+          else
+            snyk test --all-projects || [ $? -eq 1 ]
+          fi
+
+      - name: Snyk IaC (Terraform)
+        run: |
+          if [ "$IS_MAIN_PUSH" = "true" ]; then
+            snyk iac test infra --report || [ $? -eq 1 ]
+          else
+            snyk iac test infra || [ $? -eq 1 ]
+          fi
+
+      - name: Build Docker image
+        run: docker build -t joeblogs:snyk .
+
+      - name: Snyk Container
+        run: |
+          if [ "$IS_MAIN_PUSH" = "true" ]; then
+            snyk container monitor joeblogs:snyk --file=Dockerfile
+          else
+            snyk container test joeblogs:snyk --file=Dockerfile || [ $? -eq 1 ]
+          fi
+
+      # Runs even if an earlier step failed, as long as Snyk Code produced a report.
+      - name: Upload Snyk Code results to GitHub Code Scanning
+        if: ${{ !cancelled() && hashFiles('snyk-code.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: snyk-code.sarif
+          category: snyk-code
