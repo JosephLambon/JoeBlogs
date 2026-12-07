@@ -5,7 +5,8 @@
     margin-top: 24px;
 }
 
-.jb-admin-form {
+/* EditForm renders the <form> itself, so it carries no scope attribute: reach it with ::deep. */
+.jb-admin-editor ::deep .jb-admin-form {
     margin-top: 24px;
     display: flex;
     flex-direction: column;
@@ -31,7 +32,9 @@
     font-size: 12px;
 }
 
-.jb-admin-input {
+/* .jb-admin-input / -content / -validation sit on elements InputText, InputTextArea and
+   ValidationMessage render, so they too need ::deep. */
+.jb-admin-editor ::deep .jb-admin-input {
     font-family: var(--font-body);
     font-size: 16px;
     color: var(--ink);
@@ -43,7 +46,7 @@
     box-sizing: border-box;
 }
 
-.jb-admin-input:focus {
+.jb-admin-editor ::deep .jb-admin-input:focus {
     outline: 2px solid var(--accent, #c98a55);
     outline-offset: -1px;
 }
@@ -87,7 +90,7 @@
     color: var(--paper);
 }
 
-.jb-admin-preview {
+.jb-admin-editor ::deep .jb-admin-preview {
     min-height: 240px;
     padding: 16px 18px;
     background: var(--paper-2, #f4f1ea);
@@ -142,14 +145,14 @@
     font-style: italic;
 }
 
-.jb-admin-content {
+.jb-admin-editor ::deep .jb-admin-content {
     resize: vertical;
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
     font-size: 14px;
     line-height: 1.5;
 }
 
-.jb-admin-validation {
+.jb-admin-editor ::deep .jb-admin-validation {
     color: #b32121;
     font-size: 13px;
 }
@@ -251,8 +254,192 @@
     font-size: 13px;
 }
 
+/* ───── Side-by-side editor (Features:SideBySidePreview) ───── */
+
+/* The content field spans the wider form; the other fields keep the 760px measure. */
+.jb-admin-editor ::deep .jb-admin-form-wide {
+    max-width: 1280px;
+}
+
+.jb-admin-form-wide > :not(.jb-admin-content-field) {
+    max-width: 760px;
+}
+
+.jb-admin-content-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.jb-admin-content-header {
+    flex-wrap: wrap;
+}
+
+.jb-admin-field .jb-admin-sync {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 12px;
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+
+.jb-admin-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.jb-admin-panes-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.jb-admin-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.jb-admin-pane-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.jb-admin-slug {
+    text-transform: none;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jb-admin-editor ::deep .jb-admin-panes-split .jb-admin-content,
+.jb-admin-editor ::deep .jb-admin-panes-split .jb-admin-preview {
+    height: 640px;
+}
+
+.jb-admin-editor ::deep .jb-admin-panes-split .jb-admin-preview {
+    overflow-y: auto;
+}
+
+/* The preview as readers will see it on /blog/{slug}. */
+.jb-admin-editor ::deep .jb-admin-published {
+    padding: 28px 32px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 4px var(--paper-2);
+    font-size: 16.5px;
+    line-height: 1.65;
+}
+
+.jb-admin-published > * {
+    max-width: 64ch;
+}
+
+.jb-admin-published-title {
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    margin: 0 0 12px;
+}
+
+.jb-admin-published-meta {
+    font-family: var(--font-meta);
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin: 0 0 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--rule-soft);
+}
+
+.jb-admin-published-body ::deep p {
+    margin: 0 0 18px;
+}
+
+.jb-admin-published-body ::deep h2 {
+    font-size: 20px;
+    margin: 32px 0 12px;
+}
+
+.jb-admin-published-body ::deep code {
+    font-family: var(--font-meta);
+    font-size: 0.9em;
+    background: var(--paper-3);
+    padding: 1px 5px;
+    border-radius: 3px;
+}
+
+.jb-admin-published-body ::deep pre {
+    background: var(--paper-3);
+    padding: 16px;
+    border-radius: 4px;
+    margin-bottom: 18px;
+}
+
+.jb-admin-published-body ::deep pre code {
+    background: none;
+    padding: 0;
+}
+
+.jb-admin-published-tags {
+    margin-top: 36px;
+    padding: 18px 0;
+    border-top: 1px dotted var(--rule);
+    border-bottom: 1px dotted var(--rule);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.jb-admin-published-tags-label {
+    text-transform: uppercase;
+    font-family: var(--font-meta);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+}
+
+.jb-admin-published-tag {
+    font-family: var(--font-meta);
+    font-size: 11.5px;
+    line-height: 1;
+    padding: 4px 8px;
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-radius: 999px;
+}
+
 @media (max-width: 768px) {
-    .jb-admin-form {
+    .jb-admin-editor ::deep .jb-admin-form {
         max-width: 100%;
+    }
+
+    /* Too narrow for two panes: stack the preview under the Markdown. */
+    .jb-admin-panes-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jb-admin-editor ::deep .jb-admin-panes-split .jb-admin-content,
+    .jb-admin-editor ::deep .jb-admin-panes-split .jb-admin-preview {
+        height: 420px;
+    }
+
+    .jb-admin-editor ::deep .jb-admin-published {
+        padding: 18px 20px;
+    }
+
+    .jb-admin-published-title {
+        font-size: 26px;
     }
 }

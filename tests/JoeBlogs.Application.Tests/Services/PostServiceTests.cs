@@ -116,6 +116,17 @@ public class PostServiceTests
         dto.DisplayInFull.Should().BeTrue();
         dto.IsPublished.Should().BeTrue();
         dto.TagIds.Should().Equal(9);
+        dto.FrozenSlug.Should().Be("edit-me");
+    }
+
+    [Fact]
+    public async Task GetPostForEditAsync_leaves_FrozenSlug_null_for_a_never_published_draft()
+    {
+        _posts.Setup(p => p.GetByIdAsync(7)).ReturnsAsync(Draft(7, "Still drafting"));
+
+        var dto = await _sut.GetPostForEditAsync(7);
+
+        dto!.FrozenSlug.Should().BeNull();
     }
 
     [Fact]
