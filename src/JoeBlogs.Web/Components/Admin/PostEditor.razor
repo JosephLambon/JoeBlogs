@@ -1,4 +1,6 @@
+@using System.Text.RegularExpressions
 @using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Domain.Rules
 @using JoeBlogs.Web.Features
 @using JoeBlogs.Web.Markdown
@@ -8,6 +10,7 @@
 @inject IOptionsMonitor<FeatureOptions> Features
 @inject IJSRuntime JS
 @inject ILogger<PostEditor> Logger
+@inject IPostService PostService
 
 @if (Tags is null)
 {
@@ -220,6 +223,8 @@ else
     [Parameter] public EventCallback OnValidSubmit { get; set; }
     /// <summary>The slug readers already use, once publication has frozen it; otherwise the title decides it.</summary>
     [Parameter] public string? FrozenSlug { get; set; }
+    /// <summary>The post being edited (null for a new post), so its own slug never counts as a clash.</summary>
+    [Parameter] public int? PostId { get; set; }
 
     private enum EditorMode { Write, Split, Preview }
     private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
@@ -236,6 +241,7 @@ else
     private bool _disposed;
     private IJSObjectReference? _module;
     private IJSObjectReference? _scrollSync;
+    private string _slugPreview = string.Empty;
     private string? _renderedFor;
     private string _renderedHtml = string.Empty;
 
@@ -246,7 +252,7 @@ else
     {
         get
         {
-            var slug = FrozenSlug ?? Slug.Generate(Model.Title, PostRules.SlugMaxLength);
+            var slug = FrozenSlug ?? _slugPreview;
             return string.IsNullOrEmpty(slug) ? "…" : slug;
         }
     }
@@ -264,10 +270,56 @@ else
         {
             if (!string.Equals(_renderedFor, Model.Content, StringComparison.Ordinal))
             {
-                _renderedHtml = MarkdownRenderer.Render(Model.Content);
+                _renderedHtml = PrefixPreviewIds(MarkdownRenderer.Render(Model.Content));
                 _renderedFor = Model.Content;
             }
             return _renderedHtml;
+        }
+    }
+
+    // Markdig's heading/footnote ids (e.g. "## Post content" -> id="post-content") would clash with
+    // the form's own ids on this page, so the preview's ids and in-page links get a prefix. Only
+    // real tags are touched (text-node '<' is escaped), and only a fixed literal is inserted.
+    private static string PrefixPreviewIds(string html) =>
+        TagPattern.Replace(html, tag => tag.Value
+            .Replace(" id=\"", " id=\"preview-", StringComparison.Ordinal)
+            .Replace(" href=\"#", " href=\"#preview-", StringComparison.Ordinal));
+
+    // Not [GeneratedRegex]: source generators can't see the Razor-generated partial class.
+    private static readonly Regex TagPattern = new("<[a-zA-Z][^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+    private async Task RefreshSlugPreviewAsync()
+    {
+        if (!_sideBySide || FrozenSlug is not null)
+        {
+            return;
+        }
+
+        var title = Model.Title;
+        try
+        {
+            var slug = await PostService.GetSlugPreviewAsync(title, PostId);
+            if (title == Model.Title)
+            {
+                _slugPreview = slug; // ignore answers overtaken by a newer title
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Previewing the post's slug failed");
+            _slugPreview = string.Empty;
+        }
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        if (e.FieldIdentifier.FieldName == nameof(PostInputDto.Title))
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await RefreshSlugPreviewAsync();
+                StateHasChanged();
+            });
         }
     }
 
@@ -291,25 +343,29 @@ else
         catch (JSDisconnectedException)
         {
             // The circuit went away mid-start; nothing to sync.
-            return;
         }
-        catch (Exception ex) when (ex is JSException or TaskCanceledException)
+        catch (Exception ex)
         {
             // Scroll sync is a nicety: never let it take the circuit (and the unsaved post) down.
             Logger.LogWarning(ex, "Starting the editor's scroll sync failed");
-            return;
         }
-
-        if (_disposed)
+        finally
         {
-            // Navigated away while the module loaded: release what arrived late.
-            await DisposeAsync();
+            if (_disposed)
+            {
+                // Navigated away while the module loaded: release whatever arrived late.
+                await DisposeAsync();
+            }
         }
     }
 
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= OnFieldChanged;
+        }
         await ReleaseAsync(_scrollSync, sync => sync.InvokeVoidAsync("dispose"));
         _scrollSync = null;
         await ReleaseAsync(_module, null);
@@ -342,12 +398,21 @@ else
         }
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
         // Own the EditContext so tag checkboxes (not Input* components) can report changes.
         if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
         {
+            if (_editContext is not null)
+            {
+                _editContext.OnFieldChanged -= OnFieldChanged;
+            }
             _editContext = new EditContext(Model);
+            if (_sideBySide)
+            {
+                _editContext.OnFieldChanged += OnFieldChanged;
+                await RefreshSlugPreviewAsync();
+            }
         }
     }
 

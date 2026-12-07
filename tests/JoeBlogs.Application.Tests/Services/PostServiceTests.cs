@@ -137,6 +137,29 @@ public class PostServiceTests
 
     #endregion
 
+    #region Slug preview
+
+    [Theory]
+    [InlineData(false, false, "my-post")]
+    [InlineData(true, false, "my-post-2")]
+    [InlineData(true, true, "my-post-3")]
+    public async Task GetSlugPreviewAsync_returns_the_slug_saving_would_give(bool baseTaken, bool secondTaken, string expected)
+    {
+        _posts.Setup(p => p.SlugExistsAsync("my-post", 5)).ReturnsAsync(baseTaken);
+        _posts.Setup(p => p.SlugExistsAsync("my-post-2", 5)).ReturnsAsync(secondTaken);
+
+        (await _sut.GetSlugPreviewAsync("My post", 5)).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetSlugPreviewAsync_is_empty_for_a_title_with_nothing_usable()
+    {
+        (await _sut.GetSlugPreviewAsync("!!!", null)).Should().BeEmpty();
+        _posts.Verify(p => p.SlugExistsAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    #endregion
+
     #region Create
 
     [Fact]

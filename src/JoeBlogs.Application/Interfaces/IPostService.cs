@@ -16,6 +16,14 @@ public interface IPostService
     /// <summary>The editable fields of a post, ready to bind to the edit form; null if missing.</summary>
     Task<UpdatePostDto?> GetPostForEditAsync(int id);
 
+    /// <summary>
+    /// The slug a post titled <paramref name="title"/> would get if saved now, with the
+    /// <c>-2</c>, <c>-3</c>… suffix a clash adds; <paramref name="postId"/> (when editing)
+    /// does not clash with itself. Empty when the title has nothing usable. Ignores slug
+    /// freezing: callers already know a published post's slug.
+    /// </summary>
+    Task<string> GetSlugPreviewAsync(string title, int? postId);
+
     Task<ServiceResult<PostDto>> CreatePostAsync(CreatePostDto dto);
 
     Task<ServiceResult<PostDto>> UpdatePostAsync(UpdatePostDto dto);

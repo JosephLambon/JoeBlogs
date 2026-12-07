@@ -15,7 +15,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    // The post editor sends its whole Markdown on each keystroke (live preview); SignalR's
+    // default 32 KB message limit would drop the circuit, and the unsaved post, past ~32 KB.
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 512 * 1024);
 
 // Application + infrastructure layers
 builder.Services.AddApplication();

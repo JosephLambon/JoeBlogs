@@ -78,6 +78,11 @@ public class PostService : IPostService
             };
     }
 
+    public async Task<string> GetSlugPreviewAsync(string title, int? postId) =>
+        string.IsNullOrEmpty(Slug.Generate(title, PostRules.SlugMaxLength))
+            ? string.Empty
+            : await GenerateUniqueSlugAsync(title.Trim(), excludingPostId: postId);
+
     public async Task<ServiceResult<PostDto>> CreatePostAsync(CreatePostDto dto)
     {
         var validation = await _createValidator.ValidateAsync(dto, o => o.IncludeAllRuleSets());
