@@ -78,10 +78,7 @@ public sealed class BlogAppFixture : IAsyncLifetime
         await _database.DisposeAsync();
     }
 
-    /// <summary>Turns a <c>Features:*</c> flag on or off in the running app.</summary>
-    public void SetFeature(string flag, bool enabled) => App.Features.Set(flag, enabled);
-
-    /// <summary>Empties the database, rewinds the clock and turns every feature flag off.</summary>
+    /// <summary>Empties the database and rewinds the clock.</summary>
     public async Task ResetAsync()
     {
         var contexts = App.Services.GetRequiredService<IDbContextFactory<BlogDbContext>>();
@@ -89,7 +86,6 @@ public sealed class BlogAppFixture : IAsyncLifetime
         await db.Database.ExecuteSqlRawAsync(
             "TRUNCATE TABLE \"PostTags\", \"Posts\", \"Tags\" RESTART IDENTITY CASCADE;");
         Clock.Set(StartOfClock);
-        App.Features.Reset();
     }
 
     /// <summary>A fresh, isolated, traced browser context (own cookies). Callers own and must close it.</summary>

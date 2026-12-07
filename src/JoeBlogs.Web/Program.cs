@@ -3,7 +3,6 @@ using JoeBlogs.Infrastructure;
 using JoeBlogs.Infrastructure.Data;
 using JoeBlogs.Web.Authorization;
 using JoeBlogs.Web.Components;
-using JoeBlogs.Web.Features;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
@@ -41,7 +40,6 @@ builder.Services.AddControllersWithViews()
 
 // Authorization (admin email allow-list policy)
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
-builder.Services.Configure<FeatureOptions>(builder.Configuration.GetSection(FeatureOptions.SectionName));
 builder.Services.AddSingleton<IAuthorizationHandler, EmailAllowListHandler>();
 builder.Services.AddAuthorization(options =>
 {

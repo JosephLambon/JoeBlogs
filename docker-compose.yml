@@ -28,8 +28,6 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: "/https/aspnetapp.pfx"
       ASPNETCORE_Kestrel__Certificates__Default__Password: "${ASPNETCORE_HTTPS_PASSWORD}"
       ConnectionStrings__BlogDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
-      # Feature flags (Features:* in appsettings.json); off unless set in .env.
-      Features__SideBySidePreview: "${FEATURES_SIDE_BY_SIDE_PREVIEW:-false}"
     volumes:
       # Mount the host's dotnet dev-cert into the container (read-only).
       # Generate it on the host with:
