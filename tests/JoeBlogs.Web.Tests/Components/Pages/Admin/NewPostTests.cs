@@ -52,73 +52,6 @@ public class NewPostTests : AdminPageTestContext
     }
 
     [Fact]
-    public void NewPost_renders_write_preview_toggle_with_write_active_by_default()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-
-        cut.Find("button.jb-admin-mode-write").ClassList.Should().Contain("jb-admin-mode-active");
-        cut.Find("button.jb-admin-mode-preview").ClassList.Should().NotContain("jb-admin-mode-active");
-        cut.FindAll(".jb-admin-preview").Should().BeEmpty();
-        // Flag off: the side-by-side editor is not offered.
-        cut.FindAll("button.jb-admin-mode-split").Should().BeEmpty();
-        cut.FindAll(".jb-admin-form-wide").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Clicking_preview_renders_sanitised_markdown()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-        cut.Find("#post-content").Change("**bold** and *italic*\n\n<script>alert(1)</script>");
-        cut.Find("button.jb-admin-mode-preview").Click();
-
-        cut.FindAll("#post-content").Should().BeEmpty();
-        var preview = cut.Find(".jb-admin-preview");
-        preview.InnerHtml.Should().Contain("<strong>bold</strong>");
-        preview.InnerHtml.Should().Contain("<em>italic</em>");
-        preview.InnerHtml.Should().NotContain("<script");
-    }
-
-    [Fact]
-    public void Clicking_write_returns_to_textarea_with_content_preserved()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-        cut.Find("#post-content").Change("Hello world");
-        cut.Find("button.jb-admin-mode-preview").Click();
-        cut.Find("button.jb-admin-mode-write").Click();
-
-        cut.Find("#post-content").GetAttribute("value").Should().Be("Hello world");
-    }
-
-    [Fact]
-    public void Preview_with_empty_content_shows_placeholder()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-        cut.Find("button.jb-admin-mode-preview").Click();
-
-        cut.Find(".jb-admin-preview").TextContent.Should().Contain("Nothing to preview");
-    }
-
-    [Fact]
-    public void Preview_and_write_buttons_do_not_submit_the_form()
-    {
-        SetupTags();
-
-        var cut = Render<NewPost>();
-        cut.Find("#post-content").Change("Some body");
-        cut.Find("button.jb-admin-mode-preview").Click();
-
-        PostService.Verify(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()), Times.Never);
-    }
-
-    [Fact]
     public void NewPost_renders_a_checkbox_per_tag_or_empty_state()
     {
         SetupTags(new TagDto { Id = 1, Name = "alpha" }, new TagDto { Id = 2, Name = "beta" });
@@ -177,7 +110,7 @@ public class NewPostTests : AdminPageTestContext
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
-        cut.Find("#post-content").Change("Body");
+        cut.Find("#post-content").Input("Body");
         var toggles = cut.FindAll(".jb-admin-toggle input[type=checkbox]");
         toggles[0].Change(true); // DisplayInFull
         cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(true); // Publish
@@ -199,7 +132,7 @@ public class NewPostTests : AdminPageTestContext
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
-        cut.Find("#post-content").Change("Body");
+        cut.Find("#post-content").Input("Body");
         cut.Find("form").Submit();
 
         cut.Find(".jb-admin-tags .jb-admin-validation").TextContent
@@ -217,7 +150,7 @@ public class NewPostTests : AdminPageTestContext
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
-        cut.Find("#post-content").Change("Body");
+        cut.Find("#post-content").Input("Body");
         cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
         cut.Find("form").Submit();
         cut.Markup.Should().Contain("no longer exist");
@@ -236,7 +169,7 @@ public class NewPostTests : AdminPageTestContext
 
         var cut = Render<NewPost>();
         cut.Find("#post-title").Change("Hello");
-        cut.Find("#post-content").Change("Body");
+        cut.Find("#post-content").Input("Body");
         cut.Find("form").Submit();
 
         var error = cut.Find(".jb-admin-error").TextContent;

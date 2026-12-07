@@ -58,8 +58,6 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
     {
         var page = await OpenAdminAsync("/admin/posts/new");
 
-        // The form keeps its 760px measure (scoped CSS has to reach EditForm's <form> via ::deep).
-        (await page.Locator("form").BoundingBoxAsync())!.Width.Should().BeLessThanOrEqualTo(760);
         await page.Locator("#post-content").FillAsync("## Preview heading\n\nA [link](https://example.com).");
         await page.GetByRole(AriaRole.Button, new() { Name = "Preview" }).ClickAsync();
 

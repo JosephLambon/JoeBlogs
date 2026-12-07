@@ -5,13 +5,12 @@ using static Microsoft.Playwright.Assertions;
 
 namespace JoeBlogs.E2E.Tests;
 
-/// <summary>The post editor with <c>Features:SideBySidePreview</c> on.</summary>
+/// <summary>The post editor's side-by-side live preview.</summary>
 public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
 {
     [Fact]
     public async Task Preview_sits_beside_the_markdown_follows_typing_and_the_modes_switch_views()
     {
-        App.SetFeature("SideBySidePreview", true);
         await App.CreatePostAsync("C# & Blazor notes", "Already taken.");
         var page = await OpenAdminAsync("/admin/posts/new");
         var content = page.Locator("#post-content");
@@ -46,7 +45,6 @@ public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
     [Fact]
     public async Task Scrolling_the_markdown_scrolls_the_preview_until_sync_is_turned_off()
     {
-        App.SetFeature("SideBySidePreview", true);
         var page = await OpenAdminAsync("/admin/posts/new");
         var content = page.Locator("#post-content");
         var preview = page.Locator(".jb-admin-preview");
@@ -68,7 +66,6 @@ public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
     [Fact]
     public async Task A_long_post_can_be_written_without_losing_the_connection()
     {
-        App.SetFeature("SideBySidePreview", true);
         var page = await OpenAdminAsync("/admin/posts/new");
         var paragraphs = string.Join("\n\n", Enumerable.Range(1, 900).Select(i => $"Paragraph {i} of a long post, written in Split view."));
         paragraphs.Length.Should().BeGreaterThan(40_000, "past SignalR's default 32 KB message limit");

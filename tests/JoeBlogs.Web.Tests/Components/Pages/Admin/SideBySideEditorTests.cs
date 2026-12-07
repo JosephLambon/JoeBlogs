@@ -11,14 +11,13 @@ using Moq;
 namespace JoeBlogs.Web.Tests.Components.Pages.Admin;
 
 /// <summary>
-/// The post editor with <c>Features:SideBySidePreview</c> on: Write / Split / Preview
-/// modes (Split by default), a live "as published" preview and the post's URL.
+/// The post editor's Write / Split / Preview modes (Split by default), its live
+/// "as published" preview and the post's URL.
 /// </summary>
 public class SideBySideEditorTests : AdminPageTestContext
 {
     public SideBySideEditorTests()
     {
-        SideBySidePreview = true;
         TagService.Setup(s => s.GetAllTagsAsync()).ReturnsAsync(new[]
         {
             new TagDto { Id = 1, Name = "Blazor" },
@@ -40,7 +39,6 @@ public class SideBySideEditorTests : AdminPageTestContext
         cut.Find("button.jb-admin-mode-preview").GetAttribute("aria-pressed").Should().Be("false");
         cut.FindAll("#post-content").Should().ContainSingle();
         cut.FindAll(".jb-admin-preview").Should().ContainSingle();
-        cut.Find("form").ClassList.Should().Contain("jb-admin-form-wide");
     }
 
     [Fact]

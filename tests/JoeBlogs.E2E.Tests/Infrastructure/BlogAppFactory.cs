@@ -54,9 +54,6 @@ public sealed class BlogAppFactory : WebApplicationFactory<Program>
 
     public TestClock Clock { get; }
 
-    /// <summary>The app's feature flags; every test starts with them all off (<see cref="BlogAppFixture.ResetAsync"/>).</summary>
-    public TestFeatureFlags Features { get; } = new();
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Not Development: no sample-data seeding, production error handling.
@@ -70,7 +67,6 @@ public sealed class BlogAppFactory : WebApplicationFactory<Program>
         builder.UseSetting("AzureAd:TenantId", "00000000-0000-0000-0000-000000000000");
         builder.UseSetting("AzureAd:ClientId", "00000000-0000-0000-0000-000000000001");
         builder.UseSetting("Admin:AllowedEmails:0", AdminEmail);
-        builder.ConfigureAppConfiguration(config => config.Add(Features));
 
         builder.ConfigureTestServices(services =>
         {

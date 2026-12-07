@@ -11,7 +11,7 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    max-width: 760px;
+    max-width: 1280px;
 }
 
 .jb-admin-field {
@@ -254,14 +254,10 @@
     font-size: 13px;
 }
 
-/* ───── Side-by-side editor (Features:SideBySidePreview) ───── */
+/* ───── Content field: Write / Split / Preview ───── */
 
-/* The content field spans the wider form; the other fields keep the 760px measure. */
-.jb-admin-editor ::deep .jb-admin-form-wide {
-    max-width: 1280px;
-}
-
-.jb-admin-form-wide > :not(.jb-admin-content-field) {
+/* The content field spans the 1280px form; the other fields keep the 760px measure. */
+.jb-admin-form > :not(.jb-admin-content-field) {
     max-width: 760px;
 }
 

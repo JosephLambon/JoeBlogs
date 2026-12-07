@@ -11,7 +11,7 @@ A personal blog built with Blazor Web App (.NET 10) — Markdown posts, tag filt
 - **Rendered Markdown is sanitised.** Raw HTML in posts passes through an allow-list sanitiser; only HTTPS YouTube embeds survive as iframes.
 - **Stable URLs.** A post's slug follows its title until it is first published, then stays fixed. Clashing post slugs get a `-2` suffix; duplicate tags are rejected.
 - **Admin area** (`/admin/*`) is gated by Microsoft Entra ID sign-in plus an email allow-list. Authoring (create/edit/delete posts, manage tags) lives here, with validation shared between the forms and the services (FluentValidation).
-- **Feature flags** live under `Features:*` in configuration (`appsettings.json` holds the defaults, all off). `Features:SideBySidePreview` turns on the post editor's Write / Split / Preview modes: Split (the default) shows a live "as published" preview, with the post's URL, beside the Markdown, with optional scroll sync. Turn it on with `dotnet user-secrets set "Features:SideBySidePreview" true` locally, or the `Features__SideBySidePreview=true` environment variable when deployed.
+- **Live side-by-side editor.** The post editor offers Write / Split / Preview, Split by default: a live "as published" preview, with the post's URL, beside the Markdown, with optional scroll sync.
 - **PostgreSQL via EF Core** using `IDbContextFactory` — required because Blazor Server circuits share state and need per-operation contexts.
 
 ## Architecture
