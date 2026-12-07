@@ -61,6 +61,9 @@ public class NewPostTests : AdminPageTestContext
         cut.Find("button.jb-admin-mode-write").ClassList.Should().Contain("jb-admin-mode-active");
         cut.Find("button.jb-admin-mode-preview").ClassList.Should().NotContain("jb-admin-mode-active");
         cut.FindAll(".jb-admin-preview").Should().BeEmpty();
+        // Flag off: the side-by-side editor is not offered.
+        cut.FindAll("button.jb-admin-mode-split").Should().BeEmpty();
+        cut.FindAll(".jb-admin-form-wide").Should().BeEmpty();
     }
 
     [Fact]

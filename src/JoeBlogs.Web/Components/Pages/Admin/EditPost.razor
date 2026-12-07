@@ -34,6 +34,7 @@ else
                 FormName="@($"edit-post-{Id}")"
                 SubmitLabel="Update post"
                 SubmittingLabel="Updating…"
+                FrozenSlug="@_model.FrozenSlug"
                 IsSubmitting="@_isSubmitting"
                 ErrorMessage="@_errorMessage"
                 ServerErrors="@_serverErrors"

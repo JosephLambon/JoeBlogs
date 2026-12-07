@@ -73,7 +73,8 @@ public class PostService : IPostService
                 Content = post.Content,
                 DisplayInFull = post.DisplayInFull,
                 IsPublished = post.IsPublished,
-                TagIds = post.PostTags.Select(pt => pt.TagId).ToList()
+                TagIds = post.PostTags.Select(pt => pt.TagId).ToList(),
+                FrozenSlug = post.IsSlugFrozen ? post.Slug : null
             };
     }
 
