@@ -11,19 +11,24 @@ public sealed class TestFeatureFlags : ConfigurationProvider, IConfigurationSour
 {
     public IConfigurationProvider Build(IConfigurationBuilder builder) => this;
 
-    public void Set(string flag, bool enabled)
-    {
-        Data[$"Features:{flag}"] = enabled ? "true" : "false";
-        OnReload();
-    }
+    // Each change swaps in a new dictionary rather than editing the one the app may be reading.
+    public void Set(string flag, bool enabled) =>
+        Replace(data => data[$"Features:{flag}"] = enabled ? "true" : "false");
 
     /// <summary>Turns every flag a test set back off.</summary>
-    public void Reset()
+    public void Reset() => Replace(data =>
     {
-        foreach (var key in Data.Keys.ToList())
+        foreach (var key in data.Keys.ToList())
         {
-            Data[key] = "false";
+            data[key] = "false";
         }
+    });
+
+    private void Replace(Action<IDictionary<string, string?>> change)
+    {
+        var next = new Dictionary<string, string?>(Data, StringComparer.OrdinalIgnoreCase);
+        change(next);
+        Data = next;
         OnReload();
     }
 }

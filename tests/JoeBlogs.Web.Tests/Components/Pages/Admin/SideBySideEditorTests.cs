@@ -26,6 +26,8 @@ public class SideBySideEditorTests : AdminPageTestContext
         });
         PostService.Setup(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()))
             .ReturnsAsync(ServiceResult<PostDto>.Success(new PostDto { Id = 1 }));
+        PostService.Setup(s => s.GetSlugPreviewAsync(It.IsAny<string>(), It.IsAny<int?>()))
+            .ReturnsAsync(string.Empty);
     }
 
     [Fact]
@@ -112,15 +114,44 @@ public class SideBySideEditorTests : AdminPageTestContext
     }
 
     [Theory]
-    [InlineData("C# & Blazor: Notes!", "/blog/csharp-blazor-notes")]
-    [InlineData("!!!", "/blog/…")]
-    public void A_new_post_shows_the_url_its_title_will_give_it(string title, string expected)
+    [InlineData("My post", "my-post-2", "/blog/my-post-2")]
+    [InlineData("!!!", "", "/blog/…")]
+    public void A_new_post_shows_the_url_saving_would_give_it(string title, string slug, string expected)
     {
+        PostService.Setup(s => s.GetSlugPreviewAsync(title, null)).ReturnsAsync(slug);
         var cut = Render<NewPost>();
 
         cut.Find("#post-title").Change(title);
 
         cut.Find(".jb-admin-slug").TextContent.Should().Be(expected);
+    }
+
+    [Fact]
+    public void A_draft_shows_the_url_its_title_gives_it_without_clashing_with_itself()
+    {
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new UpdatePostDto
+        {
+            Id = 5, Title = "Still drafting", Content = "Body"
+        });
+        PostService.Setup(s => s.GetSlugPreviewAsync("Still drafting", 5)).ReturnsAsync("still-drafting-2");
+
+        var cut = Render<EditPost>(p => p.Add(c => c.Id, 5));
+
+        cut.Find(".jb-admin-slug").TextContent.Should().Be("/blog/still-drafting-2");
+    }
+
+    [Fact]
+    public void Preview_heading_ids_never_clash_with_the_form_fields()
+    {
+        var cut = Render<NewPost>();
+
+        cut.Find("#post-content").Input("## Post content\n\nSee[^1].\n\n[^1]: A note.");
+
+        cut.FindAll("#post-content").Should().ContainSingle().Which.TagName.Should().Be("TEXTAREA");
+        var preview = cut.Find(".jb-admin-preview");
+        preview.QuerySelector("h2")!.Id.Should().Be("preview-post-content");
+        preview.QuerySelectorAll("a[href^='#']").Should().NotBeEmpty()
+            .And.OnlyContain(a => a.GetAttribute("href")!.StartsWith("#preview-"));
     }
 
     [Fact]
@@ -135,6 +166,7 @@ public class SideBySideEditorTests : AdminPageTestContext
         cut.Find("#post-title").Change("A brand new title");
 
         cut.Find(".jb-admin-slug").TextContent.Should().Be("/blog/original");
+        PostService.Verify(s => s.GetSlugPreviewAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
         cut.Find(".jb-admin-published-meta").TextContent.Should().StartWith("Published");
     }
 
