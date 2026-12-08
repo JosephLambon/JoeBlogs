@@ -150,6 +150,7 @@
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
     font-size: 14px;
     line-height: 1.5;
+    background: #fff;
 }
 
 .jb-admin-editor ::deep .jb-admin-validation {
