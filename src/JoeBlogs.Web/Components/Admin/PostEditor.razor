@@ -1,7 +1,13 @@
+@using System.Text.RegularExpressions
 @using JoeBlogs.Application.DTOs
+@using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Domain.Rules
 @using JoeBlogs.Web.Markdown
 @using Microsoft.AspNetCore.Components.Forms
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<PostEditor> Logger
+@inject IPostService PostService
 
 @if (Tags is null)
 {
@@ -9,7 +15,10 @@
 }
 else
 {
-    <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName" class="jb-admin-form">
+    @* EditForm renders the <form>, so this file's scoped CSS reaches it only through ::deep from this wrapper. *@
+    <div class="jb-admin-editor">
+    <EditForm EditContext="_editContext" OnValidSubmit="HandleValidSubmitAsync" FormName="@FormName"
+              class="jb-admin-form">
         <FluentValidationValidator ServerErrors="ServerErrors" />
 
         <div class="jb-admin-field">
@@ -18,40 +27,82 @@ else
             <ValidationMessage For="@(() => Model.Title)" class="jb-admin-validation" />
         </div>
 
-        <div class="jb-admin-field">
+        <div class="jb-admin-field jb-admin-content-field" data-sync="@(_syncScroll ? "on" : "off")" @ref="_contentField">
             <div class="jb-admin-content-header">
-                <label for="post-content">Content (Markdown)</label>
-                <div class="jb-admin-mode-toggle" role="tablist">
-                    <button type="button"
-                            class="jb-admin-mode-write @(_previewMode ? "" : "jb-admin-mode-active")"
-                            @onclick="() => _previewMode = false">
-                        Write
-                    </button>
-                    <button type="button"
-                            class="jb-admin-mode-preview @(_previewMode ? "jb-admin-mode-active" : "")"
-                            @onclick="() => _previewMode = true">
-                        Preview
-                    </button>
+                <label for="@(_mode == EditorMode.Preview ? null : "post-content")">Content (Markdown)</label>
+                <div class="jb-admin-content-controls">
+                    @if (_mode == EditorMode.Split)
+                    {
+                        <label class="jb-admin-sync">
+                            <input type="checkbox" checked="@_syncScroll" @onchange="e => _syncScroll = (bool)e.Value!" />
+                            Sync scroll
+                        </label>
+                    }
+                    <div class="jb-admin-mode-toggle" role="group" aria-label="Editor view">
+                        @foreach (var mode in EditorModes)
+                        {
+                            var m = mode;
+                            <button type="button"
+                                    class="jb-admin-mode-@m.ToString().ToLowerInvariant() @(_mode == m ? "jb-admin-mode-active" : "")"
+                                    aria-pressed="@(_mode == m ? "true" : "false")"
+                                    @onclick="() => _mode = m">
+                                @m
+                            </button>
+                        }
+                    </div>
                 </div>
             </div>
-            @if (_previewMode)
-            {
-                <div class="jb-admin-input jb-admin-preview">
-                    @if (string.IsNullOrWhiteSpace(Model.Content))
-                    {
-                        <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
-                    }
-                    else
-                    {
-                        @((MarkupString)MarkdownRenderer.Render(Model.Content))
-                    }
-                </div>
-            }
-            else
-            {
-                <InputTextArea id="post-content" class="jb-admin-input jb-admin-content"
-                               rows="18" @bind-Value="Model.Content" />
-            }
+            <div class="jb-admin-panes jb-admin-panes-@_mode.ToString().ToLowerInvariant()">
+                @if (_mode != EditorMode.Preview)
+                {
+                    <div class="jb-admin-pane">
+                        <div class="jb-admin-pane-caption">
+                            <span>Markdown</span>
+                            <span>@Model.Content.Length.ToString("N0") chars · @WordCount.ToString("N0") words</span>
+                        </div>
+                        @* A plain textarea bound on input (InputTextArea binds on change), so the preview follows every keystroke.
+                           @bind keeps Blazor's copy of the value in step with the browser, so a slow circuit never rewinds typing. *@
+                        <textarea id="post-content"
+                                  class="jb-admin-input jb-admin-content @_editContext.FieldCssClass(() => Model.Content)"
+                                  rows="18"
+                                  aria-invalid="@(_editContext.GetValidationMessages(() => Model.Content).Any() ? "true" : null)"
+                                  @bind="Model.Content"
+                                  @bind:event="oninput"
+                                  @bind:after="NotifyContentChanged"></textarea>
+                    </div>
+                }
+                @if (_mode != EditorMode.Write)
+                {
+                    <div class="jb-admin-pane">
+                        <div class="jb-admin-pane-caption">
+                            <span>Preview · as published</span>
+                            <span class="jb-admin-slug" title="The post's URL">/blog/@SlugText</span>
+                        </div>
+                        <div class="jb-admin-input jb-admin-preview jb-admin-published" role="region" aria-label="Preview">
+                            <p class="jb-admin-published-title">@(string.IsNullOrWhiteSpace(Model.Title) ? "Untitled post" : Model.Title)</p>
+                            <p class="jb-admin-published-meta">@(Model.IsPublished ? "Published" : "Draft") · @ReadTime.Minutes(Model.Content) min read</p>
+                            @if (string.IsNullOrWhiteSpace(Model.Content))
+                            {
+                                <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
+                            }
+                            else
+                            {
+                                <div class="jb-admin-published-body">@((MarkupString)RenderedContent)</div>
+                            }
+                            @if (SelectedTagNames.Count > 0)
+                            {
+                                <div class="jb-admin-published-tags">
+                                    <span class="jb-admin-published-tags-label">filed under</span>
+                                    @foreach (var name in SelectedTagNames)
+                                    {
+                                        <span class="jb-admin-published-tag">@name</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
             <ValidationMessage For="@(() => Model.Content)" class="jb-admin-validation" />
         </div>
 
@@ -109,6 +160,7 @@ else
             <a class="jb-admin-cancel" href="@CancelHref">Cancel</a>
         </div>
     </EditForm>
+    </div>
 }
 
 @code {
@@ -124,16 +176,189 @@ else
     [Parameter] public IReadOnlyDictionary<string, string[]>? ServerErrors { get; set; }
     [Parameter] public bool IsSubmitting { get; set; }
     [Parameter] public EventCallback OnValidSubmit { get; set; }
+    /// <summary>The slug readers already use, once publication has frozen it; otherwise the title decides it.</summary>
+    [Parameter] public string? FrozenSlug { get; set; }
+    /// <summary>The post being edited (null for a new post), so its own slug never counts as a clash.</summary>
+    [Parameter] public int? PostId { get; set; }
 
-    private bool _previewMode;
+    private enum EditorMode { Write, Split, Preview }
+    private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
+
     private EditContext _editContext = default!;
 
-    protected override void OnParametersSet()
+    private EditorMode _mode = EditorMode.Split;
+    private bool _syncScroll = true;
+    private ElementReference _contentField;
+    private bool _scrollSyncStarted;
+    private bool _disposed;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _scrollSync;
+    private string _slugPreview = string.Empty;
+    private string? _renderedFor;
+    private string _renderedHtml = string.Empty;
+
+    private string SlugText
+    {
+        get
+        {
+            var slug = FrozenSlug ?? _slugPreview;
+            return string.IsNullOrEmpty(slug) ? "…" : slug;
+        }
+    }
+
+    private int WordCount =>
+        Model.Content.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries).Length;
+
+    private IReadOnlyList<string> SelectedTagNames =>
+        Tags?.Where(t => Model.TagIds.Contains(t.Id)).Select(t => t.Name).ToList() ?? [];
+
+    /// <summary>Sanitised HTML for the preview, re-rendered only when the Markdown changes.</summary>
+    private string RenderedContent
+    {
+        get
+        {
+            if (!string.Equals(_renderedFor, Model.Content, StringComparison.Ordinal))
+            {
+                _renderedHtml = PrefixPreviewIds(MarkdownRenderer.Render(Model.Content));
+                _renderedFor = Model.Content;
+            }
+            return _renderedHtml;
+        }
+    }
+
+    // Markdig's heading/footnote ids (e.g. "## Post content" -> id="post-content") would clash with
+    // the form's own ids on this page, so the preview's ids and in-page links get a prefix. Only
+    // real tags are touched (text-node '<' is escaped), and only a fixed literal is inserted.
+    private static string PrefixPreviewIds(string html) =>
+        TagPattern.Replace(html, tag => tag.Value
+            .Replace(" id=\"", " id=\"preview-", StringComparison.Ordinal)
+            .Replace(" href=\"#", " href=\"#preview-", StringComparison.Ordinal));
+
+    // Not [GeneratedRegex]: source generators can't see the Razor-generated partial class.
+    private static readonly Regex TagPattern = new("<[a-zA-Z][^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+    private async Task RefreshSlugPreviewAsync()
+    {
+        if (FrozenSlug is not null)
+        {
+            return;
+        }
+
+        var title = Model.Title;
+        try
+        {
+            var slug = await PostService.GetSlugPreviewAsync(title, PostId);
+            if (title == Model.Title)
+            {
+                _slugPreview = slug; // ignore answers overtaken by a newer title
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Previewing the post's slug failed");
+            _slugPreview = string.Empty;
+        }
+    }
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
+    {
+        if (e.FieldIdentifier.FieldName == nameof(PostInputDto.Title))
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await RefreshSlugPreviewAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private void NotifyContentChanged() =>
+        _editContext.NotifyFieldChanged(_editContext.Field(nameof(PostInputDto.Content)));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The content field exists only once tags have loaded, so start on the first render that has it.
+        if (_scrollSyncStarted || Tags is null)
+        {
+            return;
+        }
+
+        _scrollSyncStarted = true;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Admin/PostEditor.razor.js");
+            _scrollSync = await _module.InvokeAsync<IJSObjectReference>("attachScrollSync", _contentField);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away mid-start; nothing to sync.
+        }
+        catch (Exception ex)
+        {
+            // Scroll sync is a nicety: never let it take the circuit (and the unsaved post) down.
+            Logger.LogWarning(ex, "Starting the editor's scroll sync failed");
+        }
+        finally
+        {
+            if (_disposed)
+            {
+                // Navigated away while the module loaded: release whatever arrived late.
+                await DisposeAsync();
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_editContext is not null)
+        {
+            _editContext.OnFieldChanged -= OnFieldChanged;
+        }
+        await ReleaseAsync(_scrollSync, sync => sync.InvokeVoidAsync("dispose"));
+        _scrollSync = null;
+        await ReleaseAsync(_module, null);
+        _module = null;
+    }
+
+    // Each reference is released on its own, so one failing never strands the other.
+    private async Task ReleaseAsync(IJSObjectReference? reference, Func<IJSObjectReference, ValueTask>? beforeDispose)
+    {
+        if (reference is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (beforeDispose is not null)
+            {
+                await beforeDispose(reference);
+            }
+            await reference.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser is gone, and its listeners with it.
+        }
+        catch (Exception ex) when (ex is JSException or TaskCanceledException)
+        {
+            Logger.LogWarning(ex, "Stopping the editor's scroll sync failed");
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
     {
         // Own the EditContext so tag checkboxes (not Input* components) can report changes.
         if (_editContext is null || !ReferenceEquals(_editContext.Model, Model))
         {
+            if (_editContext is not null)
+            {
+                _editContext.OnFieldChanged -= OnFieldChanged;
+            }
             _editContext = new EditContext(Model);
+            _editContext.OnFieldChanged += OnFieldChanged;
+            await RefreshSlugPreviewAsync();
         }
     }
 

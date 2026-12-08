@@ -25,6 +25,8 @@ public abstract class AdminPageTestContext : BunitContext
         Services.AddSingleton(TagService.Object);
         Services.AddSingleton(new Mock<ITagRepository>(MockBehavior.Strict).Object);
         Services.AddValidatorsFromAssemblyContaining<CreatePostDtoValidator>();
+        // The post editor imports its scroll-sync module; bUnit has no browser to run it.
+        JSInterop.Mode = JSRuntimeMode.Loose;
 
         this.AddAuthorization().SetAuthorized("admin@example.com");
     }

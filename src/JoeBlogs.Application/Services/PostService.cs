@@ -73,9 +73,15 @@ public class PostService : IPostService
                 Content = post.Content,
                 DisplayInFull = post.DisplayInFull,
                 IsPublished = post.IsPublished,
-                TagIds = post.PostTags.Select(pt => pt.TagId).ToList()
+                TagIds = post.PostTags.Select(pt => pt.TagId).ToList(),
+                FrozenSlug = post.IsSlugFrozen ? post.Slug : null
             };
     }
+
+    public async Task<string> GetSlugPreviewAsync(string title, int? postId) =>
+        string.IsNullOrEmpty(Slug.Generate(title, PostRules.SlugMaxLength))
+            ? string.Empty
+            : await GenerateUniqueSlugAsync(title.Trim(), excludingPostId: postId);
 
     public async Task<ServiceResult<PostDto>> CreatePostAsync(CreatePostDto dto)
     {

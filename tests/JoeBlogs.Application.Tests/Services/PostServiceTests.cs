@@ -116,12 +116,46 @@ public class PostServiceTests
         dto.DisplayInFull.Should().BeTrue();
         dto.IsPublished.Should().BeTrue();
         dto.TagIds.Should().Equal(9);
+        dto.FrozenSlug.Should().Be("edit-me");
+    }
+
+    [Fact]
+    public async Task GetPostForEditAsync_leaves_FrozenSlug_null_for_a_never_published_draft()
+    {
+        _posts.Setup(p => p.GetByIdAsync(7)).ReturnsAsync(Draft(7, "Still drafting"));
+
+        var dto = await _sut.GetPostForEditAsync(7);
+
+        dto!.FrozenSlug.Should().BeNull();
     }
 
     [Fact]
     public async Task GetPostForEditAsync_returns_null_when_missing()
     {
         (await _sut.GetPostForEditAsync(404)).Should().BeNull();
+    }
+
+    #endregion
+
+    #region Slug preview
+
+    [Theory]
+    [InlineData(false, false, "my-post")]
+    [InlineData(true, false, "my-post-2")]
+    [InlineData(true, true, "my-post-3")]
+    public async Task GetSlugPreviewAsync_returns_the_slug_saving_would_give(bool baseTaken, bool secondTaken, string expected)
+    {
+        _posts.Setup(p => p.SlugExistsAsync("my-post", 5)).ReturnsAsync(baseTaken);
+        _posts.Setup(p => p.SlugExistsAsync("my-post-2", 5)).ReturnsAsync(secondTaken);
+
+        (await _sut.GetSlugPreviewAsync("My post", 5)).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task GetSlugPreviewAsync_is_empty_for_a_title_with_nothing_usable()
+    {
+        (await _sut.GetSlugPreviewAsync("!!!", null)).Should().BeEmpty();
+        _posts.Verify(p => p.SlugExistsAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
     }
 
     #endregion
