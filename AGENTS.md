@@ -43,7 +43,7 @@ JoeBlogs/
 │   ├── JoeBlogs.Application/         # Application layer (depends on Domain)
 │   │   ├── DTOs/                     # PostDto, PostSummaryDto, PostInputDto → CreatePostDto/UpdatePostDto, CreateTagDto, TagDto,
 │   │   │                             #   PostDayGroupDto, PublishedPostDto, PostNavLinkDto
-│   │   ├── Interfaces/               # IPostService, ITagService, IPostRepository, ITagRepository
+│   │   ├── Interfaces/               # IPostService (incl. GetSlugPreviewAsync), ITagService, IPostRepository, ITagRepository
 │   │   ├── Services/                 # PostService, TagService
 │   │   ├── Validation/               # PostInputValidator (Create/UpdatePostDtoValidator), CreateTagDtoValidator, ValidationRuleSets
 │   │   ├── ServiceResult.cs          # Success / per-field errors / not found
@@ -64,7 +64,9 @@ JoeBlogs/
 │       │   └── MarkdownRenderer.cs   # Shared Markdig pipeline + HtmlSanitizer allow-list (YouTube embeds only)
 │       ├── Components/
 │       │   ├── Admin/
-│       │   │   └── PostEditor.razor      # Shared post form bound to PostInputDto (Create/UpdatePostDto); write/preview, tags, toggles
+│       │   │   ├── PostEditor.razor      # Shared post form bound to PostInputDto (Create/UpdatePostDto); write/preview, tags, toggles;
+│       │   │   │                         #   Write/Split/Preview (Split default) with a live "as published" preview
+│       │   │   └── PostEditor.razor.js   # Split-view scroll sync (preview follows the Markdown textarea)
 │       │   ├── Forms/
 │       │   │   └── FluentValidationValidator.cs  # EditForm ↔ FluentValidation bridge; shows service errors via ServerErrors
 │       │   ├── Blog/                 # PostCard, TagCloud, TagPill
@@ -85,12 +87,12 @@ JoeBlogs/
 │       └── Program.cs                # Composition root: AddApplication/AddInfrastructure, auth, InitialiseDatabaseAsync
 ├── tests/
 │   ├── JoeBlogs.Domain.Tests/        # Entities + rules (xUnit + FluentAssertions) — 52 tests
-│   ├── JoeBlogs.Application.Tests/   # Services + validators (Moq repositories, FakeTimeProvider) — 56 tests
+│   ├── JoeBlogs.Application.Tests/   # Services + validators (Moq repositories, FakeTimeProvider) — 61 tests
 │   ├── JoeBlogs.Infrastructure.Tests/ # 73 tests: repository contracts run on SQLite AND PostgreSQL (Testcontainers),
 │   │                                 #   migration checks, seeder, DbContext constraints
-│   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, MarkdownRenderer, auth — 139 tests
+│   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, MarkdownRenderer, auth — 148 tests
 │   ├── JoeBlogs.Architecture.Tests/  # NetArchTest layer-dependency rules — 6 tests
-│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 27 tests
+│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 30 tests
 ├── .github/
 │   ├── agents/                       # Custom Copilot agents (update-docs)
 │   └── workflows/                    # tests.yml (PRs, main, called by deploy), deploy.yml, infra.yml,
@@ -169,6 +171,8 @@ JoeBlogs/
 - **Entity Framework**: Repositories accept `IDbContextFactory<BlogDbContext>` and create/dispose a short-lived context per method (Blazor Server concurrency safety). Read-only methods use `.AsNoTracking()`. Saving a post is one repository call (`AddAsync`/`UpdateAsync(post, tagIds)`) that loads the requested tags in a single query (throwing on unknown ids), syncs the join rows and returns the post with tag names loaded — no per-tag lookups or read-back. Deletes use `ExecuteDeleteAsync` and rely on the DB's `ON DELETE CASCADE` for `PostTags`.
 - **Rendering modes**: Public pages and both layouts are static SSR — do not add `@rendermode` to them. Admin pages use `@rendermode InteractiveServer`. Use `NavigationManager.NotFound()` for 404s.
 - **Start-up**: `Program.cs` calls `app.Services.InitialiseDatabaseAsync(seedSampleData: app.Environment.IsDevelopment())`: migrations run in every environment; sample data is seeded only in Development and only into an empty database.
+- **Post editor**: `PostEditor` offers Write / Split / Preview (Split by default; the content field spans a form widened to 1280px while other fields keep 760px), the preview renders as the published post (title, Draft/Published, read time, body, "filed under" tags) and shows `/blog/{slug}` (`UpdatePostDto.FrozenSlug` once published, else `IPostService.GetSlugPreviewAsync(title, postId)` — the slug saving would give, clash suffix included — refreshed when the title changes), heading/footnote ids in the preview are prefixed `preview-` so they never clash with the form's ids, the textarea binds on `oninput` (`Program.cs` raises SignalR's `MaximumReceiveMessageSize` to 512 KB so long posts don't drop the circuit), and `PostEditor.razor.js` syncs the preview's scroll to the textarea's while "Sync scroll" is ticked.
+- **Scoped CSS and child components**: An element rendered by another component (e.g. the `<form>` that `EditForm` renders) carries no scope attribute, so a plain scoped selector never matches it. The same goes for classes passed to `InputText`/`InputTextArea`/`ValidationMessage`. Style them through `::deep` from a wrapper element in your own markup (as `PostEditor` does: `.jb-admin-editor ::deep .jb-admin-form`, `.jb-admin-input`, `.jb-admin-validation`, …).
 - **Responsive CSS**: Mobile-first responsive design using `@media (max-width: 768px)` breakpoint across layout and component CSS files. Layout collapses from two-column grid to single-column on mobile, sidebar is fully hidden (`display: none`), header subhead links wrap to a separate line, and component spacing/sizing adapts.
 - **Auth model** (Phase 4a): Microsoft Entra ID via `Microsoft.Identity.Web` (OIDC + cookie auth). Admin pages live under `Components/Pages/Admin/` and carry `[Authorize(Policy = "AdminOnly")]`. The `AdminOnly` policy is satisfied by `EmailAllowListHandler`, which checks the signed-in user's `email` / `preferred_username` / `upn` claim (case-insensitive) against `Admin:AllowedEmails` from configuration. Real values for `AzureAd:*` and `Admin:AllowedEmails` are supplied via `dotnet user-secrets` locally and Azure App Service config in production — never committed. When the policy fails, the cookie auth handler's `AccessDeniedPath` is set to `/admin/access-denied`, which renders `Pages/Admin/AccessDenied.razor` (a routable, anonymous-accessible page). Sign-in/sign-out URLs are `/MicrosoftIdentity/Account/SignIn` and `/MicrosoftIdentity/Account/SignOut` (provided by `Microsoft.Identity.Web.UI` controllers, mapped via `app.MapControllers()`).
 
