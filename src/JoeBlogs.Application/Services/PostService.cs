@@ -214,6 +214,7 @@ public class PostService : IPostService
         DisplayInFull = post.DisplayInFull,
         IsPublished = post.IsPublished,
         PublishedAt = post.PublishedAt,
+        IsSlugFrozen = post.IsSlugFrozen,
         CreatedAt = post.CreatedAt,
         UpdatedAt = post.UpdatedAt,
         ReadTimeMinutes = ReadTime.Minutes(post.Content),

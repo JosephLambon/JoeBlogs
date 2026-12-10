@@ -8,6 +8,7 @@
 @inject IJSRuntime JS
 @inject ILogger<PostEditor> Logger
 @inject IPostService PostService
+@inject TimeProvider Clock
 
 @if (Tags is null)
 {
@@ -145,7 +146,7 @@ else
                 <InputCheckbox @bind-Value="Model.IsPublished" />
                 Publish immediately
             </label>
-            <p class="jb-admin-hint">Leave unchecked to save as a draft.</p>
+            <p class="jb-admin-hint">Leave unchecked to save as a draft.@(AutoSave ? $" Auto-save never publishes or unpublishes: click {SubmitLabel} for that." : null)</p>
         </div>
 
         @* Sticks to the bottom of the window, so saving never needs a scroll past a long post;
@@ -160,6 +161,10 @@ else
                     @if (HasUnsavedChanges)
                     {
                         <span class="jb-admin-unsaved">Unsaved changes</span>
+                    }
+                    else if (SaveCount > 0)
+                    {
+                        <span class="jb-admin-saved">All changes saved</span>
                     }
                 </p>
             </div>
@@ -189,12 +194,22 @@ else
     [Parameter] public string? FrozenSlug { get; set; }
     /// <summary>The post being edited (null for a new post), so its own slug never counts as a clash.</summary>
     [Parameter] public int? PostId { get; set; }
+    /// <summary>Incremented by the page each time a save succeeds; the values submitted for it then count as saved.</summary>
+    [Parameter] public int SaveCount { get; set; }
+    /// <summary>Submits unsaved, valid changes every few seconds. Never changes whether the post is published.</summary>
+    [Parameter] public bool AutoSave { get; set; }
+
+    private static readonly TimeSpan AutoSaveInterval = TimeSpan.FromSeconds(5);
 
     private enum EditorMode { Write, Split, Preview }
     private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
 
     private EditContext _editContext = default!;
     private FormValues _savedValues;
+    private FormValues? _submittedValues;
+    private int _seenSaveCount;
+    private bool _saving;
+    private PeriodicTimer? _autoSaveTimer;
 
     private EditorMode _mode = EditorMode.Split;
     private bool _syncScroll = true;
@@ -329,6 +344,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        _autoSaveTimer?.Dispose();
         if (_editContext is not null)
         {
             _editContext.OnFieldChanged -= OnFieldChanged;
@@ -379,6 +395,58 @@ else
             _editContext.OnFieldChanged += OnFieldChanged;
             await RefreshSlugPreviewAsync();
         }
+
+        if (SaveCount != _seenSaveCount)
+        {
+            _seenSaveCount = SaveCount;
+            if (_submittedValues is { } submitted)
+            {
+                _savedValues = submitted;
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (AutoSave)
+        {
+            _autoSaveTimer = new PeriodicTimer(AutoSaveInterval, Clock);
+            _ = RunAutoSaveAsync(_autoSaveTimer);
+        }
+    }
+
+    private async Task RunAutoSaveAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            // Ends when DisposeAsync disposes the timer.
+            while (await timer.WaitForNextTickAsync())
+            {
+                await InvokeAsync(AutoSaveAsync);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Fire-and-forget: log rather than lose it. The manual save still works.
+            Logger.LogError(ex, "The editor's auto-save stopped");
+        }
+    }
+
+    private async Task AutoSaveAsync()
+    {
+        // Values that already failed wait for the next edit rather than retrying (and logging) every tick;
+        // publishing or unpublishing is left to an explicit save.
+        if (_disposed || _saving || !HasUnsavedChanges || CurrentValues == _submittedValues
+            || Model.IsPublished != _savedValues.IsPublished)
+        {
+            return;
+        }
+
+        if (_editContext.Validate())
+        {
+            await HandleValidSubmitAsync();
+        }
+        StateHasChanged();
     }
 
     private void ToggleTag(int tagId, bool isChecked)
@@ -401,9 +469,22 @@ else
 
     private async Task HandleValidSubmitAsync()
     {
-        if (OnValidSubmit.HasDelegate)
+        // One save at a time, so the values recorded below are the ones the page is saving.
+        if (_saving || !OnValidSubmit.HasDelegate)
         {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            // Taken before the page saves: edits typed while it awaits the database stay unsaved.
+            _submittedValues = CurrentValues;
             await OnValidSubmit.InvokeAsync();
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 }
