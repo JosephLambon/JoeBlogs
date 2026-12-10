@@ -8,6 +8,7 @@
 @inject IJSRuntime JS
 @inject ILogger<PostEditor> Logger
 @inject IPostService PostService
+@inject TimeProvider Clock
 
 @if (Tags is null)
 {
@@ -145,7 +146,7 @@ else
                 <InputCheckbox @bind-Value="Model.IsPublished" />
                 Publish immediately
             </label>
-            <p class="jb-admin-hint">Leave unchecked to save as a draft.</p>
+            <p class="jb-admin-hint">Leave unchecked to save as a draft.@(AutoSave ? $" Drafts auto-save; publishing, unpublishing and edits to a published post wait for {SubmitLabel}." : null)</p>
         </div>
 
         @* Sticks to the bottom of the window, so saving never needs a scroll past a long post;
@@ -160,6 +161,10 @@ else
                     @if (HasUnsavedChanges)
                     {
                         <span class="jb-admin-unsaved">Unsaved changes</span>
+                    }
+                    else if (_hasSaved)
+                    {
+                        <span class="jb-admin-saved">All changes saved</span>
                     }
                 </p>
             </div>
@@ -184,17 +189,27 @@ else
     /// <summary>Per-field errors returned by the service on save.</summary>
     [Parameter] public IReadOnlyDictionary<string, string[]>? ServerErrors { get; set; }
     [Parameter] public bool IsSubmitting { get; set; }
-    [Parameter] public EventCallback OnValidSubmit { get; set; }
+    /// <summary>Saves the form; the page calls <see cref="SaveAttempt.MarkSaved"/> when the save succeeded.</summary>
+    [Parameter] public EventCallback<SaveAttempt> OnValidSubmit { get; set; }
     /// <summary>The slug readers already use, once publication has frozen it; otherwise the title decides it.</summary>
     [Parameter] public string? FrozenSlug { get; set; }
     /// <summary>The post being edited (null for a new post), so its own slug never counts as a clash.</summary>
     [Parameter] public int? PostId { get; set; }
+    /// <summary>Submits a draft's unsaved, valid changes every few seconds. Never touches a published post, nor publishes one.</summary>
+    [Parameter] public bool AutoSave { get; set; }
+
+    private static readonly TimeSpan AutoSaveInterval = TimeSpan.FromSeconds(5);
 
     private enum EditorMode { Write, Split, Preview }
     private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
 
     private EditContext _editContext = default!;
     private FormValues _savedValues;
+    private FormValues? _submittedValues;
+    private bool _hasSaved;
+    private bool _saving;
+    private bool _saveAgain;
+    private PeriodicTimer? _autoSaveTimer;
 
     private EditorMode _mode = EditorMode.Split;
     private bool _syncScroll = true;
@@ -329,6 +344,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        _autoSaveTimer?.Dispose();
         if (_editContext is not null)
         {
             _editContext.OnFieldChanged -= OnFieldChanged;
@@ -381,6 +397,53 @@ else
         }
     }
 
+    protected override void OnInitialized()
+    {
+        if (AutoSave)
+        {
+            _autoSaveTimer = new PeriodicTimer(AutoSaveInterval, Clock);
+            _ = RunAutoSaveAsync(_autoSaveTimer);
+        }
+    }
+
+    private async Task RunAutoSaveAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            // Ends when DisposeAsync disposes the timer.
+            while (await timer.WaitForNextTickAsync())
+            {
+                await InvokeAsync(AutoSaveAsync);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The circuit closed between a tick and its dispatch: nothing left to save from.
+        }
+        catch (Exception ex)
+        {
+            // Fire-and-forget: log rather than lose it. The manual save still works.
+            Logger.LogError(ex, "The editor's auto-save stopped");
+        }
+    }
+
+    private async Task AutoSaveAsync()
+    {
+        // Values that already failed wait for the next edit rather than retrying (and logging) every tick.
+        // Only drafts: a published post's half-typed edit would go live, and publishing needs a deliberate save.
+        if (_disposed || _saving || !HasUnsavedChanges || CurrentValues == _submittedValues
+            || Model.IsPublished || _savedValues.IsPublished)
+        {
+            return;
+        }
+
+        if (_editContext.Validate())
+        {
+            await HandleValidSubmitAsync();
+        }
+        StateHasChanged();
+    }
+
     private void ToggleTag(int tagId, bool isChecked)
     {
         if (isChecked)
@@ -401,9 +464,49 @@ else
 
     private async Task HandleValidSubmitAsync()
     {
-        if (OnValidSubmit.HasDelegate)
+        if (!OnValidSubmit.HasDelegate)
         {
-            await OnValidSubmit.InvokeAsync();
+            return;
         }
+
+        // One save at a time, so the values recorded below are the ones the page is saving.
+        // A save clicked meanwhile (auto-save leaves the button live until its render lands) runs next.
+        if (_saving)
+        {
+            _saveAgain = true;
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            do
+            {
+                _saveAgain = false;
+                // Taken before the page saves: edits typed while it awaits the database stay unsaved.
+                var submitted = CurrentValues;
+                _submittedValues = submitted;
+                var attempt = new SaveAttempt();
+                await OnValidSubmit.InvokeAsync(attempt);
+                if (attempt.Saved)
+                {
+                    // Told by the save itself, not by a later re-render, which the circuit may defer.
+                    _savedValues = submitted;
+                    _hasSaved = true;
+                }
+            }
+            while (_saveAgain && !_disposed && _editContext.Validate());
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    /// <summary>Passed to <see cref="OnValidSubmit"/>: the page marks it when the post was saved.</summary>
+    public sealed class SaveAttempt
+    {
+        public bool Saved { get; private set; }
+        public void MarkSaved() => Saved = true;
     }
 }
