@@ -5,6 +5,7 @@ using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Application.Validation;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 
 namespace JoeBlogs.Web.Tests.Components.Pages.Admin;
@@ -18,11 +19,14 @@ public abstract class AdminPageTestContext : BunitContext
 {
     protected Mock<IPostService> PostService { get; } = new();
     protected Mock<ITagService> TagService { get; } = new();
+    /// <summary>Drives the post editor's auto-save timer.</summary>
+    protected FakeTimeProvider Clock { get; } = new();
 
     protected AdminPageTestContext()
     {
         Services.AddSingleton(PostService.Object);
         Services.AddSingleton(TagService.Object);
+        Services.AddSingleton<TimeProvider>(Clock);
         Services.AddSingleton(new Mock<ITagRepository>(MockBehavior.Strict).Object);
         Services.AddValidatorsFromAssemblyContaining<CreatePostDtoValidator>();
         // The post editor imports its scroll-sync module; bUnit has no browser to run it.

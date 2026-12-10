@@ -73,25 +73,25 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
     [Fact]
     public async Task Draft_goes_live_when_published_keeps_its_url_when_retitled_and_goes_when_unpublished()
     {
-        await App.CreatePostAsync("Work in progress", "Draft body.", published: false);
-        var editor = await OpenAdminAsync("/admin/posts");
-        var row = editor.Locator("tr", new() { HasText = "Work in progress" });
-        await Expect(row).ToContainTextAsync("Draft");
+        var post = await App.CreatePostAsync("Work in progress", "Draft body.", published: false);
+        var editor = await OpenAdminAsync($"/admin/posts/edit/{post.Id}");
+        var save = editor.GetByRole(AriaRole.Button, new() { Name = "Update post" });
+        var saved = editor.Locator(".jb-admin-saved");
 
-        // Publish, via the list's Edit link.
-        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
+        // Publish: saving keeps the admin on the editor.
         await Expect(editor.Locator("#post-title")).ToHaveValueAsync("Work in progress");
         await editor.GetByLabel("Publish immediately").CheckAsync();
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
-        await Expect(editor).ToHaveURLAsync(new Regex("/admin/posts$"));
-        await Expect(row).ToContainTextAsync("Published");
+        await save.ClickAsync();
+        await Expect(saved).ToHaveTextAsync("All changes saved");
+        await Expect(editor).ToHaveURLAsync(new Regex($"/admin/posts/edit/{post.Id}$"));
         (await OpenAsync("/blog/work-in-progress")).Response!.Status.Should().Be(200);
 
-        // Retitle: the published URL must not change.
-        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
+        // Retitle: the published URL must not change, and the editor already shows the frozen one.
         await editor.Locator("#post-title").FillAsync("Finished article");
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
-        await Expect(editor).ToHaveURLAsync(new Regex("/admin/posts$"));
+        await editor.Locator("#post-title").BlurAsync();
+        await Expect(editor.Locator(".jb-admin-slug")).ToHaveTextAsync("/blog/work-in-progress");
+        await save.ClickAsync();
+        await Expect(saved).ToHaveTextAsync("All changes saved");
 
         var (reader, response) = await OpenAsync("/blog/work-in-progress");
         response!.Status.Should().Be(200);
@@ -99,14 +99,27 @@ public sealed class AdminPostTests(BlogAppFixture app) : E2ETest(app)
         (await OpenAsync("/blog/finished-article")).Response!.Status.Should().Be(404);
 
         // Unpublish: readers lose it again.
-        row = editor.Locator("tr", new() { HasText = "Finished article" });
-        await WaitForInteractiveAsync(editor, () => row.GetByRole(AriaRole.Link, new() { Name = "Edit" }).ClickAsync());
         await editor.GetByLabel("Publish immediately").UncheckAsync();
-        await editor.GetByRole(AriaRole.Button, new() { Name = "Update post" }).ClickAsync();
-        await Expect(row).ToContainTextAsync("Draft");
+        await save.ClickAsync();
+        await Expect(saved).ToHaveTextAsync("All changes saved");
         (await OpenAsync("/blog/work-in-progress")).Response!.Status.Should().Be(404);
         await reader.GotoAsync("/");
         await Expect(reader.Locator(".jb-title")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Edits_auto_save_without_clicking_save()
+    {
+        var post = await App.CreatePostAsync("Auto-saved", "First draft.", published: false);
+        var editor = await OpenAdminAsync($"/admin/posts/edit/{post.Id}");
+
+        await editor.Locator("#post-content").FillAsync("Second draft, never saved by hand.");
+        await Expect(editor.Locator(".jb-admin-unsaved")).ToHaveTextAsync("Unsaved changes");
+
+        // The editor auto-saves every five seconds.
+        await Expect(editor.Locator(".jb-admin-saved")).ToHaveTextAsync("All changes saved", new() { Timeout = 15_000 });
+        await editor.ReloadAsync();
+        await Expect(editor.Locator("#post-content")).ToHaveValueAsync("Second draft, never saved by hand.");
     }
 
     [Fact]

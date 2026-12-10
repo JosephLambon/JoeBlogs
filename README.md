@@ -11,7 +11,7 @@ A personal blog built with Blazor Web App (.NET 10) — Markdown posts, tag filt
 - **Rendered Markdown is sanitised.** Raw HTML in posts passes through an allow-list sanitiser; only HTTPS YouTube embeds survive as iframes.
 - **Stable URLs.** A post's slug follows its title until it is first published, then stays fixed. Clashing post slugs get a `-2` suffix; duplicate tags are rejected.
 - **Admin area** (`/admin/*`) is gated by Microsoft Entra ID sign-in plus an email allow-list. Authoring (create/edit/delete posts, manage tags) lives here, with validation shared between the forms and the services (FluentValidation).
-- **Live side-by-side editor.** The post editor offers Write / Split / Preview, Split by default: a live "as published" preview, with the post's URL, beside the Markdown, with optional scroll sync.
+- **Live side-by-side editor.** The post editor offers Write / Split / Preview, Split by default: a live "as published" preview, with the post's URL, beside the Markdown, with optional scroll sync. Editing a post saves in place, and drafts auto-save every 5 seconds (publishing, and edits to a published post, still take an explicit save).
 - **PostgreSQL via EF Core** using `IDbContextFactory` — required because Blazor Server circuits share state and need per-operation contexts.
 
 ## Architecture
@@ -25,7 +25,7 @@ Clean Architecture, four projects under `src/`, dependencies pointing inwards:
 | `JoeBlogs.Infrastructure` | EF Core, repositories, migrations, PostgreSQL |
 | `JoeBlogs.Web` | Blazor UI, auth, Markdown rendering; `Program.cs` is the composition root |
 
-Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency, and `JoeBlogs.E2E.Tests`, which drives the real app in headless Chromium (Playwright) — reading, tag filtering, 404s, Markdown sanitising, and the admin sign-in gate, sign-out, post/tag management and the side-by-side editor.
+Tests mirror this under `tests/` (xUnit + Moq + FluentAssertions + bUnit), plus `JoeBlogs.Architecture.Tests`, which fails if a layer takes a forbidden dependency, and `JoeBlogs.E2E.Tests`, which drives the real app in headless Chromium (Playwright) — reading, tag filtering, 404s, Markdown sanitising, and the admin sign-in gate, sign-out, post/tag management, the side-by-side editor and auto-save.
 
 ## Run locally
 

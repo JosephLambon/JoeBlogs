@@ -12,6 +12,8 @@ public class PostDto
     public bool DisplayInFull { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? PublishedAt { get; set; }
+    /// <summary>True once first publication has fixed the slug (see <c>Post.IsSlugFrozen</c>).</summary>
+    public bool IsSlugFrozen { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public int ReadTimeMinutes { get; set; }

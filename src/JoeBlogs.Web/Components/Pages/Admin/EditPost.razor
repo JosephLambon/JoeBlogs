@@ -7,7 +7,6 @@
 
 @inject IPostService PostService
 @inject ITagService TagService
-@inject NavigationManager Navigation
 @inject ILogger<EditPost> Logger
 
 <PageTitle>Admin · Edit post</PageTitle>
@@ -39,6 +38,7 @@ else
                 IsSubmitting="@_isSubmitting"
                 ErrorMessage="@_errorMessage"
                 ServerErrors="@_serverErrors"
+                AutoSave="true"
                 OnValidSubmit="HandleValidSubmitAsync" />
 }
 
@@ -68,23 +68,27 @@ else
         _loading = false;
     }
 
-    private async Task HandleValidSubmitAsync()
+    private async Task HandleValidSubmitAsync(PostEditor.SaveAttempt attempt)
     {
         if (_isSubmitting) return;
 
         _isSubmitting = true;
         _errorMessage = null;
+        _serverErrors = null; // shown errors always belong to the latest save
 
         try
         {
-            var result = await PostService.UpdatePostAsync(_model);
+            var result = await PostService.UpdatePostAsync(CopyOf(_model));
             if (result.Succeeded)
             {
-                Navigation.NavigateTo("/admin/posts");
-                return;
+                // Stay on the page: the editor counts what it submitted as saved.
+                attempt.MarkSaved();
+                if (result.Value!.IsSlugFrozen)
+                {
+                    _model.FrozenSlug = result.Value.Slug;
+                }
             }
-
-            if (result.IsNotFound)
+            else if (result.IsNotFound)
             {
                 // Deleted (e.g. in another tab) while this form was open.
                 _notFound = true;
@@ -103,4 +107,16 @@ else
 
         _isSubmitting = false;
     }
+
+    // The admin keeps typing while a save awaits the database, so the service gets the form as it was
+    // when save was pressed, never the live model (which it would validate and then save part-changed).
+    private static UpdatePostDto CopyOf(UpdatePostDto form) => new()
+    {
+        Id = form.Id,
+        Title = form.Title,
+        Content = form.Content,
+        DisplayInFull = form.DisplayInFull,
+        IsPublished = form.IsPublished,
+        TagIds = [.. form.TagIds]
+    };
 }
