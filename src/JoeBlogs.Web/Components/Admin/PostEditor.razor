@@ -162,7 +162,7 @@ else
                     {
                         <span class="jb-admin-unsaved">Unsaved changes</span>
                     }
-                    else if (SaveCount > 0)
+                    else if (_hasSaved)
                     {
                         <span class="jb-admin-saved">All changes saved</span>
                     }
@@ -189,13 +189,12 @@ else
     /// <summary>Per-field errors returned by the service on save.</summary>
     [Parameter] public IReadOnlyDictionary<string, string[]>? ServerErrors { get; set; }
     [Parameter] public bool IsSubmitting { get; set; }
-    [Parameter] public EventCallback OnValidSubmit { get; set; }
+    /// <summary>Saves the form; the page calls <see cref="SaveAttempt.MarkSaved"/> when the save succeeded.</summary>
+    [Parameter] public EventCallback<SaveAttempt> OnValidSubmit { get; set; }
     /// <summary>The slug readers already use, once publication has frozen it; otherwise the title decides it.</summary>
     [Parameter] public string? FrozenSlug { get; set; }
     /// <summary>The post being edited (null for a new post), so its own slug never counts as a clash.</summary>
     [Parameter] public int? PostId { get; set; }
-    /// <summary>Incremented by the page each time a save succeeds; the values submitted for it then count as saved.</summary>
-    [Parameter] public int SaveCount { get; set; }
     /// <summary>Submits a draft's unsaved, valid changes every few seconds. Never touches a published post, nor publishes one.</summary>
     [Parameter] public bool AutoSave { get; set; }
 
@@ -207,7 +206,7 @@ else
     private EditContext _editContext = default!;
     private FormValues _savedValues;
     private FormValues? _submittedValues;
-    private int _seenSaveCount;
+    private bool _hasSaved;
     private bool _saving;
     private bool _saveAgain;
     private PeriodicTimer? _autoSaveTimer;
@@ -396,15 +395,6 @@ else
             _editContext.OnFieldChanged += OnFieldChanged;
             await RefreshSlugPreviewAsync();
         }
-
-        if (SaveCount != _seenSaveCount)
-        {
-            _seenSaveCount = SaveCount;
-            if (_submittedValues is { } submitted)
-            {
-                _savedValues = submitted;
-            }
-        }
     }
 
     protected override void OnInitialized()
@@ -494,8 +484,16 @@ else
             {
                 _saveAgain = false;
                 // Taken before the page saves: edits typed while it awaits the database stay unsaved.
-                _submittedValues = CurrentValues;
-                await OnValidSubmit.InvokeAsync();
+                var submitted = CurrentValues;
+                _submittedValues = submitted;
+                var attempt = new SaveAttempt();
+                await OnValidSubmit.InvokeAsync(attempt);
+                if (attempt.Saved)
+                {
+                    // Told by the save itself, not by a later re-render, which the circuit may defer.
+                    _savedValues = submitted;
+                    _hasSaved = true;
+                }
             }
             while (_saveAgain && !_disposed && _editContext.Validate());
         }
@@ -503,5 +501,12 @@ else
         {
             _saving = false;
         }
+    }
+
+    /// <summary>Passed to <see cref="OnValidSubmit"/>: the page marks it when the post was saved.</summary>
+    public sealed class SaveAttempt
+    {
+        public bool Saved { get; private set; }
+        public void MarkSaved() => Saved = true;
     }
 }
