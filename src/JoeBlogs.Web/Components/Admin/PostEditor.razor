@@ -153,11 +153,18 @@ else
             <p class="jb-admin-error" role="alert">@ErrorMessage</p>
         }
 
+        @* Sticks to the bottom of the window, so saving never needs a scroll past a long post. *@
         <div class="jb-admin-actions-row">
+            <p class="jb-admin-status" role="status">
+                @if (HasUnsavedChanges)
+                {
+                    <span class="jb-admin-unsaved">Unsaved changes</span>
+                }
+            </p>
+            <a class="jb-admin-cancel" href="@CancelHref">Cancel</a>
             <button type="submit" class="jb-admin-submit" disabled="@IsSubmitting">
                 @(IsSubmitting ? SubmittingLabel : SubmitLabel)
             </button>
-            <a class="jb-admin-cancel" href="@CancelHref">Cancel</a>
         </div>
     </EditForm>
     </div>
@@ -185,6 +192,7 @@ else
     private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
 
     private EditContext _editContext = default!;
+    private FormValues _savedValues;
 
     private EditorMode _mode = EditorMode.Split;
     private bool _syncScroll = true;
@@ -205,6 +213,14 @@ else
             return string.IsNullOrEmpty(slug) ? "…" : slug;
         }
     }
+
+    // Compared by value, so an edit typed back to what was loaded no longer counts as unsaved.
+    private readonly record struct FormValues(string Title, string Content, bool DisplayInFull, bool IsPublished, string TagIds);
+
+    private FormValues CurrentValues =>
+        new(Model.Title, Model.Content, Model.DisplayInFull, Model.IsPublished, string.Join(',', Model.TagIds.Order()));
+
+    private bool HasUnsavedChanges => CurrentValues != _savedValues;
 
     private int WordCount =>
         Model.Content.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries).Length;
@@ -357,6 +373,7 @@ else
                 _editContext.OnFieldChanged -= OnFieldChanged;
             }
             _editContext = new EditContext(Model);
+            _savedValues = CurrentValues;
             _editContext.OnFieldChanged += OnFieldChanged;
             await RefreshSlugPreviewAsync();
         }
