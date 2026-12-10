@@ -38,7 +38,6 @@ else
                 IsSubmitting="@_isSubmitting"
                 ErrorMessage="@_errorMessage"
                 ServerErrors="@_serverErrors"
-                SaveCount="@_saveCount"
                 AutoSave="true"
                 OnValidSubmit="HandleValidSubmitAsync" />
 }
@@ -53,7 +52,6 @@ else
     private bool _isSubmitting;
     private string? _errorMessage;
     private IReadOnlyDictionary<string, string[]>? _serverErrors;
-    private int _saveCount;
 
     protected override async Task OnInitializedAsync()
     {
@@ -70,12 +68,13 @@ else
         _loading = false;
     }
 
-    private async Task HandleValidSubmitAsync()
+    private async Task HandleValidSubmitAsync(PostEditor.SaveAttempt attempt)
     {
         if (_isSubmitting) return;
 
         _isSubmitting = true;
         _errorMessage = null;
+        _serverErrors = null; // shown errors always belong to the latest save
 
         try
         {
@@ -83,8 +82,7 @@ else
             if (result.Succeeded)
             {
                 // Stay on the page: the editor counts what it submitted as saved.
-                _saveCount++;
-                _serverErrors = null;
+                attempt.MarkSaved();
                 if (result.Value!.IsSlugFrozen)
                 {
                     _model.FrozenSlug = result.Value.Slug;
