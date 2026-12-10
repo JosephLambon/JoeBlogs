@@ -139,8 +139,59 @@ public class EditPostTests : AdminPageTestContext
         var cut = RenderEdit();
         cut.Find("form").Submit();
 
-        cut.Find(".jb-admin-error").TextContent.Should().Be("Could not update the post. Please try again.");
+        // Inside the sticky save bar, so the message is on screen wherever the admin clicked save.
+        cut.Find(".jb-admin-actions-row .jb-admin-error").TextContent.Should().Be("Could not update the post. Please try again.");
         cut.Markup.Should().NotContain("Npgsql");
+    }
+
+    [Fact]
+    public void Action_bar_holds_cancel_then_update_and_reports_no_changes_until_an_edit()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+
+        var bar = cut.Find(".jb-admin-actions-row");
+        bar.QuerySelector("a.jb-admin-cancel")!.GetAttribute("href").Should().Be("/admin/posts");
+        bar.QuerySelector("button.jb-admin-submit")!.TextContent.Trim().Should().Be("Update post");
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Action_bar_reports_unsaved_changes_after_a_title_edit()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+
+        cut.Find(".jb-admin-actions-row .jb-admin-unsaved").TextContent.Should().Be("Unsaved changes");
+    }
+
+    [Fact]
+    public void Action_bar_reports_unsaved_changes_after_a_toggle_is_ticked()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find(".jb-admin-toggle input[type=checkbox]").Change(true);
+
+        cut.FindAll(".jb-admin-unsaved").Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Action_bar_clears_unsaved_changes_when_edits_are_reverted()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        cut.FindAll(".jb-admin-unsaved").Should().ContainSingle();
+        cut.Find("#post-title").Change("Existing");
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
+        cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(false);
+
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty();
     }
 
     [Fact]
