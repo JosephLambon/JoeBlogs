@@ -1,5 +1,6 @@
+/* Admin pages fill the window; side padding scales with its width so wide screens keep a margin. */
 .jb-admin-main {
-    padding: 40px var(--pad-page);
+    padding: 40px 8%;
     min-width: 0;
 }
 
