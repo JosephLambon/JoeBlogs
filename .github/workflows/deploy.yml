@@ -1,6 +1,10 @@
 name: Deploy
 
+# Every merge to main deploys; Run workflow re-deploys by hand. Either way the
+# test job runs first and the deploy job is skipped unless it passes.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
