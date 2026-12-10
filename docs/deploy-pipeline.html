@@ -112,7 +112,7 @@
 
   <section>
     <h2><span class="n">01</span> Triggered by merges to main</h2>
-    <p class="sub">Every push to main — i.e. every merged pull request — starts a run. <b>Run workflow</b> in the Actions tab still re-deploys by hand. A concurrency lock serialises releases so two runs can't overwrite each other mid-flight.</p>
+    <p class="sub">Every push to main — i.e. every merged pull request — starts a run. <b>Run workflow</b> on main in the Actions tab still re-deploys by hand; on any other branch it only runs the tests (<code>if: github.ref == 'refs/heads/main'</code> on the deploy job). A concurrency lock serialises releases so two runs can't overwrite each other mid-flight.</p>
 <pre><span class="k">on:</span>
   <span class="k">push:</span>
     <span class="k">branches:</span> [main]          <span class="c"># every merged PR</span>
@@ -126,13 +126,14 @@
     <span class="k">uses:</span> ./.github/workflows/tests.yml
   <span class="k">deploy:</span>
     <span class="k">needs:</span> test
+    <span class="k">if:</span> github.ref == 'refs/heads/main'   <span class="c"># only main ships</span>
     <span class="k">permissions:</span>
       <span class="k">id-token:</span> write         <span class="c"># OIDC login to Azure</span>
       <span class="k">contents:</span> read
       <span class="k">packages:</span> write         <span class="c"># push image to GHCR</span>
 
 <span class="k">concurrency:</span>
-  <span class="k">group:</span> deploy-production
+  <span class="k">group:</span> deploy-${{ github.ref }}    <span class="c"># per branch: a test-only run elsewhere never displaces main</span>
   <span class="k">cancel-in-progress:</span> <span class="k">false</span>   <span class="c"># in-flight deploy finishes, next queues</span></pre>
     <div class="note">
       <span class="tag">WHY</span>
@@ -236,7 +237,7 @@
         <tr><td class="t">1. Run <code>infra.yml</code></td><td class="t">Creates the Container App (placeholder image). Yields <code>app_name</code> + <code>resource_group_name</code> outputs.</td></tr>
         <tr><td class="t">2. Set the two variables in the <code>dev</code> Environment</td><td class="t">From the Terraform outputs. Federated cred already exists (infra's <code>dev</code>).</td></tr>
         <tr><td class="t">3. Make GHCR package public (after first <code>deploy.yml</code> push creates it)</td><td class="t">Container App can then pull.</td></tr>
-        <tr><td class="t">4. Run <code>deploy.yml</code></td><td class="t">Builds, pushes, rolls revision; first request runs EF migration against Neon.</td></tr>
+        <tr><td class="t">4. Merge to <code>main</code> (or run <code>deploy.yml</code> on main)</td><td class="t">Builds, pushes, rolls revision; first request runs EF migration against Neon.</td></tr>
       </table>
     </div>
   </section>
