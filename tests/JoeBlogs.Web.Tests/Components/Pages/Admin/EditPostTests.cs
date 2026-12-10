@@ -139,7 +139,8 @@ public class EditPostTests : AdminPageTestContext
         var cut = RenderEdit();
         cut.Find("form").Submit();
 
-        cut.Find(".jb-admin-error").TextContent.Should().Be("Could not update the post. Please try again.");
+        // Inside the sticky save bar, so the message is on screen wherever the admin clicked save.
+        cut.Find(".jb-admin-actions-row .jb-admin-error").TextContent.Should().Be("Could not update the post. Please try again.");
         cut.Markup.Should().NotContain("Npgsql");
     }
 

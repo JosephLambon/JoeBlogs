@@ -148,19 +148,21 @@ else
             <p class="jb-admin-hint">Leave unchecked to save as a draft.</p>
         </div>
 
-        @if (!string.IsNullOrEmpty(ErrorMessage))
-        {
-            <p class="jb-admin-error" role="alert">@ErrorMessage</p>
-        }
-
-        @* Sticks to the bottom of the window, so saving never needs a scroll past a long post. *@
+        @* Sticks to the bottom of the window, so saving never needs a scroll past a long post;
+           a failed save's message sits in it too, so it shows wherever the admin clicked. *@
         <div class="jb-admin-actions-row">
-            <p class="jb-admin-status" role="status">
-                @if (HasUnsavedChanges)
+            <div class="jb-admin-messages">
+                @if (!string.IsNullOrEmpty(ErrorMessage))
                 {
-                    <span class="jb-admin-unsaved">Unsaved changes</span>
+                    <p class="jb-admin-error" role="alert">@ErrorMessage</p>
                 }
-            </p>
+                <p class="jb-admin-status" role="status">
+                    @if (HasUnsavedChanges)
+                    {
+                        <span class="jb-admin-unsaved">Unsaved changes</span>
+                    }
+                </p>
+            </div>
             <a class="jb-admin-cancel" href="@CancelHref">Cancel</a>
             <button type="submit" class="jb-admin-submit" disabled="@IsSubmitting">
                 @(IsSubmitting ? SubmittingLabel : SubmitLabel)
