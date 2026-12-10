@@ -181,7 +181,43 @@ public class EditPostTests : AdminPageTestContext
     }
 
     [Fact]
-    public async Task Auto_save_never_publishes_or_unpublishes()
+    public async Task Auto_save_leaves_published_posts_alone_so_half_typed_edits_never_go_live()
+    {
+        SetupPost(d => d.IsPublished = true);
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Half-typed");
+        await TickAsync(cut);
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(false); // nor unpublishes it
+        await TickAsync(cut);
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
+        cut.FindAll(".jb-admin-unsaved").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Save_clicked_during_an_auto_save_runs_once_it_finishes()
+    {
+        SetupPost();
+        var autoSave = new TaskCompletionSource<ServiceResult<PostDto>>();
+        PostService.SetupSequence(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .Returns(autoSave.Task)
+            .ReturnsAsync(ServiceResult<PostDto>.Success(new PostDto { Id = 5 }));
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        await TickAsync(cut);
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(true);
+        cut.Find("form").Submit();
+        await cut.InvokeAsync(() => autoSave.SetResult(ServiceResult<PostDto>.Success(new PostDto { Id = 5 })));
+
+        cut.WaitForAssertion(() => PostService.Verify(s => s.UpdatePostAsync(
+            It.Is<UpdatePostDto>(d => d.Title == "Edited" && d.IsPublished)), Times.Once));
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Auto_save_never_publishes_a_draft()
     {
         SetupPost();
 
@@ -235,7 +271,7 @@ public class EditPostTests : AdminPageTestContext
         cut.Find("#post-title").Change("Edited");
         await DisposeComponentsAsync();
         Clock.Advance(TimeSpan.FromSeconds(5));
-        await Task.Yield();
+        await Renderer.Dispatcher.InvokeAsync(() => { });
 
         PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
     }
