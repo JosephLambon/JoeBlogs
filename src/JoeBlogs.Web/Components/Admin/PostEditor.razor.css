@@ -229,8 +229,15 @@
     border-top: 1px solid var(--rule);
 }
 
+.jb-admin-messages {
+    margin-right: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
 .jb-admin-status {
-    margin: 0 auto 0 0;
+    margin: 0;
     font-family: var(--font-meta);
     font-size: 12px;
     color: var(--ink-soft);
