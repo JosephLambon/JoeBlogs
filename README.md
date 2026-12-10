@@ -79,7 +79,7 @@ Hosted on **Azure Container Apps** + **Neon Postgres**, provisioned by Terraform
 - **Seeding only runs in Development** — every other environment starts empty and the owner authors via `/admin`. Even in Development the seeder only fills an empty database and never deletes anything.
 - **Single replica, no scale-to-zero in prod** — the admin pages use Blazor Server circuits (stateful WebSockets), so prod stays always-on (`min=1`); >1 replica would need a SignalR backplane. Public pages are static and hold no circuit.
 
-`tests.yml` runs the full suite (E2E included) on every pull request and push to `main`, and `deploy.yml` calls it first: no image is built unless every test passes. See `docs/` for the pipeline diagrams.
+`tests.yml` runs the full suite (E2E included) on every pull request. `deploy.yml` runs on every merge into `main` (or by hand on `main`) and calls `tests.yml` first: if any test fails the deploy job is skipped, so no image is built or deployed. See `docs/` for the pipeline diagrams.
 
 ## License
 
