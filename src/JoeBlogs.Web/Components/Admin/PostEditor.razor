@@ -146,7 +146,7 @@ else
                 <InputCheckbox @bind-Value="Model.IsPublished" />
                 Publish immediately
             </label>
-            <p class="jb-admin-hint">Leave unchecked to save as a draft.@(AutoSave ? $" Auto-save never publishes or unpublishes: click {SubmitLabel} for that." : null)</p>
+            <p class="jb-admin-hint">Leave unchecked to save as a draft.@(AutoSave ? $" Drafts auto-save; publishing, unpublishing and edits to a published post wait for {SubmitLabel}." : null)</p>
         </div>
 
         @* Sticks to the bottom of the window, so saving never needs a scroll past a long post;
@@ -196,7 +196,7 @@ else
     [Parameter] public int? PostId { get; set; }
     /// <summary>Incremented by the page each time a save succeeds; the values submitted for it then count as saved.</summary>
     [Parameter] public int SaveCount { get; set; }
-    /// <summary>Submits unsaved, valid changes every few seconds. Never changes whether the post is published.</summary>
+    /// <summary>Submits a draft's unsaved, valid changes every few seconds. Never touches a published post, nor publishes one.</summary>
     [Parameter] public bool AutoSave { get; set; }
 
     private static readonly TimeSpan AutoSaveInterval = TimeSpan.FromSeconds(5);
@@ -209,6 +209,7 @@ else
     private FormValues? _submittedValues;
     private int _seenSaveCount;
     private bool _saving;
+    private bool _saveAgain;
     private PeriodicTimer? _autoSaveTimer;
 
     private EditorMode _mode = EditorMode.Split;
@@ -425,6 +426,10 @@ else
                 await InvokeAsync(AutoSaveAsync);
             }
         }
+        catch (ObjectDisposedException)
+        {
+            // The circuit closed between a tick and its dispatch: nothing left to save from.
+        }
         catch (Exception ex)
         {
             // Fire-and-forget: log rather than lose it. The manual save still works.
@@ -434,10 +439,10 @@ else
 
     private async Task AutoSaveAsync()
     {
-        // Values that already failed wait for the next edit rather than retrying (and logging) every tick;
-        // publishing or unpublishing is left to an explicit save.
+        // Values that already failed wait for the next edit rather than retrying (and logging) every tick.
+        // Only drafts: a published post's half-typed edit would go live, and publishing needs a deliberate save.
         if (_disposed || _saving || !HasUnsavedChanges || CurrentValues == _submittedValues
-            || Model.IsPublished != _savedValues.IsPublished)
+            || Model.IsPublished || _savedValues.IsPublished)
         {
             return;
         }
@@ -469,18 +474,30 @@ else
 
     private async Task HandleValidSubmitAsync()
     {
-        // One save at a time, so the values recorded below are the ones the page is saving.
-        if (_saving || !OnValidSubmit.HasDelegate)
+        if (!OnValidSubmit.HasDelegate)
         {
+            return;
+        }
+
+        // One save at a time, so the values recorded below are the ones the page is saving.
+        // A save clicked meanwhile (auto-save leaves the button live until its render lands) runs next.
+        if (_saving)
+        {
+            _saveAgain = true;
             return;
         }
 
         _saving = true;
         try
         {
-            // Taken before the page saves: edits typed while it awaits the database stay unsaved.
-            _submittedValues = CurrentValues;
-            await OnValidSubmit.InvokeAsync();
+            do
+            {
+                _saveAgain = false;
+                // Taken before the page saves: edits typed while it awaits the database stay unsaved.
+                _submittedValues = CurrentValues;
+                await OnValidSubmit.InvokeAsync();
+            }
+            while (_saveAgain && !_disposed && _editContext.Validate());
         }
         finally
         {
