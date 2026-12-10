@@ -179,4 +179,17 @@ public class NewPostTests : AdminPageTestContext
 
     private void SetupTags(params TagDto[] tags) =>
         TagService.Setup(s => s.GetAllTagsAsync()).ReturnsAsync(tags);
+
+    [Fact]
+    public void NewPost_never_auto_saves()
+    {
+        SetupTags();
+
+        var cut = Render<NewPost>();
+        cut.Find("#post-title").Change("A title");
+        cut.Find("#post-content").Input("Some content");
+        Clock.Advance(TimeSpan.FromSeconds(10));
+
+        PostService.Verify(s => s.CreatePostAsync(It.IsAny<CreatePostDto>()), Times.Never);
+    }
 }

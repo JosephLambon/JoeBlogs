@@ -182,6 +182,7 @@ public class PostServiceTests
 
         result.Value!.IsPublished.Should().BeTrue();
         result.Value.PublishedAt.Should().Be(Now.UtcDateTime);
+        result.Value.IsSlugFrozen.Should().BeTrue();
     }
 
     [Fact]
@@ -281,6 +282,7 @@ public class PostServiceTests
         var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 5, Title = "New title", Content = "C" });
 
         result.Value!.Slug.Should().Be("new-title");
+        result.Value.IsSlugFrozen.Should().BeFalse();
         _posts.Verify(p => p.SlugExistsAsync("new-title", 5), Times.Once);
     }
 

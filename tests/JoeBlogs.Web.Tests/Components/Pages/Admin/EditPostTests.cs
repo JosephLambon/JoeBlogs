@@ -29,6 +29,13 @@ public class EditPostTests : AdminPageTestContext
 
     private IRenderedComponent<EditPost> RenderEdit() => Render<EditPost>(p => p.Add(c => c.Id, 5));
 
+    // Advances the auto-save clock, then waits for the renderer to run what the tick queued on it.
+    private async Task TickAsync(IRenderedComponent<EditPost> cut, int seconds = 5)
+    {
+        Clock.Advance(TimeSpan.FromSeconds(seconds));
+        await cut.InvokeAsync(() => { });
+    }
+
     [Fact]
     public void EditPost_renders_heading_and_update_label()
     {
@@ -74,11 +81,12 @@ public class EditPostTests : AdminPageTestContext
     }
 
     [Fact]
-    public void Submitting_edited_form_calls_update_and_navigates()
+    public void Submitting_edited_form_calls_update_and_stays_on_the_page()
     {
         SetupPost();
 
         var cut = RenderEdit();
+        var startUri = CurrentUri;
         cut.Find("#post-title").Change("Edited");
         cut.Find(".jb-admin-tag-list input[type=checkbox]").Change(true);
         cut.FindAll(".jb-admin-tag-list input[type=checkbox]")[1].Change(false);
@@ -86,7 +94,150 @@ public class EditPostTests : AdminPageTestContext
 
         PostService.Verify(s => s.UpdatePostAsync(It.Is<UpdatePostDto>(d =>
             d.Id == 5 && d.Title == "Edited" && d.TagIds.SequenceEqual(new[] { 1 }))), Times.Once);
-        CurrentUri.Should().EndWith("/admin/posts");
+        CurrentUri.Should().Be(startUri);
+        cut.Find("#post-title").GetAttribute("value").Should().Be("Edited");
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty();
+        cut.Find(".jb-admin-actions-row .jb-admin-saved").TextContent.Should().Be("All changes saved");
+    }
+
+    [Fact]
+    public void Every_save_in_a_row_counts_as_saved()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("First");
+        cut.Find("form").Submit();
+        cut.Find("#post-title").Change("Second");
+        cut.Find("form").Submit();
+
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty();
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public void Edits_typed_while_a_save_is_in_flight_stay_unsaved()
+    {
+        SetupPost();
+        var save = new TaskCompletionSource<ServiceResult<PostDto>>();
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>())).Returns(save.Task);
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("First");
+        cut.Find("form").Submit();
+        cut.Find("#post-title").Change("Second");
+        cut.InvokeAsync(() => save.SetResult(ServiceResult<PostDto>.Success(new PostDto { Id = 5 })));
+
+        cut.WaitForAssertion(() => cut.Find("button.jb-admin-submit").TextContent.Trim().Should().Be("Update post"));
+        cut.FindAll(".jb-admin-unsaved").Should().ContainSingle();
+        // The service saw the form as it was when save was pressed, not the live, still-changing model.
+        PostService.Verify(s => s.UpdatePostAsync(It.Is<UpdatePostDto>(d => d.Title == "First")), Times.Once);
+    }
+
+    [Fact]
+    public void First_publish_shows_the_now_frozen_slug()
+    {
+        SetupPost();
+        PostService.Setup(s => s.GetSlugPreviewAsync(It.IsAny<string>(), 5)).ReturnsAsync("existing");
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ReturnsAsync(ServiceResult<PostDto>.Success(new PostDto { Id = 5, Slug = "existing", IsSlugFrozen = true }));
+
+        var cut = RenderEdit();
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(true);
+        cut.Find("form").Submit();
+        cut.Find("#post-title").Change("Retitled");
+
+        cut.Find(".jb-admin-slug").TextContent.Should().Be("/blog/existing");
+        PostService.Verify(s => s.GetSlugPreviewAsync("Retitled", 5), Times.Never);
+    }
+
+    [Fact]
+    public async Task Auto_save_saves_unsaved_changes_every_five_seconds()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        await TickAsync(cut, 4);
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
+        await TickAsync(cut, 1);
+
+        cut.WaitForAssertion(() => cut.Find(".jb-admin-saved").TextContent.Should().Be("All changes saved"));
+        PostService.Verify(s => s.UpdatePostAsync(It.Is<UpdatePostDto>(d => d.Title == "Edited")), Times.Once);
+
+        await TickAsync(cut);
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Auto_save_does_nothing_without_changes()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        await TickAsync(cut, 15);
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Auto_save_never_publishes_or_unpublishes()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.FindAll(".jb-admin-toggle input[type=checkbox]")[1].Change(true);
+        await TickAsync(cut);
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
+        cut.FindAll(".jb-admin-unsaved").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Auto_save_skips_an_invalid_form()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("");
+        await TickAsync(cut);
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Auto_save_does_not_retry_values_that_already_failed()
+    {
+        SetupPost();
+        PostService.Setup(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()))
+            .ThrowsAsync(new Exception("database down"));
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        await TickAsync(cut);
+        cut.WaitForAssertion(() => cut.Find(".jb-admin-error").Should().NotBeNull());
+        await TickAsync(cut, 10);
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Once);
+
+        cut.Find("#post-title").Change("Edited again");
+        await TickAsync(cut);
+        cut.WaitForAssertion(() =>
+            PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Exactly(2)));
+    }
+
+    [Fact]
+    public async Task Auto_save_stops_when_the_page_is_disposed()
+    {
+        SetupPost();
+
+        var cut = RenderEdit();
+        cut.Find("#post-title").Change("Edited");
+        await DisposeComponentsAsync();
+        Clock.Advance(TimeSpan.FromSeconds(5));
+        await Task.Yield();
+
+        PostService.Verify(s => s.UpdatePostAsync(It.IsAny<UpdatePostDto>()), Times.Never);
     }
 
     [Fact]
