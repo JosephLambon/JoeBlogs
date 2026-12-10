@@ -1,11 +1,10 @@
 name: Tests
 
-# Runs on every pull request and push to main, and is called by deploy.yml so
-# nothing ships unless the full suite (including the Playwright E2E tests) passes.
+# Runs on every pull request, and is called by deploy.yml (which runs on every
+# push to main) so nothing ships unless the full suite, Playwright E2E tests
+# included, passes. No push trigger of its own: that would test main twice.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:
