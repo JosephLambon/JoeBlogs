@@ -12,14 +12,14 @@
     <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
     @if (Post.IsTruncated)
     {
-        <div class="jb-excerpt">
+        <div class="jb-excerpt jb-prose jb-prose-card">
             @((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))
             <p class="jb-readmore-row"><a href="/blog/@Post.Slug" class="jb-readmore">Read more &rarr;</a></p>
         </div>
     }
     else
     {
-        <div class="jb-body">@((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))</div>
+        <div class="jb-body jb-prose jb-prose-card">@((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))</div>
     }
 
     <div class="jb-meta">

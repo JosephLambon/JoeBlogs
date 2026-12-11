@@ -43,6 +43,20 @@ public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
     }
 
     [Fact]
+    public async Task Preview_headings_use_the_published_scale()
+    {
+        var page = await OpenAdminAsync("/admin/posts/new");
+        var preview = page.Locator(".jb-admin-preview");
+
+        await page.Locator("#post-title").FillAsync("Headings");
+        await page.Locator("#post-content").FillAsync(HeadingScale.Markdown);
+
+        await Expect(preview.Locator("h6")).ToHaveTextAsync("Six");
+        await HeadingScale.ShouldStepDownBelowTitleAsync(
+            preview.Locator(".jb-admin-published-title"), preview.Locator(".jb-admin-published-body"));
+    }
+
+    [Fact]
     public async Task Scrolling_the_markdown_scrolls_the_preview_until_sync_is_turned_off()
     {
         var page = await OpenAdminAsync("/admin/posts/new");
