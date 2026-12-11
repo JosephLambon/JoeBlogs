@@ -606,6 +606,7 @@ Global design system stylesheet with:
 - CSS reset and base styles
 - Blazor error boundary and form validation styles
 - Mobile-responsive overrides at 768px breakpoint: `--pad-page` reduces from 56px to 20px, `--gap-day` reduces from 48px to 32px
+- One heading scale for rendered Markdown (`.jb-prose`, `.jb-prose-card` for home cards) used by the post page, home cards and the editor preview: each level visibly smaller than the one above, all below the post/card title, tightened on mobile
 
 ### 36. App Shell — `src/JoeBlogs.Web/Components/App.razor`
 

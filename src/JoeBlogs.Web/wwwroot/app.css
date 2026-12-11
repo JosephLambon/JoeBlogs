@@ -71,8 +71,8 @@ h1, h2, h3, h4, h5, h6 { margin: 0; }
 p { margin: 0; }
 
 /* ───── Prose headings (rendered Markdown) ─────
-   One scale for the post page, the editor preview (.jb-prose) and home cards (.jb-prose-card).
-   Levels step down about 1.15× and every one stays below the title above them:
+   One scale for the post page and editor preview (.jb-prose) and home cards (.jb-prose .jb-prose-card).
+   Each level is visibly smaller than the one above, and every one stays below the title above them:
    the post title (34px, 26px on mobile) and the card title (22px). */
 .jb-prose {
     --prose-h1: 26px;
@@ -83,6 +83,7 @@ p { margin: 0; }
     --prose-h6: 15px;
 }
 
+/* Only resizes: use with .jb-prose, which applies the sizes. */
 .jb-prose-card {
     --prose-h1: 20px;
     --prose-h2: 18.5px;
