@@ -70,6 +70,49 @@ a:hover   { color: var(--link-hover); }
 h1, h2, h3, h4, h5, h6 { margin: 0; }
 p { margin: 0; }
 
+/* ───── Prose headings (rendered Markdown) ─────
+   One scale for the post page, the editor preview (.jb-prose) and home cards (.jb-prose-card).
+   Levels step down about 1.15× and every one stays below the title above them:
+   the post title (34px, 26px on mobile) and the card title (22px). */
+.jb-prose {
+    --prose-h1: 26px;
+    --prose-h2: 22px;
+    --prose-h3: 19px;
+    --prose-h4: 16.5px;
+    --prose-h5: 15px;
+    --prose-h6: 15px;
+}
+
+.jb-prose-card {
+    --prose-h1: 20px;
+    --prose-h2: 18.5px;
+    --prose-h3: 17px;
+    --prose-h4: 16px;
+    --prose-h5: 16px;
+    --prose-h6: 16px;
+}
+
+.jb-prose :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-body);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 1.7em 0 0.5em;
+}
+
+.jb-prose-card :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1em 0 0.35em;
+}
+
+.jb-prose > :is(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0; }
+
+.jb-prose h1 { font-size: var(--prose-h1); }
+.jb-prose h2 { font-size: var(--prose-h2); }
+.jb-prose h3 { font-size: var(--prose-h3); }
+.jb-prose h4 { font-size: var(--prose-h4); }
+.jb-prose h5 { font-size: var(--prose-h5); }
+.jb-prose h6 { font-size: var(--prose-h6); color: var(--ink-soft); }
+
 /* ───── Blazor error UI ───── */
 .blazor-error-boundary {
     background: #b32121;
@@ -90,5 +133,12 @@ h1:focus { outline: none; }
     :root {
         --pad-page: 20px;
         --gap-day: 32px;
+    }
+
+    /* The post title drops to 26px, so the post scale tightens below it. */
+    .jb-prose:not(.jb-prose-card) {
+        --prose-h1: 23px;
+        --prose-h2: 20.5px;
+        --prose-h3: 18px;
     }
 }

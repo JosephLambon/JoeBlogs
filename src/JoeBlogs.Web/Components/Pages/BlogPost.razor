@@ -22,7 +22,7 @@
         <p class="post-meta">
             <time datetime="@_post.PublishedAt?.ToString("yyyy-MM-dd")">@_post.PublishedAt?.ToString("d MMMM yyyy")</time> · @_post.ReadTimeMinutes min read
         </p>
-        <div class="post-body">@((MarkupString)_renderedHtml)</div>
+        <div class="post-body jb-prose">@((MarkupString)_renderedHtml)</div>
         @if (_post.Tags.Count > 0)
         {
             <div class="post-tagrow">
