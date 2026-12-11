@@ -41,17 +41,6 @@
     margin-bottom: 0;
 }
 
-.jb-excerpt ::deep h2,
-.jb-excerpt ::deep h3,
-.jb-body ::deep h2,
-.jb-body ::deep h3 {
-    font-family: var(--font-body);
-    font-size: 17px;
-    font-weight: 600;
-    margin: 0.8em 0 0.3em;
-    letter-spacing: -0.005em;
-}
-
 .jb-excerpt ::deep code,
 .jb-body ::deep code {
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
