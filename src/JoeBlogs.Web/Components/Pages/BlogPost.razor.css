@@ -35,12 +35,6 @@
     margin-bottom: 18px;
 }
 
-.post-body ::deep h2 {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 32px 0 12px;
-}
-
 .post-body ::deep code {
     font-family: var(--font-meta);
     font-size: 0.9em;

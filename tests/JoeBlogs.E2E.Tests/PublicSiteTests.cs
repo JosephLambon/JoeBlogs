@@ -180,6 +180,23 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
         }
     }
 
+    [Theory]
+    [InlineData("/blog/headings", 1280)]
+    [InlineData("/blog/headings", 375)]
+    [InlineData("/", 1280)]
+    public async Task Markdown_headings_step_down_visibly_and_stay_below_the_post_title(string path, int width)
+    {
+        await App.CreatePostAsync("Headings", HeadingScale.Markdown);
+        var page = await NewPageAsync();
+        await page.SetViewportSizeAsync(width, 800);
+
+        await page.GotoAsync(path);
+
+        var article = page.Locator("article");
+        await HeadingScale.ShouldStepDownBelowTitleAsync(
+            article.Locator(".post-title, .jb-title"), article.Locator(".post-body, .jb-body"));
+    }
+
     [Fact]
     public async Task Hostile_markdown_is_neutralised_and_safe_embeds_kept_on_the_home_and_post_pages()
     {

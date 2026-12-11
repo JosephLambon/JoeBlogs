@@ -83,7 +83,7 @@ JoeBlogs/
 │       │   │   └── Admin/                # AdminOnly + InteractiveServer: Dashboard, Posts, NewPost, EditPost, Tags;
 │       │   │                             #   AccessDenied (anonymous; cookie auth's AccessDeniedPath)
 │       │   ├── App.razor, Routes.razor, _Imports.razor
-│       ├── wwwroot/                  # Static assets (app.css design system)
+│       ├── wwwroot/                  # Static assets (app.css design system + `.jb-prose` Markdown heading scale)
 │       └── Program.cs                # Composition root: AddApplication/AddInfrastructure, auth, InitialiseDatabaseAsync
 ├── tests/
 │   ├── JoeBlogs.Domain.Tests/        # Entities + rules (xUnit + FluentAssertions) — 52 tests
@@ -92,7 +92,7 @@ JoeBlogs/
 │   │                                 #   migration checks, seeder, DbContext constraints
 │   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, MarkdownRenderer, auth — 164 tests
 │   ├── JoeBlogs.Architecture.Tests/  # NetArchTest layer-dependency rules — 6 tests
-│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 31 tests
+│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 35 tests
 ├── .github/
 │   ├── agents/                       # Custom Copilot agents (update-docs)
 │   └── workflows/                    # tests.yml (PRs, called by deploy), deploy.yml (push to main), infra.yml,
@@ -172,6 +172,7 @@ JoeBlogs/
 - **Rendering modes**: Public pages and both layouts are static SSR — do not add `@rendermode` to them. Admin pages use `@rendermode InteractiveServer`. Use `NavigationManager.NotFound()` for 404s.
 - **Start-up**: `Program.cs` calls `app.Services.InitialiseDatabaseAsync(seedSampleData: app.Environment.IsDevelopment())`: migrations run in every environment; sample data is seeded only in Development and only into an empty database.
 - **Post editor**: `PostEditor` offers Write / Split / Preview (Split by default; the content field spans the full width of a fluid form while other fields keep 760px — the admin layout fills the window with 8% side padding, `var(--pad-page)` on mobile), the preview renders as the published post (title, Draft/Published, read time, body, "filed under" tags) and shows `/blog/{slug}` (`UpdatePostDto.FrozenSlug` once published, else `IPostService.GetSlugPreviewAsync(title, postId)` — the slug saving would give, clash suffix included — refreshed when the title changes), heading/footnote ids in the preview are prefixed `preview-` so they never clash with the form's ids, the textarea binds on `oninput` (`Program.cs` raises SignalR's `MaximumReceiveMessageSize` to 512 KB so long posts don't drop the circuit), and `PostEditor.razor.js` syncs the preview's scroll to the textarea's while "Sync scroll" is ticked. Cancel and the submit button sit in a sticky save bar pinned to the bottom of the window, which shows "Unsaved changes" (a `role="status"` line) while any field differs from the values the form loaded with (typing an edit back clears it); a failed save's generic error (`role="alert"`) shows in the same bar, so it is on screen wherever save was clicked. On `EditPost` saving keeps the admin on the page: the bar then shows "All changes saved", and the editor counts only the values it submitted as saved (the page bumps `PostEditor.SaveAttempt` on success), so edits typed while a save awaits the database stay unsaved; `EditPost` hands `UpdatePostAsync` a copy of the form for the same reason, and shows the frozen slug as soon as a save reports `PostDto.IsSlugFrozen`. `EditPost` also sets `AutoSave`: a `PeriodicTimer` on the injected `TimeProvider` submits a draft's unsaved changes every 5 seconds, but never when the form is invalid, when only those same values already failed (it waits for the next edit), or when the post is published or the publish toggle is ticked — so a half-typed edit never goes live, and publishing, unpublishing and edits to a published post always need an explicit save. A save clicked while an auto-save is in flight runs as soon as it finishes. `NewPost` neither auto-saves nor stays on the page (it creates the post and returns to the list).
+- **Markdown headings**: Rendered Markdown sits in a `.jb-prose` container — `.post-body` (post page), `.jb-admin-published-body` (editor preview) and, with `.jb-prose-card` too, the home card's `.jb-body`/`.jb-excerpt`. `app.css` holds the one heading scale as `--prose-h1`…`--prose-h6` (post 26/22/19/17.5/16.5/15.5px, 23/20.5/18.5px for h1–h3 on mobile; cards override h1–h3 to 21/19.5/18.5px and share h4–h6), so each of h1–h6 is at least 5% smaller than the level above and stays below the post title (34px, 26px mobile) or card title (22px). `#` still renders as `<h1>`. Do not add heading rules to component CSS; change the variables. `Infrastructure/HeadingScale` in the E2E tests checks the computed h1–h6 sizes.
 - **Scoped CSS and child components**: An element rendered by another component (e.g. the `<form>` that `EditForm` renders) carries no scope attribute, so a plain scoped selector never matches it. The same goes for classes passed to `InputText`/`InputTextArea`/`ValidationMessage`. Style them through `::deep` from a wrapper element in your own markup (as `PostEditor` does: `.jb-admin-editor ::deep .jb-admin-form`, `.jb-admin-input`, `.jb-admin-validation`, …).
 - **Responsive CSS**: Mobile-first responsive design using `@media (max-width: 768px)` breakpoint across layout and component CSS files. Layout collapses from two-column grid to single-column on mobile, sidebar is fully hidden (`display: none`), header subhead links wrap to a separate line, and component spacing/sizing adapts.
 - **Auth model** (Phase 4a): Microsoft Entra ID via `Microsoft.Identity.Web` (OIDC + cookie auth). Admin pages live under `Components/Pages/Admin/` and carry `[Authorize(Policy = "AdminOnly")]`. The `AdminOnly` policy is satisfied by `EmailAllowListHandler`, which checks the signed-in user's `email` / `preferred_username` / `upn` claim (case-insensitive) against `Admin:AllowedEmails` from configuration. Real values for `AzureAd:*` and `Admin:AllowedEmails` are supplied via `dotnet user-secrets` locally and Azure App Service config in production — never committed. When the policy fails, the cookie auth handler's `AccessDeniedPath` is set to `/admin/access-denied`, which renders `Pages/Admin/AccessDenied.razor` (a routable, anonymous-accessible page). Sign-in/sign-out URLs are `/MicrosoftIdentity/Account/SignIn` and `/MicrosoftIdentity/Account/SignOut` (provided by `Microsoft.Identity.Web.UI` controllers, mapped via `app.MapControllers()`).
@@ -234,11 +235,12 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | Infrastructure | PostgreSQL provider |
 | Markdig | 1.1.3 | Web | Markdown rendering |
 | HtmlSanitizer | 11.0.75 | Web | Allow-list sanitising of rendered Markdown |
-| Microsoft.Identity.Web | 4.8.0 | Web | Entra ID OIDC + cookie auth |
-| Microsoft.Identity.Web.UI | 4.8.0 | Web | Sign-in / sign-out controllers |
-| Microsoft.AspNetCore.DataProtection | 10.0.7 | Web | Explicit pin to patch GHSA-9mv3-2cwr-p262 (transitive 10.0.0 from Identity.Web 4.8.0 was vulnerable) |
+| Microsoft.Identity.Web | 4.19.0 | Web | Entra ID OIDC + cookie auth |
+| Microsoft.Identity.Web.UI | 4.19.0 | Web | Sign-in / sign-out controllers |
+| Microsoft.AspNetCore.DataProtection | 10.0.7 | Web | Explicit pin to patch GHSA-9mv3-2cwr-p262 (transitive 10.0.0 from Identity.Web was vulnerable) |
 | Microsoft.AspNetCore.DataProtection.Abstractions | 10.0.7 | Web | Same — paired with the override above |
 | System.Security.Cryptography.Pkcs | 10.0.15 | Web | Explicit pin to patch GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7 (transitive 10.0.6) |
+| Microsoft.Bcl.Cryptography | 10.0.16 | Web | Explicit pin to patch GHSA-jhxf-6qff-p2jg (transitive 10.0.2 from Identity.Web 4.19.0) |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
 | FluentAssertions | 8.9.0 | Domain.Tests, Application.Tests, Infrastructure.Tests, Architecture.Tests, E2E.Tests | Readable assertions |
