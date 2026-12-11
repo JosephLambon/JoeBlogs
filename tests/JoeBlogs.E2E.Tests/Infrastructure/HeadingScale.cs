@@ -24,19 +24,27 @@ public static class HeadingScale
         #### Four
 
         Text.
+
+        ##### Five
+
+        Text.
+
+        ###### Six
+
+        Text.
         """;
 
     // Each level must be at least 5% smaller than the one above it to read as a step down.
     private const double MinStep = 1.05;
 
     /// <summary>
-    /// Asserts the body's h1 is smaller than <paramref name="title"/> and h1 → h4 each step down visibly.
+    /// Asserts the body's h1 is smaller than <paramref name="title"/> and h1 → h6 each step down visibly.
     /// </summary>
     public static async Task ShouldStepDownBelowTitleAsync(ILocator title, ILocator body)
     {
         var titleSize = await FontSizeAsync(title);
         var sizes = new List<double>();
-        foreach (var level in new[] { "h1", "h2", "h3", "h4" })
+        foreach (var level in new[] { "h1", "h2", "h3", "h4", "h5", "h6" })
         {
             sizes.Add(await FontSizeAsync(body.Locator(level)));
         }
