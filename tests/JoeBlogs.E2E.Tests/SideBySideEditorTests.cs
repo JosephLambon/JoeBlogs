@@ -51,7 +51,7 @@ public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
         await page.Locator("#post-title").FillAsync("Headings");
         await page.Locator("#post-content").FillAsync(HeadingScale.Markdown);
 
-        await Expect(preview.Locator("h4")).ToHaveTextAsync("Four");
+        await Expect(preview.Locator("h6")).ToHaveTextAsync("Six");
         await HeadingScale.ShouldStepDownBelowTitleAsync(
             preview.Locator(".jb-admin-published-title"), preview.Locator(".jb-admin-published-body"));
     }
