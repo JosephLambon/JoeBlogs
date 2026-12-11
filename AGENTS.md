@@ -235,11 +235,12 @@ The repository contains a `Dockerfile` and `docker-compose.yml` for local develo
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.1 | Infrastructure | PostgreSQL provider |
 | Markdig | 1.1.3 | Web | Markdown rendering |
 | HtmlSanitizer | 11.0.75 | Web | Allow-list sanitising of rendered Markdown |
-| Microsoft.Identity.Web | 4.8.0 | Web | Entra ID OIDC + cookie auth |
-| Microsoft.Identity.Web.UI | 4.8.0 | Web | Sign-in / sign-out controllers |
-| Microsoft.AspNetCore.DataProtection | 10.0.7 | Web | Explicit pin to patch GHSA-9mv3-2cwr-p262 (transitive 10.0.0 from Identity.Web 4.8.0 was vulnerable) |
+| Microsoft.Identity.Web | 4.19.0 | Web | Entra ID OIDC + cookie auth |
+| Microsoft.Identity.Web.UI | 4.19.0 | Web | Sign-in / sign-out controllers |
+| Microsoft.AspNetCore.DataProtection | 10.0.7 | Web | Explicit pin to patch GHSA-9mv3-2cwr-p262 (transitive 10.0.0 from Identity.Web was vulnerable) |
 | Microsoft.AspNetCore.DataProtection.Abstractions | 10.0.7 | Web | Same — paired with the override above |
 | System.Security.Cryptography.Pkcs | 10.0.15 | Web | Explicit pin to patch GHSA-846f-f764-76mx / GHSA-2fmv-rv2c-59x7 (transitive 10.0.6) |
+| Microsoft.Bcl.Cryptography | 10.0.16 | Web | Explicit pin to patch GHSA-jhxf-6qff-p2jg (transitive 10.0.2 from Identity.Web 4.19.0) |
 | xunit | 2.9.3 | All test projects | Test framework |
 | coverlet.collector | 6.0.4 | All test projects | Code coverage |
 | FluentAssertions | 8.9.0 | Domain.Tests, Application.Tests, Infrastructure.Tests, Architecture.Tests, E2E.Tests | Readable assertions |
