@@ -1,4 +1,4 @@
-@page "/tag/{Slug}"
+@attribute [Route(Links.TagRoute)]
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
@@ -6,7 +6,7 @@
 @inject ITagService TagService
 @inject NavigationManager Navigation
 
-<PageTitle>Posts tagged "@_tagName" — Joe Lambon's Blog</PageTitle>
+<PageTitle>Posts tagged "@_tagName" — @SiteInfo.Name</PageTitle>
 
 <div class="tag-header">
     <div class="tag-eyebrow">posts tagged</div>
@@ -29,7 +29,7 @@ else
     @foreach (var day in _days)
     {
         <section class="jb-day">
-            <h2 class="jb-day-heading">@day.Date.ToString("dddd d MMMM yyyy")</h2>
+            <h2 class="jb-day-heading">@day.Date.ToString(DisplayFormats.Day)</h2>
             <div class="jb-day-posts">
                 @foreach (var post in day.Posts)
                 {
@@ -50,8 +50,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _allTags = await TagService.GetAllTagsWithCountsAsync();
-        var tag = _allTags.FirstOrDefault(t => t.Slug == Slug);
+        var tag = await TagService.GetTagBySlugAsync(Slug);
         if (tag is null)
         {
             Navigation.NotFound();
@@ -61,5 +60,9 @@ else
         _tagName = tag.Name;
         _days = await PostService.GetPublishedPostsByDayAsync(Slug);
         _postCount = _days.Sum(d => d.Posts.Count);
+        if (_postCount == 0)
+        {
+            _allTags = await TagService.GetAllTagsWithCountsAsync();
+        }
     }
 }

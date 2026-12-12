@@ -83,4 +83,22 @@ public class TagCloudTests : BunitContext
         links[0].GetAttribute("style").Should().Contain("1em");
         links[1].GetAttribute("style").Should().Contain("1em");
     }
+
+    [Fact]
+    public void TagCloud_UnusedTags_DoNotShiftTheScale()
+    {
+        var tags = new List<TagDto>
+        {
+            new() { Name = "Unused", Slug = "unused", PostCount = 0 },
+            new() { Name = "Small", Slug = "small", PostCount = 1 },
+            new() { Name = "Large", Slug = "large", PostCount = 3 }
+        };
+
+        var cut = Render<TagCloud>(p => p.Add(c => c.Tags, tags));
+
+        var links = cut.FindAll(".jb-tag-link");
+        links.Should().HaveCount(2);
+        links[0].GetAttribute("style").Should().Contain("0.85em");
+        links[1].GetAttribute("style").Should().Contain("1.25em");
+    }
 }

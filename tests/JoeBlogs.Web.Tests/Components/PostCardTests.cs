@@ -85,7 +85,6 @@ public class PostCardTests : BunitContext
         var truncated = CreateLongPost();
         var fullLong = CreateLongPost();
         fullLong.IsTruncated = false;
-        fullLong.DisplayInFull = true;
         var shortPost = CreateShortPost();
 
         Render<PostCard>(p => p.Add(c => c.Post, truncated)).FindAll(".jb-title").Should().NotBeEmpty();
@@ -104,10 +103,9 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
-    public void PostCard_LongPost_WithDisplayInFull_RendersFullContent_WithoutReadMore()
+    public void PostCard_LongPost_NotTruncated_RendersFullContent_WithoutReadMore()
     {
         var post = CreateLongPost();
-        post.DisplayInFull = true;
         post.IsTruncated = false;
         post.DisplayContent = "Full body that is quite long but rendered inline.";
 
@@ -166,7 +164,6 @@ public class PostCardTests : BunitContext
         Slug = "test-post",
         DisplayContent = "Truncated body text of the post …",
         IsTruncated = true,
-        DisplayInFull = false,
         IsPublished = true,
         PublishedAt = new DateTime(2025, 6, 15),
         ReadTimeMinutes = 3,
@@ -181,10 +178,9 @@ public class PostCardTests : BunitContext
         Slug = "quick-note",
         DisplayContent = "A quick note about something.",
         IsTruncated = false,
-        DisplayInFull = false,
         IsPublished = true,
         PublishedAt = new DateTime(2025, 6, 15),
-        ReadTimeMinutes = 0,
+        ReadTimeMinutes = 1,
         Tags = new List<TagDto>()
     };
 }

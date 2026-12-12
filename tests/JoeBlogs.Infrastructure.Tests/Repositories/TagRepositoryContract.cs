@@ -73,6 +73,15 @@ public abstract class TagRepositoryContract : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetBySlugAsync_returns_the_tag_or_null()
+    {
+        await SeedTagsAsync("Blazor");
+
+        (await Repository.GetBySlugAsync("blazor"))!.Name.Should().Be("Blazor");
+        (await Repository.GetBySlugAsync("blaz")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task CountExistingAsync_counts_known_ids_in_one_call()
     {
         var tags = await SeedTagsAsync("a", "b");

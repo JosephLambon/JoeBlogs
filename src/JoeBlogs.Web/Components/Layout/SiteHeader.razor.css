@@ -25,10 +25,6 @@
     letter-spacing: 0;
 }
 
-.jb-mast-mobile {
-    display: none;
-}
-
 .jb-subhead {
     font-family: var(--font-meta);
     font-size: 13px;
@@ -45,12 +41,7 @@
         padding: 24px var(--pad-page) 20px;
     }
 
-    .jb-mast-desktop {
-        display: none;
-    }
-
-    .jb-mast-mobile {
-        display: block;
+    .jb-mast-big {
         font-size: 6px;
     }
 

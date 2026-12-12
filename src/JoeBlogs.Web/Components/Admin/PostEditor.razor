@@ -1,8 +1,6 @@
-@using System.Text.RegularExpressions
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Domain.Rules
-@using JoeBlogs.Web.Markdown
 @using Microsoft.AspNetCore.Components.Forms
 @implements IAsyncDisposable
 @inject IJSRuntime JS
@@ -77,30 +75,9 @@ else
                     <div class="jb-admin-pane">
                         <div class="jb-admin-pane-caption">
                             <span>Preview · as published</span>
-                            <span class="jb-admin-slug" title="The post's URL">/blog/@SlugText</span>
+                            <span class="jb-admin-slug" title="The post's URL">@Links.Post(SlugText)</span>
                         </div>
-                        <div class="jb-admin-input jb-admin-preview jb-admin-published" role="region" aria-label="Preview">
-                            <p class="jb-admin-published-title">@(string.IsNullOrWhiteSpace(Model.Title) ? "Untitled post" : Model.Title)</p>
-                            <p class="jb-admin-published-meta">@(Model.IsPublished ? "Published" : "Draft") · @ReadTime.Minutes(Model.Content) min read</p>
-                            @if (string.IsNullOrWhiteSpace(Model.Content))
-                            {
-                                <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
-                            }
-                            else
-                            {
-                                <div class="jb-admin-published-body jb-prose">@((MarkupString)RenderedContent)</div>
-                            }
-                            @if (SelectedTagNames.Count > 0)
-                            {
-                                <div class="jb-admin-published-tags">
-                                    <span class="jb-admin-published-tags-label">filed under</span>
-                                    @foreach (var name in SelectedTagNames)
-                                    {
-                                        <span class="jb-admin-published-tag">@name</span>
-                                    }
-                                </div>
-                            }
-                        </div>
+                        <PostPreview Post="Model" Tags="Tags" />
                     </div>
                 }
             </div>
@@ -158,11 +135,11 @@ else
                     <p class="jb-admin-error" role="alert">@ErrorMessage</p>
                 }
                 <p class="jb-admin-status" role="status">
-                    @if (HasUnsavedChanges)
+                    @if (_saves.HasUnsavedChanges)
                     {
                         <span class="jb-admin-unsaved">Unsaved changes</span>
                     }
-                    else if (_hasSaved)
+                    else if (_saves.HasSaved)
                     {
                         <span class="jb-admin-saved">All changes saved</span>
                     }
@@ -198,17 +175,11 @@ else
     /// <summary>Submits a draft's unsaved, valid changes every few seconds. Never touches a published post, nor publishes one.</summary>
     [Parameter] public bool AutoSave { get; set; }
 
-    private static readonly TimeSpan AutoSaveInterval = TimeSpan.FromSeconds(5);
-
     private enum EditorMode { Write, Split, Preview }
     private static readonly EditorMode[] EditorModes = [EditorMode.Write, EditorMode.Split, EditorMode.Preview];
 
     private EditContext _editContext = default!;
-    private FormValues _savedValues;
-    private FormValues? _submittedValues;
-    private bool _hasSaved;
-    private bool _saving;
-    private bool _saveAgain;
+    private PostSaveCoordinator _saves = default!;
     private PeriodicTimer? _autoSaveTimer;
 
     private EditorMode _mode = EditorMode.Split;
@@ -219,8 +190,6 @@ else
     private IJSObjectReference? _module;
     private IJSObjectReference? _scrollSync;
     private string _slugPreview = string.Empty;
-    private string? _renderedFor;
-    private string _renderedHtml = string.Empty;
 
     private string SlugText
     {
@@ -231,44 +200,8 @@ else
         }
     }
 
-    // Compared by value, so an edit typed back to what was loaded no longer counts as unsaved.
-    private readonly record struct FormValues(string Title, string Content, bool DisplayInFull, bool IsPublished, string TagIds);
-
-    private FormValues CurrentValues =>
-        new(Model.Title, Model.Content, Model.DisplayInFull, Model.IsPublished, string.Join(',', Model.TagIds.Order()));
-
-    private bool HasUnsavedChanges => CurrentValues != _savedValues;
-
     private int WordCount =>
         Model.Content.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries).Length;
-
-    private IReadOnlyList<string> SelectedTagNames =>
-        Tags?.Where(t => Model.TagIds.Contains(t.Id)).Select(t => t.Name).ToList() ?? [];
-
-    /// <summary>Sanitised HTML for the preview, re-rendered only when the Markdown changes.</summary>
-    private string RenderedContent
-    {
-        get
-        {
-            if (!string.Equals(_renderedFor, Model.Content, StringComparison.Ordinal))
-            {
-                _renderedHtml = PrefixPreviewIds(MarkdownRenderer.Render(Model.Content));
-                _renderedFor = Model.Content;
-            }
-            return _renderedHtml;
-        }
-    }
-
-    // Markdig's heading/footnote ids (e.g. "## Post content" -> id="post-content") would clash with
-    // the form's own ids on this page, so the preview's ids and in-page links get a prefix. Only
-    // real tags are touched (text-node '<' is escaped), and only a fixed literal is inserted.
-    private static string PrefixPreviewIds(string html) =>
-        TagPattern.Replace(html, tag => tag.Value
-            .Replace(" id=\"", " id=\"preview-", StringComparison.Ordinal)
-            .Replace(" href=\"#", " href=\"#preview-", StringComparison.Ordinal));
-
-    // Not [GeneratedRegex]: source generators can't see the Razor-generated partial class.
-    private static readonly Regex TagPattern = new("<[a-zA-Z][^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     private async Task RefreshSlugPreviewAsync()
     {
@@ -391,7 +324,7 @@ else
                 _editContext.OnFieldChanged -= OnFieldChanged;
             }
             _editContext = new EditContext(Model);
-            _savedValues = CurrentValues;
+            _saves = new PostSaveCoordinator(Model);
             _editContext.OnFieldChanged += OnFieldChanged;
             await RefreshSlugPreviewAsync();
         }
@@ -401,7 +334,7 @@ else
     {
         if (AutoSave)
         {
-            _autoSaveTimer = new PeriodicTimer(AutoSaveInterval, Clock);
+            _autoSaveTimer = new PeriodicTimer(PostSaveCoordinator.AutoSaveInterval, Clock);
             _ = RunAutoSaveAsync(_autoSaveTimer);
         }
     }
@@ -429,10 +362,7 @@ else
 
     private async Task AutoSaveAsync()
     {
-        // Values that already failed wait for the next edit rather than retrying (and logging) every tick.
-        // Only drafts: a published post's half-typed edit would go live, and publishing needs a deliberate save.
-        if (_disposed || _saving || !HasUnsavedChanges || CurrentValues == _submittedValues
-            || Model.IsPublished || _savedValues.IsPublished)
+        if (_disposed || !_saves.ShouldAutoSave)
         {
             return;
         }
@@ -469,44 +399,7 @@ else
             return;
         }
 
-        // One save at a time, so the values recorded below are the ones the page is saving.
-        // A save clicked meanwhile (auto-save leaves the button live until its render lands) runs next.
-        if (_saving)
-        {
-            _saveAgain = true;
-            return;
-        }
-
-        _saving = true;
-        try
-        {
-            do
-            {
-                _saveAgain = false;
-                // Taken before the page saves: edits typed while it awaits the database stay unsaved.
-                var submitted = CurrentValues;
-                _submittedValues = submitted;
-                var attempt = new SaveAttempt();
-                await OnValidSubmit.InvokeAsync(attempt);
-                if (attempt.Saved)
-                {
-                    // Told by the save itself, not by a later re-render, which the circuit may defer.
-                    _savedValues = submitted;
-                    _hasSaved = true;
-                }
-            }
-            while (_saveAgain && !_disposed && _editContext.Validate());
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
-
-    /// <summary>Passed to <see cref="OnValidSubmit"/>: the page marks it when the post was saved.</summary>
-    public sealed class SaveAttempt
-    {
-        public bool Saved { get; private set; }
-        public void MarkSaved() => Saved = true;
+        // One save at a time; a save clicked during an auto-save (the button stays live until its render lands) runs next.
+        await _saves.SaveAsync(attempt => OnValidSubmit.InvokeAsync(attempt), runIfQueued: () => !_disposed && _editContext.Validate());
     }
 }
