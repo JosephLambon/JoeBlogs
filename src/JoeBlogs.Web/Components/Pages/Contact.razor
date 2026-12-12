@@ -1,7 +1,7 @@
-@layout AdminLayout
+@layout WideLayout
 @page "/contact"
 
-<PageTitle>Contact — Joe Lambon's Blog</PageTitle>
+<PageTitle>Contact — @SiteInfo.Name</PageTitle>
 
 <div class="card-stage">
     <div class="card cc1 tilt">
@@ -10,9 +10,9 @@
             <div class="name">Joe Lambon</div>
             <div class="role">Software Engineer · Bristol, UK · GMT</div>
             <div class="lines">
-                <div><span class="k">email</span><a href="mailto:joe.lambon25@gmail.com">joe.lambon25@gmail.com</a></div>
-                <div><span class="k">github</span><a href="https://github.com/JosephLambon">@@josephlambon</a></div>
-                <div><span class="k">linkedin</span><a href="https://www.linkedin.com/in/joe-lambon">/in/joe-lambon</a></div>
+                <div><span class="k">email</span><a href="mailto:@SiteInfo.Email">@SiteInfo.Email</a></div>
+                <div><span class="k">github</span><a href="@SiteInfo.GitHubUrl">@@@SiteInfo.GitHubHandle</a></div>
+                <div><span class="k">linkedin</span><a href="@SiteInfo.LinkedInUrl">@SiteInfo.LinkedInPath</a></div>
             </div>
         </div>
     </div>

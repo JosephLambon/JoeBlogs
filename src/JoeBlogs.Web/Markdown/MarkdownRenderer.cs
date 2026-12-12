@@ -167,9 +167,7 @@ public static class MarkdownRenderer
         }
 
         var id = element.GetAttribute("id");
-        if (id is not null && !IsFootnoteId(name, id) && (!HeadingTags.Contains(name) || ReservedIds.Contains(id)
-                               || id.StartsWith("blazor", StringComparison.OrdinalIgnoreCase)
-                               || id.StartsWith("components-", StringComparison.OrdinalIgnoreCase)))
+        if (id is not null && !IsAllowedId(name, id))
         {
             element.RemoveAttribute("id");
         }
@@ -189,6 +187,28 @@ public static class MarkdownRenderer
                 element.SetAttribute("class", string.Join(' ', kept));
             }
         }
+    }
+
+    // Ids survive only on Markdig footnotes and on headings, and never as an id the page itself uses.
+    private static bool IsAllowedId(string elementName, string id)
+    {
+        if (IsFootnoteId(elementName, id))
+        {
+            return true;
+        }
+
+        if (!HeadingTags.Contains(elementName))
+        {
+            return false;
+        }
+
+        if (ReservedIds.Contains(id))
+        {
+            return false;
+        }
+
+        return !id.StartsWith("blazor", StringComparison.OrdinalIgnoreCase)
+            && !id.StartsWith("components-", StringComparison.OrdinalIgnoreCase);
     }
 
     // Markdig footnotes: <a id="fnref:1" class="footnote-ref"> and <li id="fn:1">.

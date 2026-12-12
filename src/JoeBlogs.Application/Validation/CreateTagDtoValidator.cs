@@ -9,8 +9,7 @@ public sealed class CreateTagDtoValidator : AbstractValidator<CreateTagDto>
 {
     public CreateTagDtoValidator(ITagRepository tags)
     {
-        // The service trims the name before saving, so validate the trimmed value.
-        RuleFor(x => Trimmed(x.Name))
+        RuleFor(x => x.NormalizedName)
             .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Name is required.")
             .MaximumLength(TagRules.NameMaxLength)
@@ -19,14 +18,10 @@ public sealed class CreateTagDtoValidator : AbstractValidator<CreateTagDto>
 
         RuleSet(ValidationRuleSets.Database, () =>
         {
-            RuleFor(x => SlugFor(x.Name))
+            RuleFor(x => Slug.Generate(x.NormalizedName, TagRules.SlugMaxLength))
                 .MustAsync(async (slug, _) => slug.Length == 0 || !await tags.SlugExistsAsync(slug))
-                .WithMessage("A tag with this name already exists.")
+                .WithMessage(ValidationMessages.DuplicateTag)
                 .OverridePropertyName(nameof(CreateTagDto.Name));
         });
     }
-
-    private static string Trimmed(string? name) => (name ?? string.Empty).Trim();
-
-    private static string SlugFor(string? name) => Slug.Generate(Trimmed(name), TagRules.SlugMaxLength);
 }

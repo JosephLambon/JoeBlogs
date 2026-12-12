@@ -1,0 +1,11 @@
+/* No sidebar: the page fills the window (admin pages, /tags, /contact); side padding scales with its width so wide screens keep a margin. */
+.jb-wide-main {
+    padding: 40px 8%;
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .jb-wide-main {
+        padding: 24px var(--pad-page);
+    }
+}

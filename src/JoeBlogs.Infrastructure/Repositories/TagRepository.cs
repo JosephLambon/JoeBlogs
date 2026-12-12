@@ -40,6 +40,12 @@ public class TagRepository : ITagRepository
             .ToListAsync();
     }
 
+    public async Task<Tag?> GetBySlugAsync(string slug)
+    {
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Tags.AsNoTracking().FirstOrDefaultAsync(t => t.Slug == slug);
+    }
+
     public async Task<bool> SlugExistsAsync(string slug)
     {
         await using var context = await _factory.CreateDbContextAsync();

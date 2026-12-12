@@ -1,11 +1,10 @@
-@* Tag cloud — renders all tags with frequency-based sizing *@
+@* Tag cloud — renders the tags that have posts, sized by how many *@
 @using JoeBlogs.Application.DTOs
 
 <div class="jb-tagcloud">
-    @foreach (var tag in Tags.Where(t => t.PostCount > 0))
+    @foreach (var tag in _visibleTags)
     {
-        var fontSize = CalculateFontSize(tag.PostCount);
-        <a href="/tag/@tag.Slug" class="jb-tag-link" style="font-size: @fontSize">
+        <a href="@Links.Tag(tag.Slug)" class="jb-tag-link" style="font-size: @FontSize(tag.PostCount)">
             @tag.Name<span class="jb-tag-count">@tag.PostCount</span>
         </a>
     }
@@ -15,14 +14,22 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<TagDto> Tags { get; set; } = [];
 
-    private string CalculateFontSize(int count)
+    private IReadOnlyList<TagDto> _visibleTags = [];
+    private int _minCount;
+    private int _maxCount;
+
+    protected override void OnParametersSet()
     {
-        if (Tags.Count == 0) return "1em";
-        var max = Tags.Max(t => t.PostCount);
-        var min = Tags.Min(t => t.PostCount);
-        if (max == min) return "1em";
-        // max of 0.85em vs. max of 0.85 + (1 * 0.4em)
-        var size = 0.85 + ((double)(count - min) / (max - min)) * 0.4;
+        _visibleTags = Tags.Where(t => t.PostCount > 0).ToList();
+        _minCount = _visibleTags.Count == 0 ? 0 : _visibleTags.Min(t => t.PostCount);
+        _maxCount = _visibleTags.Count == 0 ? 0 : _visibleTags.Max(t => t.PostCount);
+    }
+
+    // From 0.85em for the least-used visible tag to 1.25em for the most-used.
+    private string FontSize(int count)
+    {
+        if (_maxCount == _minCount) return "1em";
+        var size = 0.85 + ((double)(count - _minCount) / (_maxCount - _minCount)) * 0.4;
         return $"{size:F2}em";
     }
 }

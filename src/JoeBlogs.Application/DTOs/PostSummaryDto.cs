@@ -10,7 +10,6 @@ public class PostSummaryDto
     public string Slug { get; set; } = string.Empty;
     public string DisplayContent { get; set; } = string.Empty;
     public bool IsTruncated { get; set; }
-    public bool DisplayInFull { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? PublishedAt { get; set; }
     public int ReadTimeMinutes { get; set; }

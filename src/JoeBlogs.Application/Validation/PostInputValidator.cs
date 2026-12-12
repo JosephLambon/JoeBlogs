@@ -10,8 +10,7 @@ public abstract class PostInputValidator<T> : AbstractValidator<T> where T : Pos
 {
     protected PostInputValidator(ITagRepository tags)
     {
-        // The service saves the trimmed title, so validate the trimmed value.
-        RuleFor(x => (x.Title ?? string.Empty).Trim())
+        RuleFor(x => x.NormalizedTitle)
             .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Title is required.")
             .MaximumLength(PostRules.TitleMaxLength)
