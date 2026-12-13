@@ -50,6 +50,7 @@ variable "azuread_client_id" {
 variable "azuread_domain" {
   description = "Entra tenant domain, e.g. contoso.onmicrosoft.com"
   type        = string
+  sensitive   = true
 }
 
 variable "azuread_client_secret" {
@@ -61,4 +62,5 @@ variable "azuread_client_secret" {
 variable "admin_allowed_email" {
   description = "Email allowed into /admin (Admin__AllowedEmails__0)."
   type        = string
+  sensitive   = true
 }
