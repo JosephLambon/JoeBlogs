@@ -51,6 +51,11 @@ variable "azuread_domain" {
   description = "Entra tenant domain, e.g. contoso.onmicrosoft.com"
   type        = string
   sensitive   = true
+
+  validation {
+    condition     = length(trimspace(var.azuread_domain)) > 0
+    error_message = "azuread_domain is empty: set the AZUREAD_DOMAIN secret (TF_VAR_azuread_domain)."
+  }
 }
 
 variable "azuread_client_secret" {
@@ -63,4 +68,9 @@ variable "admin_allowed_email" {
   description = "Email allowed into /admin (Admin__AllowedEmails__0)."
   type        = string
   sensitive   = true
+
+  validation {
+    condition     = length(trimspace(var.admin_allowed_email)) > 0
+    error_message = "admin_allowed_email is empty: set the ADMIN_ALLOWED_EMAIL secret (TF_VAR_admin_allowed_email)."
+  }
 }
