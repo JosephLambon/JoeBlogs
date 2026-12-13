@@ -14,7 +14,7 @@ public interface IPostService
     Task<IReadOnlyList<PostSummaryDto>> GetAllPostsAsync();
 
     /// <summary>The editable fields of a post, ready to bind to the edit form; null if missing.</summary>
-    Task<UpdatePostDto?> GetPostForEditAsync(int id);
+    Task<PostForEditDto?> GetPostForEditAsync(int id);
 
     /// <summary>
     /// The slug a post titled <paramref name="title"/> would get if saved now, with the

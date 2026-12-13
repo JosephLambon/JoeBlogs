@@ -1,7 +1,7 @@
 @* Tag pill — renders a single tag as a pill-shaped link *@
 @using JoeBlogs.Application.DTOs
 
-<a href="/tag/@Tag.Slug" class="jb-tag">@Tag.Name</a>
+<a href="@Links.Tag(Tag.Slug)" class="jb-tag">@Tag.Name</a>
 
 @code {
     [Parameter, EditorRequired]

@@ -61,27 +61,25 @@ public class PostService : IPostService
         return posts.Select(MapToSummaryDto).ToList();
     }
 
-    public async Task<UpdatePostDto?> GetPostForEditAsync(int id)
+    public async Task<PostForEditDto?> GetPostForEditAsync(int id)
     {
         var post = await _postRepository.GetByIdAsync(id);
         return post is null
             ? null
-            : new UpdatePostDto
+            : new PostForEditDto(new UpdatePostDto
             {
                 Id = post.Id,
                 Title = post.Title,
                 Content = post.Content,
                 DisplayInFull = post.DisplayInFull,
                 IsPublished = post.IsPublished,
-                TagIds = post.PostTags.Select(pt => pt.TagId).ToList(),
-                FrozenSlug = post.IsSlugFrozen ? post.Slug : null
-            };
+                TagIds = post.PostTags.Select(pt => pt.TagId).ToList()
+            },
+            post.IsSlugFrozen ? post.Slug : null);
     }
 
-    public async Task<string> GetSlugPreviewAsync(string title, int? postId) =>
-        string.IsNullOrEmpty(Slug.Generate(title, PostRules.SlugMaxLength))
-            ? string.Empty
-            : await GenerateUniqueSlugAsync(title.Trim(), excludingPostId: postId);
+    public Task<string> GetSlugPreviewAsync(string title, int? postId) =>
+        GenerateUniqueSlugAsync(title, excludingPostId: postId);
 
     public async Task<ServiceResult<PostDto>> CreatePostAsync(CreatePostDto dto)
     {
@@ -92,7 +90,7 @@ public class PostService : IPostService
         }
 
         var now = _clock.GetUtcNow().UtcDateTime;
-        var title = dto.Title.Trim();
+        var title = dto.NormalizedTitle;
         var tagIds = dto.TagIds.Distinct().ToList();
 
         // The slug check and the insert are not atomic: if a concurrent save takes
@@ -128,7 +126,7 @@ public class PostService : IPostService
         }
 
         var now = _clock.GetUtcNow().UtcDateTime;
-        var title = dto.Title.Trim();
+        var title = dto.NormalizedTitle;
         var tagIds = dto.TagIds.Distinct().ToList();
 
         // Each attempt starts from the stored post. If a concurrent save takes the
@@ -182,11 +180,16 @@ public class PostService : IPostService
 
     /// <summary>
     /// The slug for <paramref name="title"/>, or the first free "-2", "-3", … variant
-    /// if another post already uses it.
+    /// if another post already uses it; empty when the title has no usable characters.
     /// </summary>
     private async Task<string> GenerateUniqueSlugAsync(string title, int? excludingPostId)
     {
         var baseSlug = Slug.Generate(title, PostRules.SlugMaxLength);
+        if (baseSlug.Length == 0)
+        {
+            return string.Empty;
+        }
+
         if (!await _postRepository.SlugExistsAsync(baseSlug, excludingPostId))
         {
             return baseSlug;
@@ -207,16 +210,12 @@ public class PostService : IPostService
     private static PostDto MapToDto(Post post) => new()
     {
         Id = post.Id,
-        PostType = post.PostType,
         Title = post.Title,
         Slug = post.Slug,
         Content = post.Content,
-        DisplayInFull = post.DisplayInFull,
         IsPublished = post.IsPublished,
         PublishedAt = post.PublishedAt,
         IsSlugFrozen = post.IsSlugFrozen,
-        CreatedAt = post.CreatedAt,
-        UpdatedAt = post.UpdatedAt,
         ReadTimeMinutes = ReadTime.Minutes(post.Content),
         Tags = MapTags(post)
     };
@@ -232,7 +231,6 @@ public class PostService : IPostService
             Slug = post.Slug,
             DisplayContent = displayContent,
             IsTruncated = isTruncated,
-            DisplayInFull = post.DisplayInFull,
             IsPublished = post.IsPublished,
             PublishedAt = post.PublishedAt,
             ReadTimeMinutes = ReadTime.Minutes(post.Content),
@@ -241,7 +239,7 @@ public class PostService : IPostService
     }
 
     private static List<TagDto> MapTags(Post post) => post.PostTags
-        .Select(pt => new TagDto { Id = pt.Tag.Id, Name = pt.Tag.Name, Slug = pt.Tag.Slug })
+        .Select(pt => pt.Tag.ToDto())
         .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
         .ToList();
 }

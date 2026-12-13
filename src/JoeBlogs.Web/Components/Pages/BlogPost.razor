@@ -1,4 +1,4 @@
-@page "/blog/{Slug}"
+@attribute [Route(Links.PostRoute)]
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
@@ -6,7 +6,7 @@
 @inject IPostService PostService
 @inject NavigationManager Navigation
 
-<PageTitle>@(_post?.Title ?? "Blog Post") — Joe Lambon's Blog</PageTitle>
+<PageTitle>@(_post?.Title ?? "Blog Post") — @SiteInfo.Name</PageTitle>
 
 @if (_post is not null)
 {
@@ -15,7 +15,7 @@
             <a href="/">home</a> ›
             @if (_post.Tags.Count > 0)
             {
-                <a href="/tag/@_post.Tags[0].Slug">@_post.Tags[0].Name</a>
+                <a href="@Links.Tag(_post.Tags[0].Slug)">@_post.Tags[0].Name</a>
             }
         </p>
         <h1 class="post-title">@_post.Title</h1>
@@ -36,7 +36,7 @@
         <nav class="post-nav">
             @if (_older is not null)
             {
-                <a href="/blog/@_older.Slug" class="post-nav-card post-nav-prev">
+                <a href="@Links.Post(_older.Slug)" class="post-nav-card post-nav-prev">
                     <span class="post-nav-eyebrow">← older</span>
                     <span class="post-nav-title">@_older.Title</span>
                 </a>
@@ -47,7 +47,7 @@
             }
             @if (_newer is not null)
             {
-                <a href="/blog/@_newer.Slug" class="post-nav-card post-nav-next">
+                <a href="@Links.Post(_newer.Slug)" class="post-nav-card post-nav-next">
                     <span class="post-nav-eyebrow">newer →</span>
                     <span class="post-nav-title">@_newer.Title</span>
                 </a>

@@ -1,5 +1,3 @@
 namespace JoeBlogs.Application.DTOs;
 
-public class CreatePostDto : PostInputDto
-{
-}
+public sealed record CreatePostDto : PostInputDto;
