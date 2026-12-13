@@ -21,7 +21,7 @@
 
 ## Project Overview
 
-JoeBlogs is a personal blog application built with Blazor Web App on .NET 10. Public pages (home, post, tag, tags, contact) are **statically server-rendered** — no SignalR circuit per reader — and missing/draft posts and unknown tags return a real 404 via `NavigationManager.NotFound()`. The admin area (`/admin/*`, Microsoft Entra ID sign-in + email allow-list) uses Interactive Server rendering. Each post has a single `Content` (Markdown) field; the home page renders the body inline up to ~2000 characters and shows a "Read more →" link for anything longer (overridable per post via `DisplayInFull`). Posts are categorised as Long/Short by content length, derived rather than admin-set. All rendered Markdown is HTML-sanitised.
+JoeBlogs is a personal blog application built with Blazor Web App on .NET 10. Public pages (home, post, tag, tags, contact) are **statically server-rendered** — no SignalR circuit per reader — and missing/draft posts and unknown tags return a real 404 via `NavigationManager.NotFound()`. The admin area (`/admin/*`, Microsoft Entra ID sign-in + email allow-list) uses Interactive Server rendering. The home and tag pages share one posts-by-day feed (`DayFeed`) with no day headings: days are separated by a rust rule, each card shows its date line under the title, and each day's first post gets a drop cap. Each post has a single `Content` (Markdown) field; the home page renders the body inline up to ~2000 characters and shows a "Read more →" link for anything longer (overridable per post via `DisplayInFull`). Posts are categorised as Long/Short by content length, derived rather than admin-set. All rendered Markdown is HTML-sanitised.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ JoeBlogs/
 │       ├── Markdown/
 │       │   └── MarkdownRenderer.cs   # Shared Markdig pipeline + HtmlSanitizer allow-list (YouTube embeds only)
 │       ├── Site/                     # SiteInfo (site name, contact details), Links (/blog and /tag routes + URLs),
-│       │                             #   DisplayFormats (day-heading date format)
+│       │                             #   DisplayFormats (card date-line formats + ordinal suffix)
 │       ├── Components/
 │       │   ├── Admin/
 │       │   │   ├── PostEditor.razor      # Shared post form bound to PostInputDto (Create/UpdatePostDto); write/preview, tags, toggles;
@@ -74,13 +74,13 @@ JoeBlogs/
 │       │   │   └── PostSaveCoordinator.cs # Plain C#: saved/unsaved values, auto-save policy, one-save-at-a-time; SaveAttempt
 │       │   ├── Forms/
 │       │   │   └── FluentValidationValidator.cs  # EditForm ↔ FluentValidation bridge; shows service errors via ServerErrors
-│       │   ├── Blog/                 # PostCard, TagCloud, TagPill
+│       │   ├── Blog/                 # DayFeed (shared posts-by-day feed: day rules, drop cap), PostCard (title, date line, body), TagCloud, TagPill
 │       │   ├── Layout/               # MainLayout, WideLayout (no sidebar: admin, /tags, /contact), Sidebar, SiteHeader (#top), SiteFooter (static back-to-top),
 │       │   │                         #   LoginDisplay, BlazorErrorUI, ReconnectModal — all statically rendered
 │       │   ├── Pages/
-│       │   │   ├── Home.razor            # / — published posts by day (static)
+│       │   │   ├── Home.razor            # / — published posts by day via DayFeed (static)
 │       │   │   ├── BlogPost.razor        # /blog/{Slug} — post + older/newer links; 404 for missing/draft (static)
-│       │   │   ├── TagPage.razor         # /tag/{Slug} — posts by day for a tag; 404 for unknown tag (static)
+│       │   │   ├── TagPage.razor         # /tag/{Slug} — posts by day for a tag via DayFeed; 404 for unknown tag (static)
 │       │   │   ├── Tags.razor            # /tags — full-page tag cloud (static)
 │       │   │   ├── Contact.razor         # /contact
 │       │   │   ├── NotFound.razor        # /not-found — Router.NotFoundPage
@@ -88,16 +88,16 @@ JoeBlogs/
 │       │   │   └── Admin/                # AdminOnly + InteractiveServer: Dashboard, Posts, NewPost, EditPost, Tags;
 │       │   │                             #   AccessDenied (anonymous; cookie auth's AccessDeniedPath)
 │       │   ├── App.razor, Routes.razor, _Imports.razor
-│       ├── wwwroot/                  # Static assets (app.css design system + `.jb-prose` Markdown heading scale)
+│       ├── wwwroot/                  # Static assets (app.css design system: ink links, accent selection, `.jb-prose` Markdown heading scale)
 │       └── Program.cs                # Composition root: AddApplication/AddInfrastructure, auth, InitialiseDatabaseAsync
 ├── tests/
 │   ├── JoeBlogs.Domain.Tests/        # Entities + rules (xUnit + FluentAssertions) — 52 tests
 │   ├── JoeBlogs.Application.Tests/   # Services, validators, DTOs (Moq repositories, FakeTimeProvider) — 66 tests
 │   ├── JoeBlogs.Infrastructure.Tests/ # 75 tests: repository contracts run on SQLite AND PostgreSQL (Testcontainers),
 │   │                                 #   migration checks, seeder, DbContext constraints
-│   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, PostSaveCoordinator, MarkdownRenderer, auth — 179 tests
+│   ├── JoeBlogs.Web.Tests/           # bUnit: pages (services mocked), components, PostSaveCoordinator, MarkdownRenderer, DisplayFormats, auth — 198 tests
 │   ├── JoeBlogs.Architecture.Tests/  # NetArchTest layer-dependency rules — 6 tests
-│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 35 tests
+│   └── JoeBlogs.E2E.Tests/           # Playwright (Chromium) against the real app on Kestrel + PostgreSQL (Testcontainers) — 36 tests
 ├── .github/
 │   ├── agents/                       # Custom Copilot agents (update-docs)
 │   └── workflows/                    # tests.yml (PRs, called by deploy), deploy.yml (push to main), infra.yml,
@@ -169,7 +169,9 @@ JoeBlogs/
 - **Post content + truncation**: Posts have a single `Content` (Markdown) field — no separate `Summary`. The home page renders Markdown for each post inline; if `Content.Length > PostRules.LongPostThreshold` (2000) and `DisplayInFull == false`, the body is truncated at the last whitespace ≤ 2000 chars (never inside an HTML tag or comment; a bare `<` such as `x < 5` or `i<n` is not treated as one), suffixed with `" …"`, and a `Read more →` link is shown. Truncation lives in `JoeBlogs.Domain.Rules.Excerpt.Generate(content, displayInFull, maxChars = PostRules.LongPostThreshold)`. `Post.PostType` is a computed property (`Long` above the threshold, otherwise `Short`) — not stored, not admin-controlled. The threshold, title/name/slug lengths live once in `PostRules`/`TagRules` and are used by the entity, EF config, validators and the editor hint. Read time is `ReadTime.Minutes(content)`.
 - **Markdown + XSS**: `JoeBlogs.Web.Markdown.MarkdownRenderer.Render` is the single pipeline (Markdig advanced extensions) used by `PostCard`, `BlogPost` and the editor preview. Its output always passes through an `HtmlSanitizer` allow-list: scripts, event handlers, `javascript:` URLs and form controls (`form`, `button`, `select`, `textarea`, non-checkbox `input`) are stripped; URL schemes are limited to http(s), `mailto` and `tel`; inline `style` survives only as `text-align` on table cells (Markdig column alignment); `id` is kept only on headings and Markdig footnotes (`fnref:N`/`fn:N`), never reserved page ids such as `top`/`blazor-*`; `class` keeps only Markdig-generated names (`language-*`, task-list, footnote, …). Markdig media links render as `<video>`/`<audio>`. `<iframe>` survives only for HTTPS `www.youtube.com/embed/…` / `youtube-nocookie.com` / `player.vimeo.com/video/…` with a restricted `allow` list, and iframe-only attributes are removed from other elements. The sanitiser also closes elements a truncated excerpt leaves open.
 - **Page logic lives in Application**: pages call `IPostService.GetPublishedPostsByDayAsync(tagSlug?)`, `GetPublishedPostBySlugAsync(slug)` (drafts never returned; older/newer links found in the DB), `GetPostForEditAsync(id)` (a `PostForEditDto`: the form plus the frozen slug) and `ITagService.GetTagBySlugAsync(slug)`. Razor components must not filter drafts, tags, group posts or compute neighbours themselves.
-- **Site facts and URLs**: the site name and contact details live in `Site/SiteInfo`, the `/blog/{slug}` and `/tag/{slug}` shapes in `Site/Links` (pages route with `@attribute [Route(Links.PostRoute)]`, links use `Links.Post(slug)`/`Links.Tag(slug)`), and the day-heading format in `Site/DisplayFormats`. Never write these out by hand in a component.
+- **Site facts and URLs**: the site name and contact details live in `Site/SiteInfo`, the `/blog/{slug}` and `/tag/{slug}` shapes in `Site/Links` (pages route with `@attribute [Route(Links.PostRoute)]`, links use `Links.Post(slug)`/`Links.Tag(slug)`), and the card date-line formats and ordinal suffix in `Site/DisplayFormats`. Never write these out by hand in a component.
+- **Home/tag feed**: `Components/Blog/DayFeed` is the one posts-by-day feed; `Home` and `TagPage` both render it, so never repeat its markup or CSS in a page. Days have no heading: every day after the first gets `2px solid var(--accent)` above it (`.jb-day + .jb-day`), days are `var(--gap-day)` apart, posts within a day are split by a `--rule-soft` line. Each `PostCard` reads title, then a date line (`<time datetime="…">09:14  |  Friday 11<sup>th</sup> December 2026</time>`, built from `DisplayFormats.Time`/`DateBeforeSuffix`/`OrdinalSuffix`/`DateAfterSuffix`), then the body. The first post of each day gets a rust drop cap on its body's opening paragraph — pure CSS in `DayFeed.razor.css` (`.jb-post:first-child .jb-prose > p:first-child::first-letter`), so it applies to excerpts and full bodies and only when the body starts with a paragraph.
+- **Links and selection** (`app.css`): links are "ink" links — on hover the underline turns `--accent`, 2px thick, 4px offset (0.2s transition, none under `prefers-reduced-motion`); `:focus-visible` shows a 2px `--accent` outline. Links that set `text-decoration: none` (tag pills, masthead) stay without an underline. Don't reset `text-decoration` on an ordinary link in component CSS — it would cancel the hover. Text selection is `--accent` on `--on-accent` (cream).
 - **Validation**: FluentValidation, one validator per input DTO in `JoeBlogs.Application.Validation`; DTOs carry no attributes. Inputs are trimmed once, by the DTO (`PostInputDto.NormalizedTitle`, `CreateTagDto.NormalizedName`); validators and services both read those. Rules outside any rule set are synchronous and cheap (forms run them live via `Components/Forms/FluentValidationValidator`). Rules that query the database go in the `ValidationRuleSets.Database` rule set and run only when a service validates (`IncludeAllRuleSets()`) on save. Writes return `ServiceResult<T>` (`Succeeded` / `Errors` keyed by property / `IsNotFound`); pages pass `Errors` to `PostEditor`/`FluentValidationValidator` via `ServerErrors` to show them inline. Unexpected exceptions are logged and shown as a generic message — never `ex.Message`.
 - **DTOs**: Domain models are never exposed directly to the UI; always map through DTOs. Forms bind `CreatePostDto`/`UpdatePostDto`/`CreateTagDto` directly (no separate form models).
 - **Nullable reference types**: Enabled project-wide.
