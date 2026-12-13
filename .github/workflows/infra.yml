@@ -28,7 +28,7 @@ jobs:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      # Secrets and identifiers kept out of this public repo — non-secret inputs live in env/<env>.tfvars.
+      # Secrets plus the tenant domain and admin email (not committed) — other inputs live in env/<env>.tfvars.
       # Values differ per GitHub Environment; names stay the same.
       TF_VAR_neon_connection_string: ${{ secrets.NEON_CONNECTION_STRING }}
       TF_VAR_azuread_tenant_id: ${{ secrets.AZUREAD_TENANT_ID }}
