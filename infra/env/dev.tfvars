@@ -1,5 +1,5 @@
 # Dev environment — non-secret, per-env. SAFE to commit.
-# Used with: -var-file=common.tfvars -var-file=env/dev.tfvars
+# Used with: -var-file=env/dev.tfvars
 # State isolated via terraform workspace "dev".
 
 app_name            = "joeblogs-dev"
