@@ -368,7 +368,7 @@ behind the auth boundary established in 4a.
      - `ConnectionStrings__BlogDb` = Neon pooled URI
      - `AzureAd__TenantId`, `AzureAd__ClientId`, `AzureAd__Domain` (from Entra app registration)
      - `AzureAd__ClientSecret` (from Entra)
-     - `Admin__AllowedEmails__0` = `joe.lambon@ecclesiastical.com`
+     - `Admin__AllowedEmails__0` = `<admin-email>`
      - `ASPNETCORE_ENVIRONMENT` = `Production`
    - Enable HTTPS only
 

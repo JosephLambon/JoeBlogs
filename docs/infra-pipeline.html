@@ -144,13 +144,12 @@
       <div class="node"><div class="s">STEP 2</div><h4>fmt + init</h4><p>Style gate, provider download, backend.</p></div>
       <div class="node"><div class="s">STEP 3</div><h4>workspace</h4><p><code>select|new dev</code> / <code>prod</code> — state isolation.</p></div>
       <div class="node"><div class="s">STEP 4</div><h4>validate</h4><p>HCL type-check before any cloud call.</p></div>
-      <div class="node"><div class="s">STEP 5</div><h4>plan</h4><p>common + env tfvars → saved <code>tfplan</code>.</p></div>
+      <div class="node"><div class="s">STEP 5</div><h4>plan</h4><p>env tfvars + <code>TF_VAR_*</code> secrets → saved <code>tfplan</code>.</p></div>
       <div class="node"><div class="s">STEP 6</div><h4>apply</h4><p>Executes the exact saved plan.</p></div>
     </div>
-<pre><span class="c"># the layered plan — later -var-file overrides earlier</span>
+<pre><span class="c"># secrets + identifiers arrive as TF_VAR_* env vars</span>
 terraform workspace select dev || terraform workspace new dev
-terraform plan -var-file=<span class="s">common.tfvars</span> \
-               -var-file=<span class="s">env/dev.tfvars</span> -out=tfplan</pre>
+terraform plan -var-file=<span class="s">env/dev.tfvars</span> -out=tfplan</pre>
   </section>
 
   <section>
@@ -165,7 +164,7 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
       <div class="file">
         <div class="bar"><span class="dot"></span>variables.tf</div>
         <div class="body"><p>All inputs. Secrets carry <code>sensitive = true</code> — never printed.</p>
-        <ul><li>app_name, location, container_image</li><li>neon_connection_string (sensitive)</li><li>azuread_* (sensitive)</li></ul></div>
+        <ul><li>app_name, location, container_image</li><li>neon_connection_string (sensitive)</li><li>azuread_*, admin_allowed_email (sensitive)</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>main.tf</div>
@@ -176,11 +175,6 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
         <div class="bar"><span class="dot"></span>outputs.tf</div>
         <div class="body"><p>Post-apply: live URL + names for the deploy pipeline.</p>
         <ul><li>app_url (ingress FQDN)</li><li>app_name → AZURE_CONTAINERAPP_NAME</li><li>resource_group_name → AZURE_RESOURCE_GROUP</li></ul></div>
-      </div>
-      <div class="file">
-        <div class="bar"><span class="dot"></span>common.tfvars</div>
-        <div class="body"><p><b>Committed.</b> Shared non-secret across envs.</p>
-        <ul><li>admin_allowed_email</li><li>azuread_domain</li></ul></div>
       </div>
       <div class="file">
         <div class="bar"><span class="dot"></span>env/dev.tfvars · env/prod.tfvars</div>
@@ -230,13 +224,14 @@ terraform plan -var-file=<span class="s">common.tfvars</span> \
         <tr><td><code>AZUREAD_TENANT_ID</code></td><td><code>TF_VAR_azuread_tenant_id</code></td><td class="t">Entra tenant the blog signs users into.</td></tr>
         <tr><td><code>AZUREAD_CLIENT_ID</code></td><td><code>TF_VAR_azuread_client_id</code></td><td class="t">Blog's Entra app-registration client ID.</td></tr>
         <tr><td><code>AZUREAD_CLIENT_SECRET</code></td><td><code>TF_VAR_azuread_client_secret</code></td><td class="t">Blog's Entra client secret.</td></tr>
+        <tr><td><code>AZUREAD_DOMAIN</code></td><td><code>TF_VAR_azuread_domain</code></td><td class="t">Entra tenant domain, e.g. <code>&lt;tenant&gt;.onmicrosoft.com</code>. Kept out of the public repo.</td></tr>
+        <tr><td><code>ADMIN_ALLOWED_EMAIL</code></td><td><code>TF_VAR_admin_allowed_email</code></td><td class="t">Email allowed into <code>/admin</code> (becomes <code>Admin__AllowedEmails__0</code>). Kept out of the public repo.</td></tr>
       </table>
 
       <div class="lvl">○ NOT in GitHub — already committed in repo</div>
       <table class="kv">
         <tr><th>Value</th><th>Where it lives</th></tr>
         <tr><td><code>app_name</code>, <code>resource_group_name</code>, <code>location</code>, <code>container_image</code></td><td class="t"><code>infra/env/dev.tfvars</code> · <code>infra/env/prod.tfvars</code></td></tr>
-        <tr><td><code>admin_allowed_email</code>, <code>azuread_domain</code></td><td class="t"><code>infra/common.tfvars</code></td></tr>
       </table>
 
       <div class="lvl">✱ One-time Azure side (outside GitHub)</div>
