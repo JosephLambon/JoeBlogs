@@ -224,8 +224,8 @@ terraform plan -var-file=<span class="s">env/dev.tfvars</span> -out=tfplan</pre>
         <tr><td><code>AZUREAD_TENANT_ID</code></td><td><code>TF_VAR_azuread_tenant_id</code></td><td class="t">Entra tenant the blog signs users into.</td></tr>
         <tr><td><code>AZUREAD_CLIENT_ID</code></td><td><code>TF_VAR_azuread_client_id</code></td><td class="t">Blog's Entra app-registration client ID.</td></tr>
         <tr><td><code>AZUREAD_CLIENT_SECRET</code></td><td><code>TF_VAR_azuread_client_secret</code></td><td class="t">Blog's Entra client secret.</td></tr>
-        <tr><td><code>AZUREAD_DOMAIN</code></td><td><code>TF_VAR_azuread_domain</code></td><td class="t">Entra tenant domain, e.g. <code>&lt;tenant&gt;.onmicrosoft.com</code>. Kept out of the public repo.</td></tr>
-        <tr><td><code>ADMIN_ALLOWED_EMAIL</code></td><td><code>TF_VAR_admin_allowed_email</code></td><td class="t">Email allowed into <code>/admin</code> (becomes <code>Admin__AllowedEmails__0</code>). Kept out of the public repo.</td></tr>
+        <tr><td><code>AZUREAD_DOMAIN</code></td><td><code>TF_VAR_azuread_domain</code></td><td class="t">Entra tenant domain, e.g. <code>&lt;tenant&gt;.onmicrosoft.com</code>. Not committed.</td></tr>
+        <tr><td><code>ADMIN_ALLOWED_EMAIL</code></td><td><code>TF_VAR_admin_allowed_email</code></td><td class="t">Email allowed into <code>/admin</code> (becomes <code>Admin__AllowedEmails__0</code>). Not committed, and masked in Actions logs.</td></tr>
       </table>
 
       <div class="lvl">○ NOT in GitHub — already committed in repo</div>
