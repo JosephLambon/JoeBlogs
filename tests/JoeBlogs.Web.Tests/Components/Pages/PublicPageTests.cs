@@ -3,6 +3,7 @@ using FluentAssertions;
 using JoeBlogs.Application.DTOs;
 using JoeBlogs.Application.Interfaces;
 using JoeBlogs.Domain.Entities;
+using JoeBlogs.Web.Components.Blog;
 using JoeBlogs.Web.Components.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
@@ -46,9 +47,24 @@ public class PublicPageTests : BunitContext
 
         var cut = Render<Home>();
 
-        cut.FindAll("section.jb-day").Should().HaveCount(2);
-        cut.FindAll(".jb-day-count").Select(e => e.TextContent).Should().Equal("2 posts", "1 post");
-        cut.Markup.Should().Contain("Tuesday 10 March 2026");
+        cut.FindComponent<DayFeed>();
+        cut.FindAll("section.jb-day").Select(d => d.QuerySelectorAll("article").Length).Should().Equal(2, 1);
+        cut.FindAll(".jb-title").Select(t => t.TextContent).Should().Equal("a", "b", "c");
+    }
+
+    [Fact]
+    public void Home_shows_no_day_heading_or_post_count()
+    {
+        _posts.Setup(p => p.GetPublishedPostsByDayAsync(null)).ReturnsAsync(new[]
+        {
+            new PostDayGroupDto(new DateOnly(2026, 3, 10), new[] { Summary("a"), Summary("b") })
+        });
+
+        var cut = Render<Home>();
+
+        cut.FindAll("section.jb-day > h2").Should().BeEmpty();
+        cut.FindAll(".jb-day-heading, .jb-day-count").Should().BeEmpty();
+        cut.Markup.Should().NotContain("2 posts");
     }
 
     [Fact]
@@ -91,7 +107,8 @@ public class PublicPageTests : BunitContext
 
         cut.Find(".tag-active-name").TextContent.Should().Be("Blazor");
         cut.Find(".tag-count").TextContent.Should().Be("1 post");
-        cut.FindAll("article").Should().HaveCount(1);
+        cut.FindComponent<DayFeed>().FindAll("section.jb-day article").Should().HaveCount(1);
+        cut.FindAll(".jb-day-heading").Should().BeEmpty();
         _notFoundRaised.Should().BeFalse();
         _tags.Verify(t => t.GetAllTagsWithCountsAsync(), Times.Never); // the cloud is only for the empty state
     }

@@ -21,6 +21,23 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
+    public void PostCard_shows_the_date_line_under_the_title_and_before_the_body()
+    {
+        var post = CreateShortPost();
+        post.PublishedAt = new DateTime(2026, 12, 11, 9, 14, 0, DateTimeKind.Utc);
+
+        var cut = Render<PostCard>(p => p.Add(c => c.Post, post));
+
+        var children = cut.Find("article").Children.Select(e => e.ClassName).ToList();
+        children.Take(3).Should().Equal("jb-title", "jb-dateline", "jb-body jb-prose jb-prose-card");
+        var time = cut.Find(".jb-dateline time");
+        time.TextContent.Should().Be("09:14  |  Friday 11th December 2026");
+        time.GetAttribute("datetime").Should().Be(post.PublishedAt.Value.ToString("o"));
+        cut.Find(".jb-dateline sup").TextContent.Should().Be("th");
+        cut.FindAll(".jb-time").Should().BeEmpty();
+    }
+
+    [Fact]
     public void PostCard_TruncatedPost_RendersExcerptAndReadMore()
     {
         var post = CreateLongPost();

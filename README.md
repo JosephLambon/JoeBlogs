@@ -8,6 +8,7 @@ A personal blog built with Blazor Web App (.NET 10) — Markdown posts, tag filt
 ## How it works
 
 - **One content field per post.** Posts store a single Markdown `Content`. The home page renders it inline up to ~2000 chars; longer posts truncate at a word boundary with a `Read more →` link. "Long" vs "short" is derived from length, not set by an admin. `DisplayInFull` opts a long post out of truncation.
+- **A posts-by-day feed.** The home and tag pages share one feed (`DayFeed`): posts are grouped by publish day without a day heading — a rust rule separates the days, each card shows its own date line under the title (`09:14  |  Friday 11th December 2026`), and the first post of each day opens with a rust drop cap.
 - **Rendered Markdown is sanitised.** Raw HTML in posts passes through an allow-list sanitiser; only HTTPS YouTube embeds survive as iframes.
 - **Stable URLs.** A post's slug follows its title until it is first published, then stays fixed. Clashing post slugs get a `-2` suffix; duplicate tags are rejected.
 - **Admin area** (`/admin/*`) is gated by Microsoft Entra ID sign-in plus an email allow-list. Authoring (create/edit/delete posts, manage tags) lives here, with validation shared between the forms and the services (FluentValidation).

@@ -2,16 +2,6 @@
     margin-bottom: 0;
 }
 
-.jb-time {
-    display: block;
-    font-family: var(--font-meta);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    color: var(--ink-faint);
-    margin-bottom: 8px;
-}
-
 .jb-title {
     font-family: var(--font-body);
     font-size: 22px;
@@ -21,8 +11,25 @@
     letter-spacing: -0.01em;
 }
 
-.jb-title a {
-    text-decoration: 1px solid underline;
+.jb-dateline {
+    font-family: var(--font-meta);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--ink-faint);
+    line-height: 1.55;
+    margin: 0 0 10px;
+}
+
+.jb-dateline-sep {
+    white-space: pre;
+    opacity: 0.6;
+}
+
+.jb-dateline sup {
+    font-size: 0.72em;
+    line-height: 0;
+    vertical-align: 0.45em;
 }
 
 .jb-excerpt {

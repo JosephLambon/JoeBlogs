@@ -24,14 +24,41 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
 
         var (page, _) = await OpenAsync("/");
 
-        var headings = page.Locator(".jb-day-heading");
-        await Expect(headings).ToHaveCountAsync(2);
-        await Expect(headings.Nth(0)).ToContainTextAsync(DayHeading(newerDay));
-        await Expect(headings.Nth(0)).ToContainTextAsync("2 posts");
-        await Expect(headings.Nth(1)).ToContainTextAsync(DayHeading(olderDay));
-        await Expect(headings.Nth(1)).ToContainTextAsync("1 post");
-        await Expect(page.Locator(".jb-title")).ToHaveTextAsync(["Newer post B", "Newer post A", "Older day post"]);
+        var days = page.Locator("section.jb-day");
+        await Expect(days).ToHaveCountAsync(2);
+        await Expect(days.Nth(0).Locator(".jb-title")).ToHaveTextAsync(["Newer post B", "Newer post A"]);
+        await Expect(days.Nth(1).Locator(".jb-title")).ToHaveTextAsync(["Older day post"]);
+        await Expect(days.Nth(0).Locator(".jb-dateline").First).ToContainTextAsync(DateLineDay(newerDay));
+        await Expect(days.Nth(1).Locator(".jb-dateline")).ToContainTextAsync(DateLineDay(olderDay));
+        await Expect(page.Locator(".jb-day-heading")).ToHaveCountAsync(0);
     }
+
+    [Fact]
+    public async Task Home_rules_off_each_later_day_and_drop_caps_only_the_first_post_of_a_day()
+    {
+        await App.CreatePostAsync("Older day post", "Older first paragraph.");
+        App.Clock.Advance(TimeSpan.FromDays(1));
+        await App.CreatePostAsync("Newer post A", "Same day, earlier.");
+        await App.CreatePostAsync("Newer post B", "Same day, later.");
+
+        var (page, _) = await OpenAsync("/");
+
+        var days = page.Locator("section.jb-day");
+        await Expect(days).ToHaveCountAsync(2);
+        (await TopBorderAsync(days.Nth(0))).Should().Be("0px");
+        (await TopBorderAsync(days.Nth(1))).Should().Be("2px");
+
+        var cards = page.Locator("article");
+        (await DropCapFloatAsync(cards.Nth(0))).Should().Be("left", "Newer post B opens its day");
+        (await DropCapFloatAsync(cards.Nth(1))).Should().Be("none", "Newer post A is not first in its day");
+        (await DropCapFloatAsync(cards.Nth(2))).Should().Be("left", "Older day post opens its day");
+    }
+
+    private static Task<string> TopBorderAsync(ILocator day) =>
+        day.EvaluateAsync<string>("e => getComputedStyle(e).borderTopWidth");
+
+    private static Task<string> DropCapFloatAsync(ILocator card) =>
+        card.Locator(".jb-prose > p").First.EvaluateAsync<string>("p => getComputedStyle(p, '::first-letter').float");
 
     [Fact]
     public async Task Long_post_is_truncated_on_home_with_read_more_unless_displayed_in_full()
@@ -256,8 +283,9 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
 
     private const string InteractiveServerMarker = "<!--Blazor:{\"type\":\"server\"";
 
-    private static string DayHeading(DateTimeOffset utc) =>
-        utc.UtcDateTime.ToString("dddd d MMMM yyyy", CultureInfo.CurrentCulture);
+    /// <summary>The weekday and day of month that open a card's date line, e.g. "Friday 11".</summary>
+    private static string DateLineDay(DateTimeOffset utc) =>
+        utc.UtcDateTime.ToString("dddd d", CultureInfo.CurrentCulture);
 
     /// <summary>Content well over the 2,000-character threshold with markers at each end.</summary>
     private static string LongContent(string marker)

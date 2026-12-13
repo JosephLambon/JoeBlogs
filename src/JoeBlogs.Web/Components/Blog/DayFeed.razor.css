@@ -1,0 +1,28 @@
+.jb-day {
+    margin-bottom: var(--gap-day);
+}
+
+.jb-day + .jb-day {
+    border-top: 2px solid var(--accent);
+    padding-top: 18px;
+}
+
+.jb-day-posts ::deep .jb-post + .jb-post {
+    border-top: 1px solid var(--rule-soft);
+    margin-top: var(--gap-post);
+    padding-top: var(--gap-post);
+}
+
+/* Drop cap: the opening paragraph of each day's first post (excerpt or full body). */
+.jb-day-posts ::deep .jb-post:first-child .jb-prose > p:first-child {
+    display: flow-root;
+}
+
+.jb-day-posts ::deep .jb-post:first-child .jb-prose > p:first-child::first-letter {
+    float: left;
+    font-size: 3.2em;
+    line-height: 0.82;
+    font-weight: 600;
+    color: var(--accent);
+    padding: 0.07em 0.09em 0 0;
+}
