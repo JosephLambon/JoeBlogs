@@ -43,6 +43,22 @@ public class TagServiceTests
     }
 
     [Fact]
+    public async Task GetTagBySlugAsync_maps_the_tag()
+    {
+        _tags.Setup(t => t.GetBySlugAsync("csharp")).ReturnsAsync(new Tag { Id = 1, Name = "C#", Slug = "csharp" });
+
+        var result = await _sut.GetTagBySlugAsync("csharp");
+
+        result.Should().BeEquivalentTo(new TagDto { Id = 1, Name = "C#", Slug = "csharp" });
+    }
+
+    [Fact]
+    public async Task GetTagBySlugAsync_returns_null_for_an_unknown_slug()
+    {
+        (await _sut.GetTagBySlugAsync("nope")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task CreateTagAsync_trims_name_generates_slug_and_uses_clock()
     {
         var result = await _sut.CreateTagAsync(new CreateTagDto { Name = "  Entity Framework  " });

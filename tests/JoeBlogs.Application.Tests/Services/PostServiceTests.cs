@@ -108,15 +108,15 @@ public class PostServiceTests
         post.PostTags.Add(new PostTag { TagId = 9, Tag = new Tag { Id = 9, Name = "x", Slug = "x" } });
         _posts.Setup(p => p.GetByIdAsync(4)).ReturnsAsync(post);
 
-        var dto = await _sut.GetPostForEditAsync(4);
+        var (dto, frozenSlug) = (await _sut.GetPostForEditAsync(4))!;
 
-        dto!.Id.Should().Be(4);
+        dto.Id.Should().Be(4);
         dto.Title.Should().Be(post.Title);
         dto.Content.Should().Be(post.Content);
         dto.DisplayInFull.Should().BeTrue();
         dto.IsPublished.Should().BeTrue();
         dto.TagIds.Should().Equal(9);
-        dto.FrozenSlug.Should().Be("edit-me");
+        frozenSlug.Should().Be("edit-me");
     }
 
     [Fact]
@@ -124,9 +124,7 @@ public class PostServiceTests
     {
         _posts.Setup(p => p.GetByIdAsync(7)).ReturnsAsync(Draft(7, "Still drafting"));
 
-        var dto = await _sut.GetPostForEditAsync(7);
-
-        dto!.FrozenSlug.Should().BeNull();
+        (await _sut.GetPostForEditAsync(7))!.FrozenSlug.Should().BeNull();
     }
 
     [Fact]
@@ -172,7 +170,7 @@ public class PostServiceTests
         result.Value.Slug.Should().Be("my-first-post");
         result.Value.IsPublished.Should().BeFalse();
         result.Value.PublishedAt.Should().BeNull();
-        result.Value.CreatedAt.Should().Be(Now.UtcDateTime);
+        _posts.Verify(p => p.AddAsync(It.Is<Post>(x => x.CreatedAt == Now.UtcDateTime), It.IsAny<IReadOnlyCollection<int>>()), Times.Once);
     }
 
     [Fact]
@@ -343,7 +341,7 @@ public class PostServiceTests
         var result = await _sut.UpdatePostAsync(new UpdatePostDto { Id = 6, Title = "P", Content = "C", IsPublished = true });
 
         result.Value!.PublishedAt.Should().Be(publishedAt);
-        result.Value.UpdatedAt.Should().Be(Now.UtcDateTime);
+        _posts.Verify(p => p.UpdateAsync(It.Is<Post>(x => x.UpdatedAt == Now.UtcDateTime), It.IsAny<IReadOnlyCollection<int>>()), Times.Once);
     }
 
     [Fact]

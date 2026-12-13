@@ -24,7 +24,7 @@ public class EditPostTests : AdminPageTestContext
     {
         var dto = new UpdatePostDto { Id = 5, Title = "Existing", Content = "Existing body", TagIds = new() { 2 } };
         configure?.Invoke(dto);
-        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(dto);
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new PostForEditDto(dto, null));
     }
 
     private IRenderedComponent<EditPost> RenderEdit() => Render<EditPost>(p => p.Add(c => c.Id, 5));
@@ -75,7 +75,7 @@ public class EditPostTests : AdminPageTestContext
     [Fact]
     public void EditPost_shows_not_found_when_post_does_not_exist()
     {
-        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync((UpdatePostDto?)null);
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync((PostForEditDto?)null);
 
         RenderEdit().Find("[role=alert]").TextContent.Should().Contain("Post not found");
     }
@@ -149,6 +149,11 @@ public class EditPostTests : AdminPageTestContext
 
         cut.Find(".jb-admin-slug").TextContent.Should().Be("/blog/existing");
         PostService.Verify(s => s.GetSlugPreviewAsync("Retitled", 5), Times.Never);
+        cut.Find(".jb-admin-unsaved").TextContent.Should().Be("Unsaved changes"); // only the retitle
+
+        cut.Find("#post-title").Change("Existing");
+        cut.FindAll(".jb-admin-unsaved").Should().BeEmpty(); // the frozen slug is not a form change
+        cut.Find(".jb-admin-saved").TextContent.Should().Be("All changes saved");
     }
 
     [Fact]

@@ -568,7 +568,7 @@ Each component has an accompanying `.razor.css` file for scoped styling.
 
 **`MainLayout.razor`** — Master layout rewritten from template. Composes SiteHeader (static), a two-column grid with main content area and Sidebar (interactive server), SiteFooter (interactive), and Blazor error UI. On mobile (≤768px), the grid collapses to a single column with reduced gap, and the sidebar is fully hidden via `display: none`.
 
-**`SiteHeader.razor`** — ASCII masthead logo with two variants: a full-width desktop version (`.jb-mast-desktop`) and a compact "Joe's blog" mobile version (`.jb-mast-mobile`). The subheading includes navigation links (about, contact, tags, and a mobile-only GitHub link via `.jb-mobile-only`) and on mobile (≤768px) the subhead links wrap to a separate line via `.jb-subhead-links`. The desktop masthead hides and the compact variant displays on mobile.
+**`SiteHeader.razor`** — ASCII masthead logo in a single `<pre class="jb-mast-big">`, shrunk from 9px to 6px on mobile (≤768px) by the media query. The subheading includes navigation links (tags, contact), and on mobile the subhead links wrap to a separate line via `.jb-subhead-links`.
 
 **`SiteFooter.razor`** — Footer with copyright, RSS/contact links, and a back-to-top button (uses `IJSRuntime` for smooth scroll). On mobile (≤768px), padding reduces from `20px 0 32px` to `16px 0 24px`.
 
@@ -1122,7 +1122,7 @@ The confirmation lives inline in the table row rather than in a modal — it kee
 
 ### Admin layout split
 
-The admin pages outgrew `MainLayout`'s two-column grid (the post table was bleeding into the sidebar), so a dedicated `AdminLayout.razor` was added under `Components/Layout/`. It keeps `SiteHeader` and `SiteFooter` but drops `Sidebar` entirely and gives `<main>` the full content width. Both `Dashboard.razor` and `Posts.razor` opt in via `@layout AdminLayout`.
+The admin pages outgrew `MainLayout`'s two-column grid (the post table was bleeding into the sidebar), so a dedicated `AdminLayout.razor` was added under `Components/Layout/`. It keeps `SiteHeader` and `SiteFooter` but drops `Sidebar` entirely and gives `<main>` the full content width. Both `Dashboard.razor` and `Posts.razor` opt in via `@layout AdminLayout`. (Later renamed `WideLayout`, since the public `/tags` and `/contact` pages use it too.)
 
 ### BlazorErrorUI extraction (bug fix)
 
@@ -1178,7 +1178,7 @@ A single `EditForm` bound to a `CreatePostDto` model:
 
 Validation uses `<DataAnnotationsValidator />` with per-field `<ValidationMessage>`s. The submit button is disabled while `_isSubmitting` is true to prevent double-posts. On success, the page navigates to `/admin/posts`; on exception, the error message is rendered into a `role="alert"` paragraph and the button re-enables.
 
-The page is decorated with `[Authorize(Policy = "AdminOnly")]` and uses `AdminLayout` — same as the rest of the admin area.
+The page is decorated with `[Authorize(Policy = "AdminOnly")]` and uses `AdminLayout` (now `WideLayout`) — same as the rest of the admin area.
 
 ### Posts list nav
 

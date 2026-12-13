@@ -25,6 +25,7 @@ public class PublicPageTests : BunitContext
         {
             new TagDto { Id = 1, Name = "Blazor", Slug = "blazor", PostCount = 1 }
         });
+        _tags.Setup(t => t.GetTagBySlugAsync("blazor")).ReturnsAsync(new TagDto { Id = 1, Name = "Blazor", Slug = "blazor" });
         Services.GetRequiredService<NavigationManager>().OnNotFound += (_, _) => _notFoundRaised = true;
     }
 
@@ -92,6 +93,18 @@ public class PublicPageTests : BunitContext
         cut.Find(".tag-count").TextContent.Should().Be("1 post");
         cut.FindAll("article").Should().HaveCount(1);
         _notFoundRaised.Should().BeFalse();
+        _tags.Verify(t => t.GetAllTagsWithCountsAsync(), Times.Never); // the cloud is only for the empty state
+    }
+
+    [Fact]
+    public void TagPage_with_no_posts_offers_the_tag_cloud()
+    {
+        _posts.Setup(p => p.GetPublishedPostsByDayAsync("blazor")).ReturnsAsync(Array.Empty<PostDayGroupDto>());
+
+        var cut = Render<TagPage>(p => p.Add(c => c.Slug, "blazor"));
+
+        cut.Find(".tag-empty").TextContent.Should().Contain("Nothing tagged Blazor yet.");
+        cut.FindAll(".tag-empty .jb-tag-link").Should().ContainSingle();
     }
 
     [Fact]

@@ -1,12 +1,12 @@
 @page "/tags"
-@layout AdminLayout
+@layout WideLayout
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
 @using JoeBlogs.Web.Components.Blog
 
 @inject ITagService TagService
 
-<PageTitle>Tags — Joe Lambon's Blog</PageTitle>
+<PageTitle>Tags — @SiteInfo.Name</PageTitle>
 
 <div class="tags-header">
     <h1 class="tags-title">tags</h1>

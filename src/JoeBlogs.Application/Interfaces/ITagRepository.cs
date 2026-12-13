@@ -6,6 +6,7 @@ public interface ITagRepository
 {
     Task<IReadOnlyList<Tag>> GetAllAsync();
     Task<IReadOnlyList<(Tag Tag, int PublishedPostCount)>> GetAllWithPublishedPostCountAsync();
+    Task<Tag?> GetBySlugAsync(string slug);
     Task<bool> SlugExistsAsync(string slug);
 
     /// <summary>How many of the given (distinct) tag ids exist, in one query.</summary>

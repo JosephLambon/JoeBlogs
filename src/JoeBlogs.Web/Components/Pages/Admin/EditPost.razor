@@ -1,5 +1,5 @@
 @page "/admin/posts/edit/{Id:int}"
-@layout AdminLayout
+@layout WideLayout
 @attribute [Authorize(Policy = "AdminOnly")]
 @rendermode InteractiveServer
 @using JoeBlogs.Application.DTOs
@@ -33,7 +33,7 @@ else
                 FormName="@($"edit-post-{Id}")"
                 SubmitLabel="Update post"
                 SubmittingLabel="Updating…"
-                FrozenSlug="@_model.FrozenSlug"
+                FrozenSlug="@_frozenSlug"
                 PostId="@Id"
                 IsSubmitting="@_isSubmitting"
                 ErrorMessage="@_errorMessage"
@@ -46,6 +46,7 @@ else
     [Parameter] public int Id { get; set; }
 
     private UpdatePostDto _model = new();
+    private string? _frozenSlug;
     private IReadOnlyList<TagDto>? _tags;
     private bool _loading = true;
     private bool _notFound;
@@ -64,11 +65,11 @@ else
         }
 
         _tags = await TagService.GetAllTagsAsync();
-        _model = post;
+        (_model, _frozenSlug) = post;
         _loading = false;
     }
 
-    private async Task HandleValidSubmitAsync(PostEditor.SaveAttempt attempt)
+    private async Task HandleValidSubmitAsync(SaveAttempt attempt)
     {
         if (_isSubmitting) return;
 
@@ -78,14 +79,16 @@ else
 
         try
         {
-            var result = await PostService.UpdatePostAsync(CopyOf(_model));
+            // The admin keeps typing while a save awaits the database, so the service gets a copy of the
+            // form as it was when save was pressed, never the live model (which it would save part-changed).
+            var result = await PostService.UpdatePostAsync((UpdatePostDto)_model.Copy());
             if (result.Succeeded)
             {
                 // Stay on the page: the editor counts what it submitted as saved.
                 attempt.MarkSaved();
                 if (result.Value!.IsSlugFrozen)
                 {
-                    _model.FrozenSlug = result.Value.Slug;
+                    _frozenSlug = result.Value.Slug;
                 }
             }
             else if (result.IsNotFound)
@@ -107,16 +110,4 @@ else
 
         _isSubmitting = false;
     }
-
-    // The admin keeps typing while a save awaits the database, so the service gets the form as it was
-    // when save was pressed, never the live model (which it would validate and then save part-changed).
-    private static UpdatePostDto CopyOf(UpdatePostDto form) => new()
-    {
-        Id = form.Id,
-        Title = form.Title,
-        Content = form.Content,
-        DisplayInFull = form.DisplayInFull,
-        IsPublished = form.IsPublished,
-        TagIds = [.. form.TagIds]
-    };
 }

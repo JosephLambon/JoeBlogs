@@ -127,10 +127,10 @@ public class SideBySideEditorTests : AdminPageTestContext
     [Fact]
     public void A_draft_shows_the_url_its_title_gives_it_without_clashing_with_itself()
     {
-        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new UpdatePostDto
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new PostForEditDto(new UpdatePostDto
         {
             Id = 5, Title = "Still drafting", Content = "Body"
-        });
+        }, null));
         PostService.Setup(s => s.GetSlugPreviewAsync("Still drafting", 5)).ReturnsAsync("still-drafting-2");
 
         var cut = Render<EditPost>(p => p.Add(c => c.Id, 5));
@@ -155,10 +155,10 @@ public class SideBySideEditorTests : AdminPageTestContext
     [Fact]
     public void A_post_published_before_keeps_its_url_whatever_the_title()
     {
-        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new UpdatePostDto
+        PostService.Setup(s => s.GetPostForEditAsync(5)).ReturnsAsync(new PostForEditDto(new UpdatePostDto
         {
-            Id = 5, Title = "Original", Content = "Body", IsPublished = true, FrozenSlug = "original"
-        });
+            Id = 5, Title = "Original", Content = "Body", IsPublished = true
+        }, "original"));
 
         var cut = Render<EditPost>(p => p.Add(c => c.Id, 5));
         cut.Find("#post-title").Change("A brand new title");

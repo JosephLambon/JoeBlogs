@@ -5,7 +5,7 @@
 
 @inject IPostService PostService
 
-<PageTitle>Joe Lambon's Blog</PageTitle>
+<PageTitle>@SiteInfo.Name</PageTitle>
 
 @if (_days is not null)
 {
@@ -13,7 +13,7 @@
     {
         <section class="jb-day">
             <h2 class="jb-day-heading">
-                <span>@day.Date.ToString("dddd d MMMM yyyy")</span>
+                <span>@day.Date.ToString(DisplayFormats.Day)</span>
                 <span class="jb-day-count">@day.Posts.Count @(day.Posts.Count == 1 ? "post" : "posts")</span>
             </h2>
             <div class="jb-day-posts">

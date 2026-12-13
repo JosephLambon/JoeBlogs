@@ -1,0 +1,66 @@
+@* The editor's preview: the post as readers will see it on its /blog page. *@
+@using System.Text.RegularExpressions
+@using JoeBlogs.Application.DTOs
+@using JoeBlogs.Domain.Rules
+@using JoeBlogs.Web.Markdown
+
+<div class="jb-admin-input jb-admin-preview jb-admin-published" role="region" aria-label="Preview">
+    <p class="jb-admin-published-title">@(string.IsNullOrWhiteSpace(Post.Title) ? "Untitled post" : Post.Title)</p>
+    <p class="jb-admin-published-meta">@(Post.IsPublished ? "Published" : "Draft") · @ReadTime.Minutes(Post.Content) min read</p>
+    @if (string.IsNullOrWhiteSpace(Post.Content))
+    {
+        <p class="jb-admin-preview-empty">Nothing to preview yet.</p>
+    }
+    else
+    {
+        <div class="jb-admin-published-body jb-prose">@((MarkupString)RenderedContent)</div>
+    }
+    @if (SelectedTagNames.Count > 0)
+    {
+        <div class="jb-admin-published-tags">
+            <span class="jb-admin-published-tags-label">filed under</span>
+            @foreach (var name in SelectedTagNames)
+            {
+                <span class="jb-admin-published-tag">@name</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The form being edited; the preview follows its values as they change.</summary>
+    [Parameter, EditorRequired] public PostInputDto Post { get; set; } = default!;
+    /// <summary>All tags, to name the ones the post has selected.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TagDto> Tags { get; set; } = [];
+
+    private string? _renderedFor;
+    private string _renderedHtml = string.Empty;
+
+    private IReadOnlyList<string> SelectedTagNames =>
+        Tags.Where(t => Post.TagIds.Contains(t.Id)).Select(t => t.Name).ToList();
+
+    /// <summary>Sanitised HTML for the preview, re-rendered only when the Markdown changes.</summary>
+    private string RenderedContent
+    {
+        get
+        {
+            if (!string.Equals(_renderedFor, Post.Content, StringComparison.Ordinal))
+            {
+                _renderedHtml = PrefixPreviewIds(MarkdownRenderer.Render(Post.Content));
+                _renderedFor = Post.Content;
+            }
+            return _renderedHtml;
+        }
+    }
+
+    // Markdig's heading/footnote ids (e.g. "## Post content" -> id="post-content") would clash with
+    // the form's own ids on this page, so the preview's ids and in-page links get a prefix. Only
+    // real tags are touched (text-node '<' is escaped), and only a fixed literal is inserted.
+    private static string PrefixPreviewIds(string html) =>
+        TagPattern.Replace(html, tag => tag.Value
+            .Replace(" id=\"", " id=\"preview-", StringComparison.Ordinal)
+            .Replace(" href=\"#", " href=\"#preview-", StringComparison.Ordinal));
+
+    // Not [GeneratedRegex]: source generators can't see the Razor-generated partial class.
+    private static readonly Regex TagPattern = new("<[a-zA-Z][^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+}

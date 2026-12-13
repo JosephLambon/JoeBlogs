@@ -9,12 +9,12 @@
     {
         <time class="jb-time" datetime="@Post.PublishedAt.Value.ToString("o")">@Post.PublishedAt.Value.ToString("HH:mm")</time>
     }
-    <h2 class="jb-title"><a href="/blog/@Post.Slug">@Post.Title</a></h2>
+    <h2 class="jb-title"><a href="@Links.Post(Post.Slug)">@Post.Title</a></h2>
     @if (Post.IsTruncated)
     {
         <div class="jb-excerpt jb-prose jb-prose-card">
             @((MarkupString)MarkdownRenderer.Render(Post.DisplayContent))
-            <p class="jb-readmore-row"><a href="/blog/@Post.Slug" class="jb-readmore">Read more &rarr;</a></p>
+            <p class="jb-readmore-row"><a href="@Links.Post(Post.Slug)" class="jb-readmore">Read more &rarr;</a></p>
         </div>
     }
     else
@@ -23,7 +23,7 @@
     }
 
     <div class="jb-meta">
-        @if (Post.PostType == PostType.Long && Post.ReadTimeMinutes > 0)
+        @if (Post.PostType == PostType.Long)
         {
             <span class="jb-readtime">@Post.ReadTimeMinutes min read</span>
         }
