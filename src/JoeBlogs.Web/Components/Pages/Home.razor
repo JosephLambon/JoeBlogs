@@ -1,7 +1,6 @@
 ﻿@page "/"
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
-@using JoeBlogs.Web.Components.Blog
 
 @inject IPostService PostService
 
@@ -9,21 +8,7 @@
 
 @if (_days is not null)
 {
-    @foreach (var day in _days)
-    {
-        <section class="jb-day">
-            <h2 class="jb-day-heading">
-                <span>@day.Date.ToString(DisplayFormats.Day)</span>
-                <span class="jb-day-count">@day.Posts.Count @(day.Posts.Count == 1 ? "post" : "posts")</span>
-            </h2>
-            <div class="jb-day-posts">
-                @foreach (var post in day.Posts)
-                {
-                    <PostCard Post="post" />
-                }
-            </div>
-        </section>
-    }
+    <DayFeed Days="_days" />
 }
 
 @code {

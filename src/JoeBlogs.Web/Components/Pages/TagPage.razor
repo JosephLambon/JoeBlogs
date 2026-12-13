@@ -1,7 +1,6 @@
 @attribute [Route(Links.TagRoute)]
 @using JoeBlogs.Application.DTOs
 @using JoeBlogs.Application.Interfaces
-@using JoeBlogs.Web.Components.Blog
 @inject IPostService PostService
 @inject ITagService TagService
 @inject NavigationManager Navigation
@@ -26,18 +25,7 @@
 }
 else
 {
-    @foreach (var day in _days)
-    {
-        <section class="jb-day">
-            <h2 class="jb-day-heading">@day.Date.ToString(DisplayFormats.Day)</h2>
-            <div class="jb-day-posts">
-                @foreach (var post in day.Posts)
-                {
-                    <PostCard Post="post" />
-                }
-            </div>
-        </section>
-    }
+    <DayFeed Days="_days" />
 }
 
 @code {

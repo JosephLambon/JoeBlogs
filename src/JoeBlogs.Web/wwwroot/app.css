@@ -20,6 +20,7 @@
 
     /* Accent (rust — derived from --link-hover) */
     --accent:       #c2461a;
+    --on-accent:    #fff8f2;   /* cream text on an accent background */
 
     /* Tag pills */
     --pill-bg:      oklch(0.90 0.030 68);
@@ -63,9 +64,31 @@ a {
     text-decoration: 1px solid underline;
     text-underline-offset: 2px;
     text-decoration-skip-ink: none;
+    transition: text-decoration-color 0.2s ease, text-decoration-thickness 0.2s ease, text-underline-offset 0.2s ease;
 }
 a:visited { color: var(--link-visited); }
-a:hover   { color: var(--link-hover); }
+/* Ink links: the underline thickens, drops and turns rust on hover. Links that set
+   text-decoration: none (pills, masthead) keep no underline; only the colour applies. */
+a:hover {
+    color: var(--link-hover);
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a { transition: none; }
+}
+
+::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+}
 
 h1, h2, h3, h4, h5, h6 { margin: 0; }
 p { margin: 0; }

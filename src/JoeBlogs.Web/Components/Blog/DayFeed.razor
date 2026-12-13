@@ -1,0 +1,20 @@
+@* The posts-by-day feed shared by the home and tag pages. Days carry no heading: a rust rule
+   separates them, each card shows its own date, and a day's first post opens with a drop cap. *@
+@using JoeBlogs.Application.DTOs
+
+@foreach (var day in Days)
+{
+    <section class="jb-day">
+        <div class="jb-day-posts">
+            @foreach (var post in day.Posts)
+            {
+                <PostCard Post="post" />
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PostDayGroupDto> Days { get; set; } = default!;
+}

@@ -5,11 +5,11 @@
 @using JoeBlogs.Web.Markdown
 
 <article class="jb-post jb-post-@Post.PostType.ToString().ToLower()">
-    @if (Post.PublishedAt.HasValue)
-    {
-        <time class="jb-time" datetime="@Post.PublishedAt.Value.ToString("o")">@Post.PublishedAt.Value.ToString("HH:mm")</time>
-    }
     <h2 class="jb-title"><a href="@Links.Post(Post.Slug)">@Post.Title</a></h2>
+    @if (Post.PublishedAt is { } at)
+    {
+        <p class="jb-dateline"><time datetime="@at.ToString("o")">@at.ToString(DisplayFormats.Time)<span class="jb-dateline-sep">  |  </span>@at.ToString(DisplayFormats.DateBeforeSuffix)<sup>@DisplayFormats.OrdinalSuffix(at.Day)</sup> @at.ToString(DisplayFormats.DateAfterSuffix)</time></p>
+    }
     @if (Post.IsTruncated)
     {
         <div class="jb-excerpt jb-prose jb-prose-card">
