@@ -57,6 +57,17 @@ public sealed class SideBySideEditorTests(BlogAppFixture app) : E2ETest(app)
     }
 
     [Fact]
+    public async Task A_markdown_image_wider_than_the_preview_shrinks_to_fit_it()
+    {
+        var page = await OpenAdminAsync("/admin/posts/new");
+        await WideImage.ServeAsync(page);
+
+        await page.Locator("#post-content").FillAsync(WideImage.Markdown);
+
+        await WideImage.ShouldFitAsync(page.Locator(".jb-admin-preview .jb-admin-published-body"));
+    }
+
+    [Fact]
     public async Task Scrolling_the_markdown_scrolls_the_preview_until_sync_is_turned_off()
     {
         var page = await OpenAdminAsync("/admin/posts/new");

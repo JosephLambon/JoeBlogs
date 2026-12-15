@@ -134,6 +134,12 @@ p { margin: 0; }
 .jb-prose h5 { font-size: var(--prose-h5); }
 .jb-prose h6 { font-size: var(--prose-h6); color: var(--ink-soft); }
 
+/* Images and Markdig media links shrink to the column on every screen, keeping their proportions. */
+.jb-prose :is(img, video) {
+    max-width: 100%;
+    height: auto;
+}
+
 /* ───── Blazor error UI ───── */
 .blazor-error-boundary {
     background: #b32121;

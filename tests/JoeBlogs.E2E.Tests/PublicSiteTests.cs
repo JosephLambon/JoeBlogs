@@ -224,6 +224,23 @@ public sealed class PublicSiteTests(BlogAppFixture app) : E2ETest(app)
             article.Locator(".post-title, .jb-title"), article.Locator(".post-body, .jb-body"));
     }
 
+    [Theory]
+    [InlineData("/blog/diagram", 1280)]
+    [InlineData("/blog/diagram", 375)]
+    [InlineData("/", 1280)]
+    [InlineData("/", 375)]
+    public async Task A_markdown_image_wider_than_the_column_shrinks_to_fit_it(string path, int width)
+    {
+        await App.CreatePostAsync("Diagram", WideImage.Markdown);
+        var page = await NewPageAsync();
+        await WideImage.ServeAsync(page);
+        await page.SetViewportSizeAsync(width, 800);
+
+        await page.GotoAsync(path);
+
+        await WideImage.ShouldFitAsync(page.Locator("article").Locator(".post-body, .jb-body"));
+    }
+
     [Fact]
     public async Task Hostile_markdown_is_neutralised_and_safe_embeds_kept_on_the_home_and_post_pages()
     {
